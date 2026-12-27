@@ -63,7 +63,7 @@
     $$("#scener .kn")[0].click(); await sov(50); T("scen 1 ställer mönster 1", g.cur === 0);
     $("#play").click(); await sov(200); m = await meters(); T("stop", m[13] < 0.5);
     // ---- spara, öppna, rendering
-    const json = window.__toJson(); const path = (S.lib.root.replace(/\/[^/]*$/, "")) + "/seq4 selftest.seq4";
+    S.P.name = "seq4 selftest"; const json = window.__toJson(); const path = (S.lib.root.replace(/\/[^/]*$/, "")) + "/seq4 selftest.seq4";
     const w = await nat("project.write", { path, json }); T("skrivet", w && w.ok, w && w.error);
     const r = await nat("project.read", { path }); T("läst", r && r.ok && r.json.length === json.length, r && r.json && r.json.length);
     await window.seq4Open(path); await sov(600);

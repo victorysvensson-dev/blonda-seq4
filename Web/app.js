@@ -13,7 +13,7 @@
 
   // ---------------------------------------------------------------------------------------- tillstånd
   const G = 8, PADS = 16, PATS = 16, NAMES = "ABCDEFGH";
-  const ORD = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3], KEYS = "ZXCVASDFQWER1234";
+  const ORD = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3], KEYS = "1234QWERASDFZXCV";   // KEYS i samma ordning som ORD (DOM-ordning, pad 13 först): Z = pad 1
   const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
   const PAD = () => S.P.g[S.g].pads[S.pad], GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur];
   const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false });
@@ -397,8 +397,8 @@
   };
 
   // ---------------------------------------------------------------------------------------- projekt: nytt, öppna, spara, export
-  async function nytt() { if (S.dirty && !confirm("Discard the changes to \u201c" + S.P.name + "\u201d?")) return; S.P = newProject(); S.path = ""; S.g = 0; S.pad = 0; S.scen = -1; S.dirty = false; lastSnap = ""; S.undo = []; S.redo = []; $("#titel").classList.remove("andrad"); spela(false); await E.load(); ritaAllt(); }
-  async function oppna(r) { if (!r || !r.ok) return; try { S.P = fromJson(r.json); } catch (e) { return toast("Could not read the project: " + e.message); } S.path = r.path || ""; S.P.name = r.name || S.P.name; S.g = 0; S.pad = 0; S.scen = -1; S.dirty = false; lastSnap = ""; S.undo = []; S.redo = []; $("#titel").classList.remove("andrad"); spela(false); await E.load(); ritaAllt(); nat("prefs.set", { key: "last", value: S.path }); }
+  async function nytt() { if (S.dirty && !confirm("Discard the changes to \u201c" + S.P.name + "\u201d?")) return; S.P = newProject(); S.path = ""; S.g = 0; S.pad = 0; S.scen = -1; S.dirty = false; S.undo = []; S.redo = []; lastSnap = toJson(S.P); $("#titel").classList.remove("andrad"); spela(false); await E.load(); ritaAllt(); }
+  async function oppna(r) { if (!r || !r.ok) return; try { S.P = fromJson(r.json); } catch (e) { return toast("Could not read the project: " + e.message); } S.path = r.path || ""; S.P.name = r.name || S.P.name; S.g = 0; S.pad = 0; S.scen = -1; S.dirty = false; S.undo = []; S.redo = []; lastSnap = toJson(S.P); $("#titel").classList.remove("andrad"); spela(false); await E.load(); ritaAllt(); nat("prefs.set", { key: "last", value: S.path }); }
   async function spara(som) { const r = await nat("project.save", { json: toJson(S.P), name: S.P.name, as: !!som || !S.path }); if (r && r.ok) { S.path = r.path; if (r.name && r.name !== S.P.name) { S.P.name = r.name; } S.dirty = false; $("#titel").classList.remove("andrad"); ritaTitel(); toast("Saved"); nat("prefs.set", { key: "last", value: S.path }); } }
   async function exportera(stems) { const bars = Math.max(...S.P.g.map((g) => g.pat[g.cur].bars)); const n = prompt("Bars to export (the patterns playing now, looped):", String(bars * 4)); if (!n) return; toast("Rendering\u2026"); const r = await nat("render", { json: toJson(S.P), bars: klamp(+n || 4, 1, 256), stems: !!stems, name: S.P.name }); toast(r && r.ok ? "Exported " + r.path : "Export failed"); }
   window.seq4Menu = (v) => ({ new: nytt, open: async () => oppna(await nat("project.open")), save: () => spara(false), saveas: () => spara(true), export: () => exportera(false), library: valjMapp, undo, redo })[v]?.();
@@ -443,7 +443,7 @@
     const au = await nat("audio.start"); if (au && !au.ok) toast("Audio could not start: " + au.error);
     await laddaLib();
     ritaAllt(); puls();
-    await E.load();
+    await E.load(); lastSnap = toJson(S.P);
     const last = (await nat("prefs.get", { key: "last" })) || {};
     if (last.value && !info.selftest) { const r = await nat("project.read", { path: last.value }); if (r && r.ok) await oppna(r); }
     if (info.selftest) { const s = document.createElement("script"); s.src = "selftest.js"; document.body.appendChild(s); }

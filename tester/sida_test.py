@@ -41,7 +41,7 @@ def main():
             pg.locator("#mode button").nth(1).click(); pg.locator("#choke button").nth(2).click(); pg.locator("#cut").click(); pg.locator("#gMute").click(); pg.locator("#gSolo").click(); pg.locator("#limOn").click()
             pg.locator("#tema").click(); assert pg.evaluate("document.documentElement.dataset.tema") == "ljus", "ljust tema"
             pg.locator("#tema").click()
-            pg.keyboard.press("z"); pg.keyboard.press("Space")
+            pg.keyboard.press("z"); assert pg.evaluate("window.__S.pad") == 0, "Z = pad 1"; pg.keyboard.press("1"); assert pg.evaluate("window.__S.pad") == 12, "1 = pad 13"; pg.keyboard.press("Space")
             j = json.loads(pg.evaluate("window.__toJson()"))
             assert j["groups"][0]["patterns"][3]["bars"] == 4 and len(j["groups"][0]["rack"]) == 1 and len(j["master"]["rack"]) == 1 and len(j["scenes"]) == 2, "projektet som JSON"
             text = pg.inner_text("body")
