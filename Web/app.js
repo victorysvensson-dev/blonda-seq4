@@ -363,18 +363,21 @@
     }
     $("#lufs").textContent = (m[11] > -60 ? m[11].toFixed(1) + " LUFS" : "\u2013") + "  \u00b7  " + (m[10] > 0 ? (20 * Math.log10(m[10])).toFixed(1) + " dBTP" : "\u2013");
   }
-  let sistaM = 0;
+  let pulsFel = 0; window.__pulser = 0;
   async function puls() {
-    const r = await nat("engine.meters");
-    if (r && r.m) {
-      S.meters = r.m; for (let i = 0; i < 10; i++) { const v = i < 8 ? r.m[i] : r.m[i]; S.peaks[i] = Math.max(v, S.peaks[i] * 0.985); }
-      const spelade = S.playing; S.playing = r.m[13] > 0.5; S.phase = r.m[14]; S.bpmNu = r.m[15];
-      if (spelade !== S.playing) document.body.classList.toggle("spelar", S.playing);
-      (r.h || []).forEach((mask, gi) => { if (mask) for (let p = 0; p < 16; p++) if (mask & (1 << p)) lys(gi, p); });
-      const n = PT().bars * 16, st = Math.floor(S.phase) % n; $("#pos").textContent = S.playing ? Math.floor(S.phase / 16) + 1 + "." + (Math.floor(st / 4) % 4 + 1) : "1.1";
-      ritaGrid(); ritaMatare();
-      $$("#grupper .grp").forEach((b, i) => { const bar = b.querySelector("i b"); if (bar) bar.style.height = (klamp(1 + (20 * Math.log10(Math.max(1e-5, S.peaks[i]))) / 60, 0, 1) * 100).toFixed(0) + "%"; });
-    }
+    try {
+      const r = await nat("engine.meters");
+      if (r && r.m) {
+        S.meters = r.m; for (let i = 0; i < 10; i++) S.peaks[i] = Math.max(r.m[i], S.peaks[i] * 0.985);
+        const spelade = S.playing; S.playing = r.m[13] > 0.5; S.phase = r.m[14]; S.bpmNu = r.m[15];
+        if (spelade !== S.playing) document.body.classList.toggle("spelar", S.playing);
+        (r.h || []).forEach((mask, gi) => { if (mask) for (let p = 0; p < 16; p++) if (mask & (1 << p)) lys(gi, p); });
+        const n = PT().bars * 16, st = Math.floor(S.phase) % n; $("#pos").textContent = S.playing ? Math.floor(S.phase / 16) + 1 + "." + (Math.floor(st / 4) % 4 + 1) : "1.1";
+        ritaGrid(); ritaMatare();
+        $$("#grupper .grp").forEach((b, i) => { const bar = b.querySelector("i b"); if (bar) bar.style.height = (klamp(1 + (20 * Math.log10(Math.max(1e-5, S.peaks[i]))) / 60, 0, 1) * 100).toFixed(0) + "%"; });
+        window.__pulser++;
+      }
+    } catch (e) { if (pulsFel++ < 3) nat("log", { text: "puls: " + (e && e.stack || e) }); }
     setTimeout(puls, 33);
   }
 

@@ -79,6 +79,11 @@
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", bubbles: true })); await sov(60); document.dispatchEvent(new KeyboardEvent("keyup", { key: "z", bubbles: true }));
     T("Z väljer pad 1", S.pad === 0);
     $("#tema").click(); T("ljust tema", document.documentElement.dataset.tema === "ljus"); $("#tema").click();
+    // ritningen: mätarpulsen lever, och stegen och versionen är faktiskt ritade (pixlar på canvasen)
+    const p0 = window.__pulser; await sov(300); T("pulsen lever", window.__pulser > p0, window.__pulser - p0);
+    const pix = (c, fx, fy) => { const g = c.getContext("2d"), d = g.getImageData(Math.floor(c.width * fx), Math.floor(c.height * fy), 1, 1).data; return d[3] > 0 ? d[0] + d[1] + d[2] : 0; };
+    const gc = $("#gridC"), n = S.P.g[0].pat[0].bars * 16; T("steg ritat på rutnätet", pix(gc, 0.5 / n, 0.5 / 16) > 300, pix(gc, 0.5 / n, 0.5 / 16));
+    T("versionen ritad", Array.from({ length: 40 }, (_, i) => pix($("#ver"), i / 40, 0.5)).some((v) => v > 300));
     T("inga emojis i sidan", !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.body.innerText));
     const bild = await nat("snapshot", { path: (S.lib.root.replace(/\/[^/]*$/, "")) + "/seq4 selftest.png" }); T("bild av sidan", bild && bild.ok, bild && bild.error);
   } catch (e) { fel.push("undantag: " + (e && e.stack || e)); }
