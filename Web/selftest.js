@@ -56,6 +56,10 @@
     $("#fxAdd").value = "drumbus"; $("#fxAdd").dispatchEvent(new Event("change")); T("drumbus i racket", g.rack.length === 1 && g.rack[0].type === "drumbus" && g.rack[0].p.boom != null, JSON.stringify(g.rack[0] && g.rack[0].p));
     $("#fxAdd").value = "m:eq"; $("#fxAdd").dispatchEvent(new Event("change")); T("eq på mastern", S.P.master.length === 1 && S.P.master[0].type === "eq");
     S.peaks.fill(0); await sov(900); T("ljud genom fx", S.peaks[8] > 0.05 && isFinite(S.peaks[8]), S.peaks[8]);
+    // MASTER-kedjan: TONE med OUTPUT −12 dB sänker mastern (mäts medan samma mönster spelar)
+    { T("master-kedjan ritad", $$("#mchain .fx").length === 3 && $$("#mchain .ratt").length >= 20, $$("#mchain .ratt").length);
+      const fore = S.peaks[8]; S.P.mchain[0].on = true; S.P.mchain[0].p[14] = -12; E.chainOn(0, true); E.chainParam(0, 14, -12); await sov(400); S.peaks.fill(0); await sov(900);
+      T("tone −12 dB sänker mastern", S.peaks[8] < fore * 0.5 && S.peaks[8] > 0, S.peaks[8] + " mot " + fore); S.P.mchain[0].on = false; E.chainOn(0, false); await sov(300); }
     T("fx-rader ritade", $$("#fxRack .fx").length === 2 && $$("#fxRack .ratt").length >= 10);
     $$("#fxRack .fxh .ikn")[0].click(); T("fx av", g.rack[0].on === false); $$("#fxRack .fxh .ikn")[0].click();
     // ---- mönster, takter, scen
@@ -94,10 +98,6 @@
     // chop: kicken på pad 1 delas i 8 lika delar på pad 1–8
     { S.pad = 0; await window.__chop(0, 8); await sov(100); T("chop 8", g.pads[7].sid === "kick" && Math.abs(g.pads[7].start - 0.875) < 1e-6 && g.pads[1].end === 0.25 && g.pads[1].name === "Kick 2", JSON.stringify(g.pads.slice(0, 8).map((p) => [p.sid, p.start, p.end])));
       const r = await nat("sample.onsets", { id: "snare", max: 16 }); T("transienter hittas", r && r.ok && r.onsets.length >= 1 && r.onsets[0] < 0.05, r && JSON.stringify(r.onsets)); }
-    // MASTER-kedjan: TONE med OUTPUT −12 dB sänker mastern
-    { await sov(300); T("master-kedjan ritad", $$("#mchain .fx").length === 3 && $$("#mchain .ratt").length >= 20, $$("#mchain .ratt").length);
-      S.peaks.fill(0); await sov(600); const fore = S.peaks[8]; S.P.mchain[0].on = true; S.P.mchain[0].p[14] = -12; E.chainOn(0, true); E.chainParam(0, 14, -12); await sov(400); S.peaks.fill(0); await sov(600);
-      T("tone −12 dB sänker mastern", S.peaks[8] < fore * 0.5 && S.peaks[8] > 0, S.peaks[8] + " mot " + fore); S.P.mchain[0].on = false; E.chainOn(0, false); }
     $("#play").click(); await sov(300); m = await meters(); T("stop", m[13] < 0.5);
     { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads har ljud", pj && pj.groups[0].pads[0].sid === "kick" && pj.groups[0].pads[2].sid === "hat", ej.json && ej.json.slice(0, 200));
       T("motorn har det inspelade steget", pj && pj.groups[0].patterns.some((pt) => pt.steps["3"] && pt.steps["3"].length >= 1), pj && JSON.stringify(pj.groups[0].patterns.map((pt) => pt.steps["3"] || []))); }
