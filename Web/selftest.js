@@ -39,11 +39,11 @@
     window.__ritaAllt();
     T("stegen i rutnätet", $$("#gridRader button.har").length === 3);
     // ---- spela
-    await meters();   // nollställ topparna
+    S.hitMask.fill(0); S.peaks.fill(0);
     $("#play").click(); await sov(1400);
-    let mh = await nat("engine.meters"); let m = mh.m;
-    T("spelar", m[13] > 0.5); T("pad-slag rapporterade", (mh.h[0] & 7) === 7, "mask " + mh.h[0] + " · laddade " + [...S.loaded.keys()].join(",") + " · has " + (await Promise.all(["kick", "snare", "hat"].map((id) => nat("sample.has", { id })))).map((r) => r.has).join(",") + " · rate " + S.info.rate + " lat " + S.info.latency); T("fasen går", m[14] > 8, m[14]); T("grupp A hörs", m[0] > 0.05, m[0]); T("mastern hörs", m[8] > 0.05 && m[9] > 0.05, m[8] + " " + m[9]);
-    T("LUFS mäts", m[11] > -50 && m[11] < 0, m[11]); T("sann topp under taket", m[10] <= Math.pow(10, -1 / 20) + 0.02, m[10]);
+    let m = S.meters, pk = S.peaks;
+    T("spelar", m[13] > 0.5); T("pad-slag rapporterade", (S.hitMask[0] & 7) === 7, "mask " + S.hitMask[0] + " · laddade " + [...S.loaded.keys()].join(",")); T("fasen går", m[14] > 8, m[14]); T("grupp A hörs", pk[0] > 0.05, pk[0]); T("mastern hörs", pk[8] > 0.05 && pk[9] > 0.05, pk[8] + " " + pk[9]);
+    T("LUFS mäts", m[11] > -50 && m[11] < 0, m[11]); T("sann topp under taket", pk[10] <= Math.pow(10, -1 / 20) + 0.02, pk[10]);
     T("positionen visas", /^\d+\.\d$/.test($("#pos").textContent), $("#pos").textContent);
     T("grupp B tyst", pk[1] < 1e-4, pk[1]);
     // ---- gruppens mute, pad-mute, nivå
