@@ -11,3 +11,9 @@ echo "blonda-seq-app $(git -C "$S" rev-parse --abbrev-ref HEAD) $(git -C "$S" re
 cp "$M"/core/filter.h "$M"/core/matare.h "$M"/core/pluggar.h "$R/External/blonda-master/core/"
 echo "blonda-master $(git -C "$M" rev-parse --abbrev-ref HEAD) $(git -C "$M" rev-parse HEAD) $(date -u +%F)" > "$R/External/blonda-master/VERSION"
 echo "klart – bygg och kör Core/build/seq4test"
+# blonda-motor (BRIS): tools/uppdatera-externt.sh … <sökväg till blonda-motor> som tredje argument
+MO="$3"; if [ -d "$MO/motorer/bris" ]; then
+  cp "$MO"/include/blonda/motor.h "$MO"/include/blonda/gen_runtime.h "$R/External/blonda-motor/include/blonda/"
+  cp "$MO"/motorer/bris/bris.h "$MO"/motorer/bris/bris_gen.h "$MO"/motorer/bris/bris_ljud.h "$MO"/motorer/bris/bris_motor.h "$R/External/blonda-motor/motorer/bris/"
+  echo "blonda-motor $(git -C "$MO" rev-parse --abbrev-ref HEAD) $(git -C "$MO" rev-parse HEAD) $(date -u +%F)" > "$R/External/blonda-motor/VERSION"
+fi

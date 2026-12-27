@@ -1,6 +1,7 @@
 // BLONDA SEQ.4 – motorn. Se seq4.hpp för hur den hänger ihop.
 #include "blonda/seq4.hpp"
 #include "pluggar.h"   // BLONDA MASTER: TAK (limiter) och mätarna
+#include "bris/bris.h"   // BLONDA motor: BRIS (synthpads)
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -86,6 +87,7 @@ json::Value toJson(const Project& p) {
         const Group& g = p.g[gi]; Value go = Value::object();
         go.at("name") = Value::string_(g.name); go.at("level") = Value::number(g.level); go.at("pan") = Value::number(g.pan);
         go.at("mute").type = Value::Bool; go.at("mute").b = g.mute; go.at("solo").type = Value::Bool; go.at("solo").b = g.solo; go.at("cur") = Value::number(g.cur);
+        go.at("synth") = Value::string_(g.synth); go.at("preset") = Value::number(g.preset); go.at("root") = Value::number(g.root); go.at("gate") = Value::number(g.gate);
         go.at("rack") = rackToJson(g.rack);
         Value pads = Value::array();
         for (int pi = 0; pi < kPads; ++pi) {
@@ -131,6 +133,7 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
         g.name = go["name"].strOr(g.name); g.level = clampf((float)go["level"].numOr(1), 0, 2); g.pan = clampf((float)go["pan"].numOr(0), -1, 1);
         g.mute = go["mute"].numOr(0) > 0; g.solo = go["solo"].numOr(0) > 0; g.cur = std::min(kPatterns - 1, std::max(0, (int)go["cur"].numOr(0)));
         g.rack = rackFromJson(go["rack"]);
+        g.synth = go["synth"].strOr(""); if (g.synth != "bris") g.synth = ""; g.preset = std::max(0, (int)go["preset"].numOr(1)); g.root = std::min(112, std::max(0, (int)go["root"].numOr(48))); g.gate = clampf((float)go["gate"].numOr(.5), .05f, 4);
         const json::Value& pads = go["pads"];
         for (int pi = 0; pi < kPads && pi < (int)pads.size(); ++pi) {
             const json::Value& po = pads[pi]; Pad& d = g.pads[pi]; if (po.type != json::Value::Object) continue;
@@ -187,7 +190,7 @@ struct Voice {
 
 struct ScheduledHit { bool on = false; int g = 0, p = 0; float vel = 1; long long at = 0; };
 
-struct Retired { Project* proj = nullptr; FxRack* rack = nullptr; std::vector<FxEntry>* entries = nullptr; long long after = 0; };
+struct Retired { Project* proj = nullptr; FxRack* rack = nullptr; std::vector<FxEntry>* entries = nullptr; blonda::Motor* motor = nullptr; long long after = 0; };
 
 struct Engine::Impl {
     Engine* self;
@@ -196,6 +199,7 @@ struct Engine::Impl {
     std::atomic<Project*> pendingProj{nullptr};
     std::atomic<FxRack*> pendingRack[kGroups + 1] = {};
     std::atomic<std::vector<FxEntry>*> pendingEntries[kGroups + 1] = {};
+    std::atomic<blonda::Motor*> pendingSynth[kGroups] = {}; std::atomic<bool> pendingSynthClear[kGroups] = {};
     // ljud → UI
     Ring<Retired, 256> retire;
     std::vector<Retired> waiting;   // på UI-tråden: väntar på sin tid
@@ -205,6 +209,9 @@ struct Engine::Impl {
     // ljudtrådens läge
     Project* proj = nullptr;
     FxRack* racks[kGroups + 1] = {};
+    blonda::Motor* synth[kGroups] = {};
+    struct NoteOff { bool on = false; int note = 0; long long at = 0; } noteOffs[kGroups][32];
+    float sb[2][kBlock];   // synthens buffert
     Voice voices[kVoices];
     ScheduledHit sched[64];
     struct Rep { bool on = false; float vel = 1; int div = 4; long long next = 0; } rep[kGroups][kPads];   // note repeat: div = 16-delar × 4 per slag (0 = triol: 1/16T)
@@ -242,8 +249,19 @@ struct Engine::Impl {
         else if (v.tone > 0) { const double f = 20.0 * std::pow(3000.0 / 20.0, v.tone); v.hpc = (float)(1.0 - std::exp(-2.0 * kPiD * f / sr)); v.lpc = 0; }
         else v.lpc = v.hpc = 0;
     }
+    // en ton på en synthgrupp: noteOn nu (offset inom blocket försummas: BRIS räknar per block) och noteOff efter `len` frames (−1 = tills release)
+    void synthNote(int g, int p, float vel, long long now, long long len, int semis = 0) {
+        blonda::Motor* m = synth[g]; if (!m) return;
+        const int note = std::max(0, std::min(127, proj->g[g].root + p + semis));
+        m->noteOn(note, std::max(1, std::min(127, (int)std::lround(vel * 127))));
+        for (auto& o : noteOffs[g]) if (o.on && o.note == note) o.on = false;
+        if (len >= 0) for (auto& o : noteOffs[g]) if (!o.on) { o = NoteOff{true, note, now + std::max(1LL, len)}; break; }
+        hits[g].fetch_or(1u << p, std::memory_order_relaxed);
+    }
+    void synthRelease(int g, int p) { blonda::Motor* m = synth[g]; if (!m) return; const int note = std::max(0, std::min(127, proj->g[g].root + p)); m->noteOff(note); for (auto& o : noteOffs[g]) if (o.on && o.note == note) o.on = false; }
     void trigger(int g, int p, float vel, int offset, int semis = 0) {
         if (!proj) return;
+        if (synth[g]) { const double stepFrames = self->sampleRate() * 60.0 / proj->bpm / 4.0; synthNote(g, p, vel, self->frames_.load(std::memory_order_relaxed) + offset, (long long)(proj->g[g].gate * stepFrames), semis); return; }
         const Pad& d = proj->g[g].pads[p];
         if (!d.s || d.s->frames < 2 || d.mute) return;
         // choke och cut
@@ -272,7 +290,7 @@ struct Engine::Impl {
         }
         hits[g].fetch_or(1u << p, std::memory_order_relaxed);
     }
-    void release(int g, int p) { for (auto& v : voices) if (v.on && v.g == g && v.p == p && v.mode != 0 && !v.releasing) { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / (self->sampleRate() * .03)); } }
+    void release(int g, int p) { if (synth[g]) { synthRelease(g, p); return; } for (auto& v : voices) if (v.on && v.g == g && v.p == p && v.mode != 0 && !v.releasing) { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / (self->sampleRate() * .03)); } }
     void renderVoice(Voice& v, int n) {
         float* L = gb[v.g][0]; float* R = gb[v.g][1];
         const SampleData* s = v.s; const int fr = s->frames; const float* sl = s->L.data(); const float* srr = s->R.empty() ? sl : s->R.data();
@@ -303,16 +321,20 @@ struct Engine::Impl {
     void adopt(long long now) {
         if (Project* np = pendingProj.exchange(nullptr, std::memory_order_acq_rel)) {
             for (auto& v : voices) kill(v, .005);
-            if (proj) retire.push(Retired{proj, nullptr, nullptr, now + (long long)(self->sampleRate() * .5)});
+            if (proj) retire.push(Retired{proj, nullptr, nullptr, nullptr, now + (long long)(self->sampleRate() * .5)});
             proj = np; self->cur_.store(np, std::memory_order_release);
             for (int i = 0; i < kGroups; ++i) pendPat[i] = -1; pendScene = -1;
             takP[1] = proj->ceiling; takP[0] = proj->limIn; mLevel = proj->masterLevel;
         }
+        for (int i = 0; i < kGroups; ++i) {
+            if (pendingSynthClear[i].exchange(false, std::memory_order_acq_rel)) { if (synth[i]) { retire.push(Retired{nullptr, nullptr, nullptr, synth[i], now}); synth[i] = nullptr; } }
+            if (blonda::Motor* ns = pendingSynth[i].exchange(nullptr, std::memory_order_acq_rel)) { if (synth[i]) retire.push(Retired{nullptr, nullptr, nullptr, synth[i], now}); synth[i] = ns; for (auto& o : noteOffs[i]) o.on = false; }
+        }
         for (int i = 0; i <= kGroups; ++i) {
-            if (FxRack* nr = pendingRack[i].exchange(nullptr, std::memory_order_acq_rel)) { if (racks[i]) retire.push(Retired{nullptr, racks[i], nullptr, now}); racks[i] = nr; }
+            if (FxRack* nr = pendingRack[i].exchange(nullptr, std::memory_order_acq_rel)) { if (racks[i]) retire.push(Retired{nullptr, racks[i], nullptr, nullptr, now}); racks[i] = nr; }
             if (auto* ne = pendingEntries[i].exchange(nullptr, std::memory_order_acq_rel)) {
                 if (racks[i] && proj) { const int n = std::min<int>(racks[i]->n, (int)ne->size()); for (int k = 0; k < n; ++k) if (racks[i]->fx[k]->type() == (*ne)[k].type) racks[i]->fx[k]->set((*ne)[k], proj->bpm); }
-                retire.push(Retired{nullptr, nullptr, ne, now});
+                retire.push(Retired{nullptr, nullptr, ne, nullptr, now});
             }
         }
     }
@@ -321,13 +343,13 @@ struct Engine::Impl {
         auto G = [&](int g) -> Group* { return g >= 0 && g < kGroups ? &proj->g[g] : nullptr; };
         switch (c.t) {
         case Cmd::Play: if (!playing) { playing = true; phaseBase = 0; songFrame = -tak.latens(); stepFramesNow = 0; /* steg 0 hörs masterns fördröjning efter play, som allt annat */ for (int i = 0; i < kGroups; ++i) if (pendPat[i] >= 0) { proj->g[i].cur = pendPat[i]; pendPat[i] = -1; } applyScene(); songIx = -1; if (proj->songOn) songStart(); } break;
-        case Cmd::Stop: playing = false; songIx = -1; for (auto& v : voices) if (v.on && v.mode == 2) kill(v, .02); break;
-        case Cmd::Panic: for (auto& v : voices) kill(v, .005); break;
+        case Cmd::Stop: playing = false; songIx = -1; for (auto& v : voices) if (v.on && v.mode == 2) kill(v, .02); for (int i = 0; i < kGroups; ++i) if (synth[i]) { synth[i]->allNotesOff(); for (auto& o : noteOffs[i]) o.on = false; } break;
+        case Cmd::Panic: for (auto& v : voices) kill(v, .005); for (int i = 0; i < kGroups; ++i) if (synth[i]) { synth[i]->allNotesOff(); for (auto& o : noteOffs[i]) o.on = false; } break;
         case Cmd::Bpm: if (stepFramesNow > 0) { phaseBase += (songFrame + tak.latens()) / stepFramesNow; songFrame = -tak.latens(); } proj->bpm = std::min(300.0, std::max(20.0, (double)c.v)); stepFramesNow = self->sampleRate() * 60.0 / proj->bpm / 4.0; break;   // tempo-synkade effekter: sidan skickar racken igen (setRack) efter ett tempobyte
         case Cmd::Swing: proj->swing = clampf(c.v, 0, 1); break;
         case Cmd::Hit: {
             const long long at = (long long)c.at - tak.latens();   // schemalagda slag hörs på sin tid trots masterns fördröjning
-            if (at <= now) trigger(c.g, c.p, clampf(c.v, 0, 1), 0, c.i);
+            if (at <= now) { if (c.g >= 0 && c.g < kGroups && synth[c.g]) synthNote(c.g, c.p, clampf(c.v, 0, 1), now, -1, c.i); else trigger(c.g, c.p, clampf(c.v, 0, 1), 0, c.i); }
             else { for (auto& s : sched) if (!s.on) { s = ScheduledHit{true, c.g, c.p, clampf(c.v, 0, 1), at}; break; } }
             if (recording && playing && c.g >= 0 && c.g < kGroups && c.p >= 0 && c.p < kPads) record(c.g, c.p, clampf(c.v, 0, 1), now);
             break; }
@@ -363,10 +385,11 @@ struct Engine::Impl {
         case Cmd::PadSample: if (Group* g = G(c.g)) if (c.p >= 0 && c.p < kPads) {
             const SampleData* old = g->pads[c.p].s; g->pads[c.p].s = (const SampleData*)c.ptr;
             if (old && old != g->pads[c.p].s) for (auto& v : voices) if (v.on && v.s == old) kill(v, .005);
-            retire.push(Retired{nullptr, nullptr, nullptr, now + (long long)(self->sampleRate() * .5)});   // håller collect() från att släppa det gamla samplet medan det tonar ut
+            retire.push(Retired{nullptr, nullptr, nullptr, nullptr, now + (long long)(self->sampleRate() * .5)});   // håller collect() från att släppa det gamla samplet medan det tonar ut
             break; }
         case Cmd::GroupParam: if (Group* g = G(c.g)) {
-            switch (c.k) { case GkLevel: g->level = clampf(c.v, 0, 2); break; case GkPan: g->pan = clampf(c.v, -1, 1); break; case GkMute: g->mute = c.v > 0; break; case GkSolo: g->solo = c.v > 0; break; }
+            switch (c.k) { case GkLevel: g->level = clampf(c.v, 0, 2); break; case GkPan: g->pan = clampf(c.v, -1, 1); break; case GkMute: g->mute = c.v > 0; break; case GkSolo: g->solo = c.v > 0; break;
+                case GkPreset: g->preset = (int)c.v; if (synth[c.g]) { synth[c.g]->allNotesOff(); synth[c.g]->loadPreset(g->preset); } break; case GkRoot: g->root = (int)clampf(c.v, 0, 112); break; case GkGate: g->gate = clampf(c.v, .05f, 4); break; }
             break; }
         case Cmd::Master:
             switch (c.k) { case MkLevel: proj->masterLevel = mLevel = clampf(c.v, 0, 2); break; case MkLimiter: proj->limiter = c.v > 0; break; case MkCeiling: proj->ceiling = clampf(c.v, -3, 0); takP[1] = proj->ceiling; break; case MkIn: proj->limIn = clampf(c.v, 0, 18); takP[0] = proj->limIn; break; }
@@ -461,6 +484,11 @@ struct Engine::Impl {
                 if (playing) sequence(m, t0);
                 for (auto& s : sched) if (s.on && s.at < t0 + m) { trigger(s.g, s.p, s.vel, (int)std::max(0LL, s.at - t0)); s.on = false; }
                 for (auto& v : voices) if (v.on) renderVoice(v, m);
+                for (int gi = 0; gi < kGroups; ++gi) if (synth[gi]) {
+                    for (auto& o : noteOffs[gi]) if (o.on && o.at < t0 + m) { synth[gi]->noteOff(o.note); o.on = false; }
+                    synth[gi]->process(sb[0], sb[1], m);
+                    for (int i = 0; i < m; ++i) { gb[gi][0][i] += sb[0][i]; gb[gi][1][i] += sb[1][i]; }
+                }
             }
             std::memset(mb[0], 0, sizeof(float) * m); std::memset(mb[1], 0, sizeof(float) * m);
             bool anySolo = false;
@@ -504,8 +532,8 @@ struct Engine::Impl {
 Engine::Engine() : m_(new Impl(this)) {}
 Engine::~Engine() {
     collect();
-    for (auto& w : m_->waiting) { delete w.proj; delete w.rack; delete w.entries; }
-    delete m_->proj; for (auto* r : m_->racks) delete r;
+    for (auto& w : m_->waiting) { delete w.proj; delete w.rack; delete w.entries; delete w.motor; }
+    delete m_->proj; for (auto* r : m_->racks) delete r; for (auto* sy : m_->synth) delete sy; for (auto& a : m_->pendingSynth) delete a.load();
     if (Project* p = m_->pendingProj.load()) delete p;
     for (auto& a : m_->pendingRack) delete a.load();
     for (auto& a : m_->pendingEntries) delete a.load();
@@ -530,13 +558,23 @@ void Engine::setRack(int group, const std::vector<FxEntry>& rack) {
     if (auto* old = m_->pendingRack[i].exchange(r, std::memory_order_acq_rel)) delete old;
     m_->rackSig[i] = sig;
 }
+void Engine::setSynth(int group, const std::string& synth, int preset) {
+    if (group < 0 || group >= kGroups) return;
+    if (synth != "bris") { m_->pendingSynthClear[group].store(true, std::memory_order_release); if (auto* old = m_->pendingSynth[group].exchange(nullptr, std::memory_order_acq_rel)) delete old; return; }
+    auto* b = new blonda::bris::Bris(); b->prepare(sr_); b->loadPreset(std::max(0, std::min(b->numPresets() - 1, preset)));
+    if (auto* old = m_->pendingSynth[group].exchange(b, std::memory_order_acq_rel)) delete old;
+}
+std::vector<std::string> Engine::synthPresets(const std::string& synth) {
+    std::vector<std::string> out; if (synth != "bris") return out;
+    blonda::bris::Bris b; for (int i = 0; i < b.numPresets(); ++i) out.push_back(b.presetName(i)); return out;
+}
 bool Engine::send(const Cmd& c) { if (c.t == Cmd::Bpm) bpmUi_ = std::min(300.0, std::max(20.0, (double)c.v)); return m_->cmds.push(c); }
 void Engine::keepSample(std::shared_ptr<const SampleData> s) { if (s) { m_->kept.push_back(std::move(s)); m_->keptGen = m_->loadGen; } }
 void Engine::collect() {
     Retired r; while (m_->retire.pop(r)) m_->waiting.push_back(r);
     const long long now = frames_.load(std::memory_order_relaxed);
     for (size_t i = 0; i < m_->waiting.size();) {
-        if (m_->waiting[i].after <= now) { delete m_->waiting[i].proj; delete m_->waiting[i].rack; delete m_->waiting[i].entries; m_->waiting[i] = m_->waiting.back(); m_->waiting.pop_back(); }
+        if (m_->waiting[i].after <= now) { delete m_->waiting[i].proj; delete m_->waiting[i].rack; delete m_->waiting[i].entries; delete m_->waiting[i].motor; m_->waiting[i] = m_->waiting.back(); m_->waiting.pop_back(); }
         else ++i;
     }
     // sampel som bytts in med PadSample hålls tills nästa projekt är laddat och det gamla pensionerat (då pekar inget på dem längre)

@@ -84,6 +84,13 @@
       if (r && r.ok) { await laddaLibRef(); T("eget ljud i biblioteket", S.lib.sounds.some((x) => x.id === r.sound.id && x.type === "SEQ.4")); S.pad = 5; await tilldelaRef(r.sound); T("eget ljud på pad 6", g.pads[5].sid === r.sound.id && g.pads[5].name === "Blip");
         S.hitMask.fill(0); E.hit(0, 5, 1); await sov(150); T("eget ljud spelar", (S.hitMask[0] & 32) === 32); await nat("own.remove", { id: r.sound.id }); }
     }
+    // BRIS på grupp B: pads = toner; ett tryck låter genom motorn
+    S.g = 1; window.__ritaAllt(); $$("#gSynth button")[1].click(); await sov(400);
+    T("BRIS på grupp B", S.P.g[1].synth === "bris" && $$("#gPreset option").length > 10 && $$("#pads .pad .nm").some((x) => /C3/.test(x.textContent)));
+    S.peaks.fill(0); const padB = $('#pads .pad[data-pad="0"]'); padB.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 9 })); await sov(500); padB.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 9 })); await sov(100);
+    T("BRIS hörs på grupp B", S.peaks[1] > 0.01, S.peaks[1]);
+    $("#gPreset").value = "3"; $("#gPreset").dispatchEvent(new Event("change")); T("preset byts", S.P.g[1].preset === 3);
+    $$("#gSynth button")[0].click(); await sov(200); S.g = 0; window.__ritaAllt();
     $("#play").click(); await sov(300); m = await meters(); T("stop", m[13] < 0.5);
     { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads har ljud", pj && pj.groups[0].pads[0].sid === "kick" && pj.groups[0].pads[2].sid === "hat", ej.json && ej.json.slice(0, 200));
       T("motorn har det inspelade steget", pj && pj.groups[0].patterns.some((pt) => pt.steps["3"] && pt.steps["3"].length >= 1), pj && JSON.stringify(pj.groups[0].patterns.map((pt) => pt.steps["3"] || []))); }

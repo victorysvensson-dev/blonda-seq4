@@ -61,7 +61,7 @@ int bs4_load(bs4_engine* e, const char* js) {
     if (!fromJson(v, *p, [e](const std::string& id) { return e->find(id); })) return 0;
     e->proj = v; e->lastJson = js;
     for (int g = 0; g < kGroups; ++g) for (int k = 0; k < kPads; ++k) e->padSid[g][k] = p->g[g].pads[k].sid;
-    for (int g = 0; g < kGroups; ++g) e->eng.setRack(g, p->g[g].rack);
+    for (int g = 0; g < kGroups; ++g) { e->eng.setRack(g, p->g[g].rack); e->eng.setSynth(g, p->g[g].synth, p->g[g].preset); }
     e->eng.setRack(-1, p->master);
     e->eng.load(std::move(p));
     return 1;
@@ -75,6 +75,14 @@ char* bs4_fx_defaults(void) {
     json::Value o = json::Value::object();
     for (int t = 0; t < FxTypes; ++t) { json::Value d = json::Value::object(); for (int k = 0; k < FkKeys; ++k) if (fxHasKey(t, k)) { FxEntry e; e.type = t; d.at(kFxKeyName(k)) = json::Value::number(fxDefault(t, k)); } o.at(fxTypeName(t)) = d; }
     const std::string s = json::dump(o); char* out = (char*)std::malloc(s.size() + 1); std::memcpy(out, s.c_str(), s.size() + 1); return out;
+}
+void bs4_group_synth(bs4_engine* e, int group, const char* synth, int preset) {
+    e->eng.setSynth(group, synth ? synth : "", preset);
+    if (e->proj.type == json::Value::Object && group >= 0 && group < kGroups) { auto& go = e->proj.at("groups").at((size_t)group); go.at("synth") = json::Value::string_(synth ? synth : ""); go.at("preset") = json::Value::number(preset); }
+}
+char* bs4_synth_presets(const char* synth) {
+    json::Value a = json::Value::array(); for (const auto& n : Engine::synthPresets(synth ? synth : "")) a.arr.push_back(json::Value::string_(n));
+    const std::string s = json::dump(a); char* out = (char*)std::malloc(s.size() + 1); std::memcpy(out, s.c_str(), s.size() + 1); return out;
 }
 void bs4_set_rack(bs4_engine* e, int group, const char* js) {
     if (!js || group < -1 || group >= kGroups) return;
@@ -111,7 +119,7 @@ bool renderOne(bs4_engine* e, const std::string& js, int bars, int soloGroup, st
     auto p = std::make_unique<Project>(); if (!fromJson(v, *p, [e](const std::string& id) { return e->find(id); })) return false;
     if (soloGroup >= 0) { for (int g = 0; g < kGroups; ++g) { p->g[g].solo = g == soloGroup; } p->master.clear(); p->limiter = false; }
     const double bpm = p->bpm;
-    for (int g = 0; g < kGroups; ++g) eng.setRack(g, p->g[g].rack);
+    for (int g = 0; g < kGroups; ++g) { eng.setRack(g, p->g[g].rack); eng.setSynth(g, p->g[g].synth, p->g[g].preset); }
     eng.setRack(-1, p->master); eng.load(std::move(p));
     Cmd c; c.t = Cmd::Play; eng.send(c);
     const long long total = (long long)(e->sr * 60.0 / bpm * 4.0 * bars), tail = (long long)(e->sr * 2);

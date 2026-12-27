@@ -46,6 +46,8 @@ struct Group {
     Pad pads[kPads];
     Pattern pat[kPatterns];
     int cur = 0;                 // mönstret som spelas
+    std::string synth;           // "" = sampel på padsen; "bris" = BLONDA BRIS: padsen är toner (root + pad), stegen spelar dem
+    int preset = 1, root = 48; float gate = .5f;   // synthens fabriksljud, grundton (MIDI) för pad 1, tonlängd i steg (0..4)
     float level = 1, pan = 0;
     bool mute = false, solo = false;
     std::vector<FxEntry> rack;
@@ -76,7 +78,7 @@ struct Cmd {
     const void* ptr = nullptr;       // PadSample: SampleData* (UI-tråden håller det vid liv, se Engine::keepSample)
 };
 enum PadKey { PkLevel, PkPan, PkTune, PkDecay, PkAttack, PkTone, PkMode, PkChoke, PkCut, PkMute, PkStart, PkEnd };
-enum GroupKey { GkLevel, GkPan, GkMute, GkSolo };
+enum GroupKey { GkLevel, GkPan, GkMute, GkSolo, GkPreset, GkRoot, GkGate };
 enum MasterKey { MkLevel, MkLimiter, MkCeiling, MkIn };
 
 /// händelser från ljudtråden till sidan (inspelade steg)
@@ -102,6 +104,10 @@ public:
     void load(std::unique_ptr<Project> p);
     /// bygger fx-racket för grupp g (−1 = master). Samma effekter i samma ordning som förut: bara rattarna uppdateras (inga nya objekt).
     void setRack(int group, const std::vector<FxEntry>& rack);
+    /// gruppens synth: "" (sampel) eller "bris"; bygger motorn här (allokerar) och lämnar över den
+    void setSynth(int group, const std::string& synth, int preset);
+    /// fabriksljuden för en synth, som JSON-lista med namn
+    static std::vector<std::string> synthPresets(const std::string& synth);
     bool send(const Cmd& c);
     /// ett sampel UI-tråden byter in med Cmd::PadSample: hålls vid liv här tills collect() ser att det inte längre används
     void keepSample(std::shared_ptr<const SampleData> s);

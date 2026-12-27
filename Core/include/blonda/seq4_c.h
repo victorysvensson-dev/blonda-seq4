@@ -27,6 +27,10 @@ int bs4_load(bs4_engine*, const char* json);
 /// det spelande projektet som JSON (för självtest och export); anroparen frigör med bs4_free
 char* bs4_project_json(bs4_engine*);
 void bs4_free(char*);
+/// gruppens synth: "" = sampel, "bris" = BLONDA BRIS (padsen blir toner)
+void bs4_group_synth(bs4_engine*, int group, const char* synth, int preset);
+/// synthens fabriksljud som JSON-lista med namn; anroparen frigör med bs4_free
+char* bs4_synth_presets(const char* synth);
 /// ett racks effekter som JSON-lista (group −1 = master)
 void bs4_set_rack(bs4_engine*, int group, const char* json);
 

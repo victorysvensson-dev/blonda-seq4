@@ -7,7 +7,7 @@
   const klamp = (v, a, b) => Math.min(b, Math.max(a, v)), nm = (v, d) => (v == null || isNaN(+v) ? d : +v);
   const H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.seq4;
   // bryggan: i en vanlig webbläsare (sidtestet i CI) svarar en låtsasbrygga så att sidan går att rita och klicka i
-  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }), "own.record": () => ({ ok: false, error: "no input in the browser" }), "sample.wave": () => ({ ok: true, peaks: Array.from({ length: 300 }, (_, i) => Math.abs(Math.sin(i / 9)) * Math.exp(-i / 120)), dur: 1 }) };
+  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }), "own.record": () => ({ ok: false, error: "no input in the browser" }), "synth.presets": () => ({ json: JSON.stringify(["init", "Poly Magic", "Brass", "Pad"]) }), "sample.wave": () => ({ ok: true, peaks: Array.from({ length: 300 }, (_, i) => Math.abs(Math.sin(i / 9)) * Math.exp(-i / 120)), dur: 1 }) };
   const nat = (cmd, o) => H ? H.postMessage(Object.assign({ cmd }, o || {})) : Promise.resolve(fake[cmd] ? fake[cmd](o || {}) : null);
   window.__nat = nat;
 
@@ -18,13 +18,13 @@
   const PAD = () => S.P.g[S.g].pads[S.pad], GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur];
   const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false, start: 0, end: 1 });
   const newPat = () => ({ bars: 1, g: Array.from({ length: PADS }, () => new Array(128).fill(0)) });
-  const newGroup = (i) => ({ name: "", pads: Array.from({ length: PADS }, newPad), pat: Array.from({ length: PATS }, newPat), cur: 0, level: 1, pan: 0, mute: false, solo: false, rack: [] });
+  const newGroup = (i) => ({ name: "", pads: Array.from({ length: PADS }, newPad), pat: Array.from({ length: PATS }, newPat), cur: 0, level: 1, pan: 0, mute: false, solo: false, rack: [], synth: "", preset: 1, root: 48, gate: 0.5 });
   const newProject = () => ({ name: "Untitled", bpm: 120, swing: 0, g: Array.from({ length: G }, (_, i) => newGroup(i)), scenes: [{ name: "1", pat: new Array(G).fill(0) }], song: [], songOn: false, master: [], masterLevel: 1, limiter: true, ceiling: -1, limIn: 0 });
 
   // projektet som JSON (motorns och filens format) och tillbaka
   function toJson(P) {
     return JSON.stringify({ v: 1, name: P.name, bpm: P.bpm, swing: P.swing,
-      groups: P.g.map((g) => ({ name: g.name, level: g.level, pan: g.pan, mute: g.mute, solo: g.solo, cur: g.cur, rack: g.rack,
+      groups: P.g.map((g) => ({ name: g.name, level: g.level, pan: g.pan, mute: g.mute, solo: g.solo, cur: g.cur, rack: g.rack, synth: g.synth, preset: g.preset, root: g.root, gate: g.gate,
         pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute, start: p.start, end: p.end })),
         patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) r.push([s, row[s][0], row[s][1] || 0]); if (r.length) steps[pi] = r; }); return { bars: pt.bars, steps }; }) })),
       scenes: P.scenes, song: P.song, songOn: P.songOn, master: { rack: P.master, level: P.masterLevel, limiter: P.limiter, ceiling: P.ceiling, in: P.limIn } });
@@ -34,6 +34,7 @@
     P.name = o.name || "Untitled"; P.bpm = klamp(nm(o.bpm, 120), 20, 300); P.swing = klamp(nm(o.swing, 0), 0, 1);
     (o.groups || []).slice(0, G).forEach((go, gi) => {
       const g = P.g[gi]; g.name = go.name || ""; g.level = klamp(nm(go.level, 1), 0, 2); g.pan = klamp(nm(go.pan, 0), -1, 1); g.mute = !!go.mute; g.solo = !!go.solo; g.cur = klamp(go.cur | 0, 0, PATS - 1); g.rack = Array.isArray(go.rack) ? go.rack : [];
+      g.synth = go.synth === "bris" ? "bris" : ""; g.preset = Math.max(0, go.preset | 0); g.root = klamp(nm(go.root, 48), 0, 112); g.gate = klamp(nm(go.gate, 0.5), 0.05, 4);
       (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute, start: klamp(nm(po.start, 0), 0, 1), end: klamp(nm(po.end, 1), 0, 1) }); });
       (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50)]; } } });
     });
@@ -55,9 +56,10 @@
     songSet: (i, scene, bars) => E.cmd(21, 0, 0, i, scene, bars), songLen: (n) => E.cmd(22, 0, 0, 0, 0, n), songOn: (on) => E.cmd(23, 0, 0, 0, 0, on ? 1 : 0),
     rack: (g, rack) => nat("engine.rack", { g, json: JSON.stringify(rack) }),
     pad: (g, p, id) => nat("engine.pad", { g, p, id }),
+    synth: (g, synth, preset) => nat("engine.synth", { g, synth, preset }),
     load: async () => { await loadSamples(S.P); const r = await nat("engine.load", { json: toJson(S.P) }); if (!r || !r.ok) toast("The engine could not load the project"); },
   };
-  const PK = { level: 0, pan: 1, tune: 2, decay: 3, attack: 4, tone: 5, mode: 6, choke: 7, cut: 8, mute: 9, start: 10, end: 11 }, GK = { level: 0, pan: 1, mute: 2, solo: 3 }, MK = { level: 0, limiter: 1, ceiling: 2, in: 3 };
+  const PK = { level: 0, pan: 1, tune: 2, decay: 3, attack: 4, tone: 5, mode: 6, choke: 7, cut: 8, mute: 9, start: 10, end: 11 }, GK = { level: 0, pan: 1, mute: 2, solo: 3, preset: 4, root: 5, gate: 6 }, MK = { level: 0, limiter: 1, ceiling: 2, in: 3 };
   async function loadSamples(P) {
     const ids = new Set(); P.g.forEach((g) => g.pads.forEach((p) => { if (p.sid) ids.add(p.sid); }));
     await Promise.all([...ids].map(loadSample));
@@ -222,7 +224,7 @@
       b.appendChild(el("span", "nr", String(pi + 1))); b.appendChild(el("span", "tg", KEYS[ORD.indexOf(pi)]));
       if (lage === "vel") b.appendChild(el("span", "ton", "VEL " + VELS[pi]));
       if (lage === "keys") b.appendChild(el("span", "ton", TON[pi % 12] + (pi >= 12 ? "+1" : "") + "  " + (pi ? "+" + pi : "0")));
-      b.appendChild(el("span", "nm", p.name || "\u2013"));
+      const syn = GR().synth; if (syn && lage === "pads") { const n = GR().root + pi; b.appendChild(el("span", "nm", TON[n % 12] + (Math.floor(n / 12) - 1))); b.classList.remove("tom"); } else b.appendChild(el("span", "nm", p.name || "\u2013"));
       b.onpointerdown = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} if (lage === "pads") S.pad = pi; padNer(pi); if (lage === "pads") ritaPadVal(); };
       b.onpointerup = () => padUpp(pi); b.onpointercancel = () => padUpp(pi);
       if (lage === "pads") {
@@ -237,11 +239,11 @@
   // ett tryck: vilken pad som faktiskt spelas, med vilket anslag och vilken tonhöjd, beror på pad-läget
   const padHit = (pi, vel) => (S.padLage === "vel" ? { p: S.pad, vel: VELS[pi] / 127, semis: 0 } : S.padLage === "keys" ? { p: S.pad, vel: vel == null ? 1 : vel, semis: pi } : { p: pi, vel: vel == null ? 1 : vel, semis: 0 });
   function padNer(pi, vel) {
-    const h = padHit(pi, vel); if (!GR().pads[h.p].sid) return;
+    const h = padHit(pi, vel); if (!GR().synth && !GR().pads[h.p].sid) return;
     if (S.repeat >= 0) E.repeat(S.g, h.p, S.repeat, h.vel); else E.hit(S.g, h.p, h.vel, 0, h.semis);
     lys(S.g, h.p);
   }
-  function padUpp(pi) { const h = padHit(pi); if (S.repeat >= 0) E.repeatOff(S.g, h.p); if (GR().pads[h.p].mode) E.release(S.g, h.p); }
+  function padUpp(pi) { const h = padHit(pi); if (S.repeat >= 0) E.repeatOff(S.g, h.p); if (GR().synth || GR().pads[h.p].mode) E.release(S.g, h.p); }
   function slaPad(pi, vel) { padNer(pi, vel); }
   async function tilldelaKopia(pi) { const p = GR().pads[pi]; if (p.sid) await loadSample(p.sid); await E.pad(S.g, pi, p.sid); for (const k in PK) E.padParam(S.g, pi, PK[k], +p[k]); changed(true); ritaPads(); ritaPanel(); ritaRader(); }
   function ritaPadVal() { $$("#pads .pad").forEach((b) => b.classList.toggle("on", +b.dataset.pad === S.pad)); $$("#gridRader button").forEach((b, i) => b.classList.toggle("on", i === S.pad)); ritaPanel(); }
@@ -327,6 +329,12 @@
     $("#grpTitel").textContent = "GROUP " + NAMES[S.g] + (g.name ? " \u00b7 " + g.name.toUpperCase() : "");
     const GW = $("#grpRattar"); GW.innerHTML = "";
     [["level", { namn: "LEVEL", ...lvl }], ["pan", { namn: "PAN", ...pan }]].forEach(([k, d]) => GW.appendChild(ratt(d, () => GR()[k], (v) => { GR()[k] = v; E.groupParam(S.g, GK[k], v); })));
+    $$("#gSynth button").forEach((b) => b.classList.toggle("on", b.dataset.v === (g.synth || "")));
+    if (g.synth) {
+      GW.appendChild(ratt({ namn: "ROOT", min: 0, max: 112, std: 48, int: true, txt: (v) => TON[Math.round(v) % 12] + (Math.floor(Math.round(v) / 12) - 1) }, () => GR().root, (v) => { GR().root = Math.round(v); E.groupParam(S.g, GK.root, GR().root); ritaPads(); }));
+      GW.appendChild(ratt({ namn: "GATE", min: 0.05, max: 4, std: 0.5, txt: (v) => v.toFixed(2) + " st" }, () => GR().gate, (v) => { GR().gate = v; E.groupParam(S.g, GK.gate, v); }));
+      ritaPresets();
+    } else $("#gPreset").hidden = true;
     $("#gMute").classList.toggle("on", g.mute); $("#gSolo").classList.toggle("on", g.solo);
     ritaMix(); ritaFx();
     const MW = $("#masterRattar"); MW.innerHTML = "";
@@ -372,6 +380,14 @@
       W.appendChild(st);
     });
   }
+  const PRESETS = {};
+  async function ritaPresets() {
+    const g = GR(), sel = $("#gPreset"); sel.hidden = false;
+    if (!PRESETS[g.synth]) { const r = await nat("synth.presets", { synth: g.synth }); try { PRESETS[g.synth] = JSON.parse(r && r.json || "[]"); } catch (e) { PRESETS[g.synth] = []; } if (GR() !== g) return; }
+    sel.innerHTML = ""; PRESETS[g.synth].forEach((n, i) => { const o = el("option", "", (i + 1) + " · " + n.toUpperCase()); o.value = i; sel.appendChild(o); }); sel.value = g.preset;
+  }
+  $("#gPreset").onchange = () => { const g = GR(); g.preset = +$("#gPreset").value; E.groupParam(S.g, GK.preset, g.preset); changed(true); };
+  $$("#gSynth button").forEach((b) => (b.onclick = () => { const g = GR(); g.synth = b.dataset.v; E.synth(S.g, g.synth, g.preset); changed(true); ritaPads(); ritaRader(); ritaPanel(); }));
   function ritaVal() { const p = PAD(); $$("#mode button").forEach((b) => b.classList.toggle("on", +b.dataset.v === p.mode)); $$("#choke button").forEach((b) => b.classList.toggle("on", +b.dataset.v === p.choke)); $("#cut").classList.toggle("on", p.cut); $("#padMute").classList.toggle("on", p.mute); }
   $$("#mode button").forEach((b) => (b.onclick = () => sattPad("mode", +b.dataset.v)));
   $$("#choke button").forEach((b) => (b.onclick = () => sattPad("choke", +b.dataset.v)));

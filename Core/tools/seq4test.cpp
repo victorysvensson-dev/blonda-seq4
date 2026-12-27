@@ -243,6 +243,30 @@ int main() {
         char* js = bs4_project_json(e); json::Value v; CHECK(js && json::parse(js, v) && v["groups"][0]["pads"][2].has("start"), "start/end i JSON"); bs4_free(js);
         bs4_destroy(e);
     }
+    // ---- 12. synthgrupp (BLONDA BRIS): stegen spelar toner, gate släpper, preset byter klang, live-ton hålls till release
+    {
+        char* pr = bs4_synth_presets("bris"); json::Value pv; CHECK(pr && json::parse(pr, pv) && pv.size() > 10, "BRIS fabriksljud: %zu", pv.size()); bs4_free(pr);
+        std::string js = "{\"bpm\":120,\"groups\":[{\"synth\":\"bris\",\"preset\":1,\"root\":48,\"gate\":1,\"pads\":[],\"patterns\":[{\"bars\":1,\"steps\":{\"0\":[[0,127,0]],\"7\":[[8,127,0]]}}]}],\"master\":{\"limiter\":false}}";
+        bs4_engine* e = bs4_create(); bs4_prepare(e, SR); CHECK(bs4_load(e, js.c_str()) == 1, "load synth");
+        bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 16));
+        CHECK(rms(L, 500, (long long)STEP) > .01f, "tonen på steg 0 låter: %f", rms(L, 500, (long long)STEP));
+        CHECK(rms(L, (long long)(STEP * 4), (long long)(STEP * 7)) < rms(L, 500, (long long)STEP) * .5f, "gate 1 steg: tystare efter release: %f mot %f", rms(L, (long long)(STEP * 4), (long long)(STEP * 7)), rms(L, 500, (long long)STEP));
+        CHECK(rms(L, (long long)(STEP * 8) + 500, (long long)(STEP * 9)) > .01f, "tonen på steg 8 (pad 8 = root + 7) låter");
+        CHECK(finite(L) && finite(R), "finite");
+        float m[16]; uint32_t h[8]; bs4_meters(e, m, h); CHECK((h[0] & 0x81) == 0x81, "pad-slag från synthen: %u", h[0]);
+        bs4_cmd(e, 1, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)SR);
+        // live-ton: hålls tills release
+        bs4_cmd(e, 4, 0, 3, 0, 0, 1, 0); play(e, L, R, (long long)(SR * .8)); const float held = rms(L, 30000, 38000);
+        bs4_cmd(e, 5, 0, 3, 0, 0, 0, 0); play(e, L, R, (long long)(SR * .8)); CHECK(held > .01f && rms(L, 30000, 38000) < held * .3f, "live-ton hålls (%f) och släpps (%f)", held, rms(L, 30000, 38000));
+        // preset byter klang
+        bs4_cmd(e, 15, 0, 0, 0, 0, 0, 0); play(e, L, R, 4800); bs4_cmd(e, 4, 0, 0, 0, 0, 1, 0); play(e, L, R, 24000); const float a1 = rms(L, 2000, 20000); bs4_cmd(e, 5, 0, 0, 0, 0, 0, 0);
+        bs4_cmd(e, 10, 0, 0, 0, GkPreset, 5, 0); play(e, L, R, 24000); bs4_cmd(e, 4, 0, 0, 0, 0, 1, 0); play(e, L, R, 24000); const float a2 = rms(L, 2000, 20000); bs4_cmd(e, 5, 0, 0, 0, 0, 0, 0);
+        CHECK(a1 > 0 && a2 > 0 && std::fabs(a1 - a2) > 1e-4f, "preset 1 och 5 låter olika: %f %f", a1, a2);
+        char* j2 = bs4_project_json(e); json::Value v; CHECK(j2 && json::parse(j2, v) && v["groups"][0]["synth"].strOr("") == "bris" && v["groups"][0]["preset"].numOr(0) == 5, "synth i JSON"); bs4_free(j2);
+        // tillbaka till sampel: synthen tystnar
+        bs4_group_synth(e, 0, "", 0); play(e, L, R, 4800); bs4_cmd(e, 4, 0, 0, 0, 0, 1, 0); play(e, L, R, 9600); CHECK(rms(L, 100, 9600) < 1e-4f, "utan synth och utan sampel: tyst");
+        bs4_destroy(e);
+    }
     std::printf("%d ok, %d fel\n", oks, fails);
     return fails ? 1 : 0;
 }

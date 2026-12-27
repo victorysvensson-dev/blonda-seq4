@@ -158,7 +158,9 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 .ratt .rv { font-size: 9.5px; letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap; min-height: 12px; }
 .ratt .rn { font-size: 7px; letter-spacing: .12em; color: var(--mute); white-space: nowrap; }
 .val-rad { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-#fxAdd { height: 24px; border-radius: 12px; font-size: 8.5px; letter-spacing: .14em; padding: 0 10px; -webkit-appearance: none; appearance: none; }
+#gPreset, #fxAdd { height: 24px; border-radius: 12px; font-size: 8.5px; letter-spacing: .14em; padding: 0 10px; -webkit-appearance: none; appearance: none; }
+#gPreset { max-width: 150px; }
+#gPreset[hidden] { display: none; }
 .fx { border-bottom: 1px solid var(--line); }
 .fxh { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 16px; }
 .fxh .t { flex: 1; font-size: 10px; letter-spacing: .2em; font-weight: 500; }

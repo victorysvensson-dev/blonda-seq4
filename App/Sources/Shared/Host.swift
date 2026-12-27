@@ -128,6 +128,8 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         case "engine.load": reply(["ok": bs4_load(e, str("json")) == 1], nil)
         case "engine.cmd": reply(["ok": bs4_cmd(e, Int32(num("t")), Int32(num("g")), Int32(num("p")), Int32(num("i")), Int32(num("k")), Float(num("v")), num("at")) == 1], nil)
         case "engine.pad": bs4_pad_sample(e, Int32(num("g")), Int32(num("p")), str("id")); reply(nil, nil)
+        case "engine.synth": bs4_group_synth(e, Int32(num("g")), str("synth"), Int32(num("preset"))); reply(nil, nil)
+        case "synth.presets": if let c = bs4_synth_presets(str("synth")) { reply(["json": String(cString: c)], nil); bs4_free(c) } else { reply(["json": "[]"], nil) }
         case "engine.rack": bs4_set_rack(e, Int32(num("g", -1)), str("json")); reply(nil, nil)
         case "engine.events":
             var ev = [Float](repeating: 0, count: 5 * 64); let n = bs4_events(e, &ev, 64); reply(["n": n, "ev": Array(ev.prefix(Int(n) * 5))], nil)

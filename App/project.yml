@@ -82,7 +82,7 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Shared/SEQ4-Bridging-Header.h
-        HEADER_SEARCH_PATHS: ["$(PROJECT_DIR)/../Core/include", "$(PROJECT_DIR)/../External/seq3-core/include", "$(PROJECT_DIR)/../External/blonda-master/core"]
+        HEADER_SEARCH_PATHS: ["$(PROJECT_DIR)/../Core/include", "$(PROJECT_DIR)/../External/seq3-core/include", "$(PROJECT_DIR)/../External/blonda-master/core", "$(PROJECT_DIR)/../External/blonda-motor/include", "$(PROJECT_DIR)/../External/blonda-motor/motorer"]
         OTHER_LDFLAGS: -lc++
         ENABLE_HARDENED_RUNTIME: YES
         COMBINE_HIDPI_IMAGES: YES
@@ -149,7 +149,7 @@ targets:
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         PROVISIONING_PROFILE_SPECIFIER: $(PROFIL_APP)
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Shared/SEQ4-Bridging-Header.h
-        HEADER_SEARCH_PATHS: ["$(PROJECT_DIR)/../Core/include", "$(PROJECT_DIR)/../External/seq3-core/include", "$(PROJECT_DIR)/../External/blonda-master/core"]
+        HEADER_SEARCH_PATHS: ["$(PROJECT_DIR)/../Core/include", "$(PROJECT_DIR)/../External/seq3-core/include", "$(PROJECT_DIR)/../External/blonda-master/core", "$(PROJECT_DIR)/../External/blonda-motor/include", "$(PROJECT_DIR)/../External/blonda-motor/motorer"]
         OTHER_LDFLAGS: -lc++
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GCC_OPTIMIZATION_LEVEL: "3"
