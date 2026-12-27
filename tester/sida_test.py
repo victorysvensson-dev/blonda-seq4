@@ -40,6 +40,9 @@ def main():
             assert pg.locator("#fxRack .fx").count() == 2, "två effekter"
             pg.locator("#scener .kn").last.click(); assert pg.locator("#scener .kn").count() == 3, "scen tillagd"
             pg.locator("#mode button").nth(1).click(); pg.locator("#choke button").nth(2).click(); pg.locator("#cut").click(); pg.locator("#gMute").click(); pg.locator("#gSolo").click(); pg.locator("#limOn").click()
+            pg.locator("#padLage button").nth(2).click(); assert pg.locator("#pads .pad .ton").count() == 16, "keys-läget visar toner"; pg.locator("#padLage button").nth(0).click()
+            pg.locator("#repeat button").nth(3).click(); assert pg.evaluate("window.__S.repeat") == 4, "repeat 1/16"; pg.locator("#repeat button").nth(0).click()
+            pg.locator("#songOn").click(); assert pg.evaluate("window.__S.P.song.length") == 1 and pg.evaluate("window.__S.P.songOn"), "song på med en del"; pg.locator("#song .kn").last.click(); assert pg.evaluate("window.__S.P.song.length") == 2, "del tillagd"
             pg.locator("#tema").click(); assert pg.evaluate("document.documentElement.dataset.tema") == "ljus", "ljust tema"
             pg.locator("#tema").click()
             pg.keyboard.press("z"); assert pg.evaluate("window.__S.pad") == 0, "Z = pad 1"; pg.keyboard.press("1"); assert pg.evaluate("window.__S.pad") == 12, "1 = pad 13"; pg.keyboard.press("Space")

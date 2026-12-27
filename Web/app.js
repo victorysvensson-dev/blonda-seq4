@@ -7,19 +7,19 @@
   const klamp = (v, a, b) => Math.min(b, Math.max(a, v)), nm = (v, d) => (v == null || isNaN(+v) ? d : +v);
   const H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.seq4;
   // bryggan: i en vanlig webbläsare (sidtestet i CI) svarar en låtsasbrygga så att sidan går att rita och klicka i
-  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }) };
+  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }) };
   const nat = (cmd, o) => H ? H.postMessage(Object.assign({ cmd }, o || {})) : Promise.resolve(fake[cmd] ? fake[cmd](o || {}) : null);
   window.__nat = nat;
 
   // ---------------------------------------------------------------------------------------- tillstånd
   const G = 8, PADS = 16, PATS = 16, NAMES = "ABCDEFGH";
   const ORD = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3], KEYS = "1234QWERASDFZXCV";   // KEYS i samma ordning som ORD (DOM-ordning, pad 13 först): Z = pad 1
-  const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), hitMask: new Array(8).fill(0), version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
+  const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), hitMask: new Array(8).fill(0), padLage: "pads", repeat: -1, rec: false, version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
   const PAD = () => S.P.g[S.g].pads[S.pad], GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur];
   const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false });
   const newPat = () => ({ bars: 1, g: Array.from({ length: PADS }, () => new Array(128).fill(0)) });
   const newGroup = (i) => ({ name: "", pads: Array.from({ length: PADS }, newPad), pat: Array.from({ length: PATS }, newPat), cur: 0, level: 1, pan: 0, mute: false, solo: false, rack: [] });
-  const newProject = () => ({ name: "Untitled", bpm: 120, swing: 0, g: Array.from({ length: G }, (_, i) => newGroup(i)), scenes: [{ name: "1", pat: new Array(G).fill(0) }], master: [], masterLevel: 1, limiter: true, ceiling: -1, limIn: 0 });
+  const newProject = () => ({ name: "Untitled", bpm: 120, swing: 0, g: Array.from({ length: G }, (_, i) => newGroup(i)), scenes: [{ name: "1", pat: new Array(G).fill(0) }], song: [], songOn: false, master: [], masterLevel: 1, limiter: true, ceiling: -1, limIn: 0 });
 
   // projektet som JSON (motorns och filens format) och tillbaka
   function toJson(P) {
@@ -27,7 +27,7 @@
       groups: P.g.map((g) => ({ name: g.name, level: g.level, pan: g.pan, mute: g.mute, solo: g.solo, cur: g.cur, rack: g.rack,
         pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute })),
         patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) r.push([s, row[s][0], row[s][1] || 0]); if (r.length) steps[pi] = r; }); return { bars: pt.bars, steps }; }) })),
-      scenes: P.scenes, master: { rack: P.master, level: P.masterLevel, limiter: P.limiter, ceiling: P.ceiling, in: P.limIn } });
+      scenes: P.scenes, song: P.song, songOn: P.songOn, master: { rack: P.master, level: P.masterLevel, limiter: P.limiter, ceiling: P.ceiling, in: P.limIn } });
   }
   function fromJson(txt) {
     const o = JSON.parse(txt), P = newProject();
@@ -38,6 +38,7 @@
       (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50)]; } } });
     });
     if (Array.isArray(o.scenes) && o.scenes.length) P.scenes = o.scenes.map((s, i) => ({ name: s.name || String(i + 1), pat: Array.from({ length: G }, (_, k) => klamp((s.pat || [])[k] | 0, 0, PATS - 1)) }));
+    P.song = Array.isArray(o.song) ? o.song.slice(0, 64).map((e) => ({ scene: klamp(e.scene | 0, 0, 63), bars: klamp(e.bars | 0 || 4, 1, 64) })) : []; P.songOn = !!o.songOn;
     const m = o.master || {}; P.master = Array.isArray(m.rack) ? m.rack : []; P.masterLevel = klamp(nm(m.level, 1), 0, 2); P.limiter = m.limiter !== false; P.ceiling = klamp(nm(m.ceiling, -1), -3, 0); P.limIn = klamp(nm(m.in, 0), 0, 18);
     return P;
   }
@@ -46,10 +47,12 @@
   const E = {
     cmd: (t, g, p, i, k, v, at) => nat("engine.cmd", { t, g: g | 0, p: p | 0, i: i | 0, k: k | 0, v: +v || 0, at: at || 0 }),
     play: () => E.cmd(0), stop: () => E.cmd(1), bpm: (v) => E.cmd(2, 0, 0, 0, 0, v), swing: (v) => E.cmd(3, 0, 0, 0, 0, v),
-    hit: (g, p, vel, at) => E.cmd(4, g, p, 0, 0, vel, at), release: (g, p) => E.cmd(5, g, p),
+    hit: (g, p, vel, at, semis) => E.cmd(4, g, p, semis || 0, 0, vel, at), release: (g, p) => E.cmd(5, g, p),
     stepOn: (g, p, pat, step, on) => E.cmd(6, g, p, pat, step, on ? 1 : 0), stepVel: (g, p, pat, step, vel) => E.cmd(7, g, p, pat, step, vel), stepNudge: (g, p, pat, step, n) => E.cmd(8, g, p, pat, step, n),
     padParam: (g, p, k, v) => E.cmd(9, g, p, 0, k, v), groupParam: (g, k, v) => E.cmd(10, g, 0, 0, k, v), pattern: (g, i) => E.cmd(11, g, 0, i), bars: (g, i, b) => E.cmd(12, g, 0, i, 0, b),
     scene: (i) => E.cmd(13, 0, 0, i), master: (k, v) => E.cmd(14, 0, 0, 0, k, v), panic: () => E.cmd(15), clear: (g, i) => E.cmd(17, g, 0, i),
+    repeat: (g, p, div, vel) => E.cmd(18, g, p, 0, div, vel), repeatOff: (g, p) => E.cmd(19, g, p), record: (on) => E.cmd(20, 0, 0, 0, 0, on ? 1 : 0),
+    songSet: (i, scene, bars) => E.cmd(21, 0, 0, i, scene, bars), songLen: (n) => E.cmd(22, 0, 0, 0, 0, n), songOn: (on) => E.cmd(23, 0, 0, 0, 0, on ? 1 : 0),
     rack: (g, rack) => nat("engine.rack", { g, json: JSON.stringify(rack) }),
     pad: (g, p, id) => nat("engine.pad", { g, p, id }),
     load: async () => { await loadSamples(S.P); const r = await nat("engine.load", { json: toJson(S.P) }); if (!r || !r.ok) toast("The engine could not load the project"); },
@@ -207,20 +210,38 @@
       W.appendChild(b);
     });
   }
+  // pads: 16 SOUNDS (ett ljud per pad), VELOCITY (den valda paden i 16 anslag) eller KEYS (den valda paden i 16 halvtoner)
+  const VELS = [8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 127];
+  const TON = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   function ritaPads() {
     const W = $("#pads"); W.innerHTML = "";
     ORD.forEach((pi) => {
-      const p = GR().pads[pi], b = el("button", "pad" + (pi === S.pad ? " on" : "") + (p.sid ? "" : " tom") + (p.mute ? " mute" : "")); b.dataset.pad = pi;
-      b.appendChild(el("span", "nr", String(pi + 1))); b.appendChild(el("span", "tg", KEYS[ORD.indexOf(pi)])); b.appendChild(el("span", "nm", p.name || "\u2013"));
-      b.onpointerdown = (e) => { e.preventDefault(); S.pad = pi; slaPad(pi, 1); ritaPadVal(); b.setPointerCapture(e.pointerId); };
-      b.onpointerup = () => { if (GR().pads[pi].mode) E.release(S.g, pi); };
-      b.ondragover = (e) => { if (e.dataTransfer.types.includes("text/seq4-sound")) { e.preventDefault(); b.classList.add("mal"); } };
-      b.ondragleave = () => b.classList.remove("mal");
-      b.ondrop = (e) => { e.preventDefault(); b.classList.remove("mal"); const id = e.dataTransfer.getData("text/seq4-sound"), m = S.lib.sounds.find((x) => x.id === id); if (m) { S.pad = pi; tilldela(m, S.g, pi); } };
-      b.oncontextmenu = (e) => { e.preventDefault(); S.pad = pi; ritaPadVal(); meny(e, [["EMPTY PAD", tomPad], [p.mute ? "UNMUTE" : "MUTE", () => sattPad("mute", !p.mute)], ["COPY PAD", () => { S.klippPad = JSON.parse(JSON.stringify(p)); }], ["PASTE PAD", () => { if (!S.klippPad) return; Object.assign(p, S.klippPad); tilldelaKopia(pi); }]]); };
+      const lage = S.padLage, p = lage === "pads" ? GR().pads[pi] : PAD(), vald = lage === "pads" ? pi === S.pad : false;
+      const b = el("button", "pad" + (vald ? " on" : "") + (p.sid ? "" : " tom") + (p.mute ? " mute" : "")); b.dataset.pad = pi;
+      b.appendChild(el("span", "nr", String(pi + 1))); b.appendChild(el("span", "tg", KEYS[ORD.indexOf(pi)]));
+      if (lage === "vel") b.appendChild(el("span", "ton", "VEL " + VELS[pi]));
+      if (lage === "keys") b.appendChild(el("span", "ton", TON[pi % 12] + (pi >= 12 ? "+1" : "") + "  " + (pi ? "+" + pi : "0")));
+      b.appendChild(el("span", "nm", p.name || "\u2013"));
+      b.onpointerdown = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (lage === "pads") S.pad = pi; padNer(pi); if (lage === "pads") ritaPadVal(); };
+      b.onpointerup = () => padUpp(pi); b.onpointercancel = () => padUpp(pi);
+      if (lage === "pads") {
+        b.ondragover = (e) => { if (e.dataTransfer.types.includes("text/seq4-sound")) { e.preventDefault(); b.classList.add("mal"); } };
+        b.ondragleave = () => b.classList.remove("mal");
+        b.ondrop = (e) => { e.preventDefault(); b.classList.remove("mal"); const id = e.dataTransfer.getData("text/seq4-sound"), m = S.lib.sounds.find((x) => x.id === id); if (m) { S.pad = pi; tilldela(m, S.g, pi); } };
+        b.oncontextmenu = (e) => { e.preventDefault(); S.pad = pi; ritaPadVal(); meny(e, [["EMPTY PAD", tomPad], [p.mute ? "UNMUTE" : "MUTE", () => sattPad("mute", !p.mute)], ["COPY PAD", () => { S.klippPad = JSON.parse(JSON.stringify(p)); }], ["PASTE PAD", () => { if (!S.klippPad) return; Object.assign(p, S.klippPad); tilldelaKopia(pi); }]]); };
+      }
       W.appendChild(b);
     });
   }
+  // ett tryck: vilken pad som faktiskt spelas, med vilket anslag och vilken tonhöjd, beror på pad-läget
+  const padHit = (pi, vel) => (S.padLage === "vel" ? { p: S.pad, vel: VELS[pi] / 127, semis: 0 } : S.padLage === "keys" ? { p: S.pad, vel: vel == null ? 1 : vel, semis: pi } : { p: pi, vel: vel == null ? 1 : vel, semis: 0 });
+  function padNer(pi, vel) {
+    const h = padHit(pi, vel); if (!GR().pads[h.p].sid) return;
+    if (S.repeat >= 0) E.repeat(S.g, h.p, S.repeat, h.vel); else E.hit(S.g, h.p, h.vel, 0, h.semis);
+    lys(S.g, h.p);
+  }
+  function padUpp(pi) { const h = padHit(pi); if (S.repeat >= 0) E.repeatOff(S.g, h.p); if (GR().pads[h.p].mode) E.release(S.g, h.p); }
+  function slaPad(pi, vel) { padNer(pi, vel); }
   async function tilldelaKopia(pi) { const p = GR().pads[pi]; if (p.sid) await loadSample(p.sid); await E.pad(S.g, pi, p.sid); for (const k in PK) E.padParam(S.g, pi, PK[k], +p[k]); changed(true); ritaPads(); ritaPanel(); ritaRader(); }
   function ritaPadVal() { $$("#pads .pad").forEach((b) => b.classList.toggle("on", +b.dataset.pad === S.pad)); $$("#gridRader button").forEach((b, i) => b.classList.toggle("on", i === S.pad)); ritaPanel(); }
   function slaPad(pi, vel) { if (!GR().pads[pi].sid) return; E.hit(S.g, pi, vel); lys(S.g, pi); }
@@ -348,6 +369,20 @@
   $("#rBpm").replaceWith(ratBpm); $("#rSwing").replaceWith(ratSwing); ratSwing.id = "rSwingWrap";
   function spela(on) { S.playing = on; document.body.classList.toggle("spelar", on); if (on) E.play(); else { E.stop(); S.phase = 0; } ritaGrid(); }
   $("#play").onclick = () => spela(!S.playing); $("#play2").onclick = () => spela(!S.playing);
+  $$("#padLage button").forEach((b) => (b.onclick = () => { S.padLage = b.dataset.v; $$("#padLage button").forEach((x) => x.classList.toggle("on", x === b)); ritaPads(); }));
+  $$("#repeat button").forEach((b) => (b.onclick = () => { S.repeat = +b.dataset.v; $$("#repeat button").forEach((x) => x.classList.toggle("on", x === b)); if (S.repeat < 0) E.repeatOff(-1, 0); }));
+  $("#rec").onclick = () => { S.rec = !S.rec; $("#rec").classList.toggle("on", S.rec); E.record(S.rec); if (S.rec && !S.playing) spela(true); };
+  // song-läget: scener i följd
+  function ritaSong() {
+    const W = $("#song"); W.innerHTML = "";
+    S.P.song.forEach((e, i) => { const b = el("button", "kn" + (S.songIx === i ? " nu" : ""), (S.P.scenes[e.scene] ? S.P.scenes[e.scene].name : "?") + " \u00d7 " + e.bars); b.title = "Click: bars · right-click: remove";
+      b.onclick = () => { const n = prompt("Bars for this part:", String(e.bars)); if (n == null) return; e.bars = klamp(+n || 1, 1, 64); E.songSet(i, e.scene, e.bars); changed(true); ritaSong(); };
+      b.oncontextmenu = (ev) => { ev.preventDefault(); S.P.song.splice(i, 1); skickaSong(); changed(true); ritaSong(); }; W.appendChild(b); });
+    const add = el("button", "kn", "+"); add.title = "Add the current scene, 4 bars"; add.onclick = () => { S.P.song.push({ scene: Math.max(0, S.scen | 0), bars: 4 }); skickaSong(); changed(true); ritaSong(); }; W.appendChild(add);
+    $("#songOn").classList.toggle("on", S.P.songOn);
+  }
+  function skickaSong() { S.P.song.forEach((e, i) => E.songSet(i, e.scene, e.bars)); E.songLen(S.P.song.length); }
+  $("#songOn").onclick = () => { S.P.songOn = !S.P.songOn; if (S.P.songOn && !S.P.song.length) { S.P.song.push({ scene: Math.max(0, S.scen | 0), bars: 4 }); skickaSong(); } E.songOn(S.P.songOn); changed(true); ritaSong(); };
   // flikarna (kompakt läge): en vy i taget
   function sattFlik(f) { document.documentElement.dataset.flik = f; $$("#flikar button[data-flik]").forEach((b) => b.classList.toggle("on", b.dataset.flik === f)); if (f === "mitt") ritaGrid(); }
   $$("#flikar button[data-flik]").forEach((b) => (b.onclick = () => sattFlik(b.dataset.flik)));
@@ -381,6 +416,7 @@
         $$("#grupper .grp").forEach((b, i) => { const bar = b.querySelector("i b"); if (bar) bar.style.height = (klamp(1 + (20 * Math.log10(Math.max(1e-5, S.peaks[i]))) / 60, 0, 1) * 100).toFixed(0) + "%"; });
         window.__pulser++;
       }
+      if (S.rec) { const ev = await nat("engine.events"); if (ev && ev.n > 0) { for (let i = 0; i < ev.n; i++) { const [g, p, pat, st, vel] = ev.ev.slice(i * 5, i * 5 + 5); S.P.g[g].pat[pat].g[p][st] = [vel, 0]; } changed(); if (S.playing) { ritaGrid(); ritaRader(); ritaPatRad(); } } }
     } catch (e) { if (pulsFel++ < 3) nat("log", { text: "puls: " + (e && e.stack || e) }); }
     setTimeout(puls, 33);
   }
@@ -395,7 +431,7 @@
     const k = KEYS.indexOf(e.key.toUpperCase()); if (k < 0 || e.repeat) return;
     const pi = ORD[k]; held.add(pi); S.pad = pi; slaPad(pi, e.shiftKey ? 0.6 : 1); ritaPadVal();
   });
-  document.addEventListener("keyup", (e) => { const k = KEYS.indexOf(e.key.toUpperCase()); if (k < 0) return; const pi = ORD[k]; held.delete(pi); if (GR().pads[pi].mode) E.release(S.g, pi); });
+  document.addEventListener("keyup", (e) => { const k = KEYS.indexOf(e.key.toUpperCase()); if (k < 0) return; const pi = ORD[k]; held.delete(pi); padUpp(pi); });
   window.seq4Midi = (st, a, b) => {
     const typ = st & 0xf0, pi = a - 36;
     if (typ === 0x90 && b > 0 && pi >= 0 && pi < 16) { S.pad = pi; slaPad(pi, b / 127); ritaPadVal(); }
@@ -438,7 +474,7 @@
   $$("#libTab button").forEach((b) => (b.onclick = () => { S.tab = b.dataset.t; $$("#libTab button").forEach((x) => x.classList.toggle("on", x === b)); ritaLista(); }));
   $("#q").oninput = () => { S.q = $("#q").value; ritaLista(); }; $("#typ").onchange = () => { S.typ = $("#typ").value; ritaLista(); };
 
-  function ritaAllt() { ritaTitel(); ritaGrupper(); ritaPads(); ritaPatRad(); ritaRader(); ritaGrid(); ritaPanel(); ratBpm.rita(); ratSwing.rita(); $("#bpmTxt").textContent = S.P.bpm.toFixed(0); }
+  function ritaAllt() { ritaTitel(); ritaGrupper(); ritaPads(); ritaPatRad(); ritaSong(); ritaRader(); ritaGrid(); ritaPanel(); ratBpm.rita(); ratSwing.rita(); $("#bpmTxt").textContent = S.P.bpm.toFixed(0); }
   window.__S = S; window.__E = E; window.__toJson = () => toJson(S.P); window.__ritaAllt = ritaAllt;
 
   // ---------------------------------------------------------------------------------------- start

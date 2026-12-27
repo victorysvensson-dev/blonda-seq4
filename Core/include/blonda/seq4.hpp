@@ -50,12 +50,15 @@ struct Group {
     std::vector<FxEntry> rack;
 };
 struct Scene { std::string name; int pat[kGroups] = {0, 0, 0, 0, 0, 0, 0, 0}; };
+constexpr int kSongMax = 64;
+struct SongEntry { int scene = 0, bars = 4; };   // song-läget: scener i följd, var och en ett antal takter
 struct Project {
     std::string name = "Untitled";
     double bpm = 120; float swing = 0;   // swing 0..1 (= MPC 50..75 %)
     Group g[kGroups];
     std::vector<Scene> scenes;
     std::vector<FxEntry> master;
+    SongEntry song[kSongMax]; int songLen = 0; bool songOn = false;   // songOn: scenerna spelas i följd (och börjar om), annars loopar de valda mönstren
     float masterLevel = 1;
     bool limiter = true; float ceiling = -1, limIn = 0;   // dBTP, dB
     std::vector<std::shared_ptr<const SampleData>> keep;   // sampel som padsen pekar på (hålls vid liv så länge projektet lever)
@@ -64,8 +67,9 @@ struct Project {
 
 /// kommandon från UI-tråden till ljudtråden (små, utan ägande pekare)
 struct Cmd {
-    enum Type : uint8_t { Play, Stop, Bpm, Swing, Hit, Release, StepOn, StepVel, StepNudge, PadParam, GroupParam, Pattern, PatternBars, Scene, Master, Panic, PadSample, ClearPattern } t = Play;
-    int16_t g = 0, p = 0, i = 0, k = 0;   // grupp, pad, index (mönster/steg/scen), nyckel
+    enum Type : uint8_t { Play, Stop, Bpm, Swing, Hit, Release, StepOn, StepVel, StepNudge, PadParam, GroupParam, Pattern, PatternBars, Scene, Master, Panic, PadSample, ClearPattern,
+                          Repeat, RepeatOff, Record, SongSet, SongLen, SongOn } t = Play;
+    int16_t g = 0, p = 0, i = 0, k = 0;   // grupp, pad, index (mönster/steg/scen; Hit: halvtoner upp/ned), nyckel (Repeat: 16-delar per slag × 4, dvs 1 = 1/64 … 4 = 1/16, 8 = 1/8, 16 = 1/4; 0 = 1/16T)
     float v = 0;
     double at = 0;                   // Hit: motorns tid i frames då slaget ska ske (0 = nu)
     const void* ptr = nullptr;       // PadSample: SampleData* (UI-tråden håller det vid liv, se Engine::keepSample)
@@ -73,6 +77,9 @@ struct Cmd {
 enum PadKey { PkLevel, PkPan, PkTune, PkDecay, PkAttack, PkTone, PkMode, PkChoke, PkCut, PkMute };
 enum GroupKey { GkLevel, GkPan, GkMute, GkSolo };
 enum MasterKey { MkLevel, MkLimiter, MkCeiling, MkIn };
+
+/// händelser från ljudtråden till sidan (inspelade steg)
+struct Event { enum Type : uint8_t { Step } t = Step; int16_t g = 0, p = 0, pat = 0, step = 0; float v = 0; };
 
 /// SEQ.3:s fx-namn (samma ordning som bfx:s FxType) – för JSON
 const char* fxTypeName(int type);
@@ -101,6 +108,8 @@ public:
     void collect();
     /// mätarna (toppar sedan förra läsningen) + läge; padHits: per grupp en bitmask över pads som slagit sedan förra läsningen
     void meters(float out[kMeters], uint32_t padHits[kGroups] = nullptr);
+    /// hämtar händelser (inspelade steg); ger antalet
+    int events(Event* out, int max);
     double time() const { return (double)frames_.load(std::memory_order_relaxed); }   // motorns klocka i frames
     double sampleRate() const { return sr_; }
     /// limiterns fördröjning i frames (ljudet kommer så här många frames efter sin tid; gäller även med limitern av)

@@ -34,12 +34,16 @@ void bs4_set_rack(bs4_engine*, int group, const char* json);
 char* bs4_fx_defaults(void);
 
 /// kommandon (se seq4.hpp Cmd::Type i samma ordning): 0 play, 1 stop, 2 bpm, 3 swing, 4 hit, 5 release, 6 step on, 7 step vel,
-/// 8 step nudge, 9 pad param, 10 group param, 11 pattern, 12 pattern bars, 13 scene, 14 master, 15 panic, (16 pad sample: använd bs4_pad_sample), 17 clear pattern
+/// 8 step nudge, 9 pad param, 10 group param, 11 pattern, 12 pattern bars, 13 scene, 14 master, 15 panic, (16 pad sample: använd bs4_pad_sample), 17 clear pattern,
+/// 18 repeat (k = 16-delar × 4 per slag, 0 = 1/16T; v = anslag), 19 repeat off (g = −1: alla), 20 record (v), 21 song set (i = plats, k = scen, v = takter), 22 song len (v), 23 song on (v)
+/// Hit (4): i = halvtoner upp/ned på slaget (keyboard-läge)
 int bs4_cmd(bs4_engine*, int type, int g, int p, int i, int k, float v, double at);
 
 /// mätarna (16 värden, se seq4.hpp) och pad-slag per grupp (8 bitmaskar); nollar topparna
 void bs4_meters(bs4_engine*, float* out16, uint32_t* hits8);
 double bs4_time(bs4_engine*);
+/// inspelade steg sedan förra anropet: ger antalet; varje händelse = 5 tal [grupp, pad, mönster, steg, anslag] i out (plats för max × 5)
+int bs4_events(bs4_engine*, float* out, int max);
 /// fördröjningen genom mastern i frames (limiterns framförhållning), alltid densamma
 int bs4_latency(bs4_engine*);
 /// frigör det ljudtråden lämnat; anropa var 100 ms

@@ -193,6 +193,44 @@ int main() {
         f = std::fopen("/tmp/seq4test-A.wav", "rb"); CHECK(f != nullptr, "stem A finns"); if (f) std::fclose(f);
         bs4_destroy(e);
     }
+    // ---- 10. note repeat, inspelning, tonhöjd på slag, song-läge
+    {
+        bs4_engine* e = make(basic(padJson("t").c_str()));
+        // repeat stoppat: fritt från tryckögonblicket, 1/16 = STEP frames
+        bs4_cmd(e, 18, 0, 0, 0, 4, 1, 0); play(e, L, R, (long long)(STEP * 4)); auto o = onsets(L);
+        CHECK(o.size() == 4 && o[1] - o[0] == (long long)STEP && o[0] == LAT, "repeat stoppat: %zu slag, första %lld, avstånd %lld", o.size(), o.size() ? o[0] : -1, o.size() > 1 ? o[1] - o[0] : -1);
+        bs4_cmd(e, 19, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 2)); CHECK(onsets(L).empty(), "repeat av");
+        // repeat spelande: på rutnätet. Mönstret har pad 0 på 0,4,8,12; repeat på pad 1 med 1/8 (k = 8) ger 1-slag på 0,2,4,…
+        bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 1.5));   // mitt mellan steg 1 och 2
+        bs4_cmd(e, 18, 0, 1, 0, 8, 1, 0); play(e, L, R, (long long)(STEP * 6.5)); o = onsets(L);
+        // från fas 1.5 till 8: pad 0 på 4; repeat på 2, 4, 6 → slag vid rel. 0.5, 2.5, 4.5 (steg 4 sammanfaller)
+        CHECK(o.size() == 3 && o[0] == LAT + (long long)(STEP * .5) && o[1] == LAT + (long long)(STEP * 2.5) && o[2] == LAT + (long long)(STEP * 4.5), "repeat på rutnätet: %zu slag, %lld %lld %lld", o.size(), o.size() ? o[0] : -1, o.size() > 1 ? o[1] : -1, o.size() > 2 ? o[2] : -1);
+        bs4_cmd(e, 19, -1, 0, 0, 0, 0, 0); bs4_cmd(e, 1, 0, 0, 0, 0, 0, 0); play(e, L, R, 1000);
+        // tonhöjd på slag: tonen 440 med i = 12 → 880 Hz
+        bs4_cmd(e, 15, 0, 0, 0, 0, 0, 0); play(e, L, R, 600); bs4_cmd(e, 4, 0, 2, 12, 0, 1, 0); play(e, L, R, (long long)SR);
+        { int z = 0; for (int i = 2001; i < 26000; ++i) if ((L[i - 1] < 0) != (L[i] < 0)) ++z; CHECK(std::abs(z - 880) < 6, "slag +12 halvtoner: %d (väntat 880)", z); }
+        // inspelning: spela, record på, slag på pad 1 strax efter steg 6 → steg 6 i mönster 0 får ett steg; händelsen rapporteras
+        bs4_cmd(e, 15, 0, 0, 0, 0, 0, 0); bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); bs4_cmd(e, 20, 0, 0, 0, 0, 1, 0);
+        play(e, L, R, (long long)(STEP * 6.2)); bs4_cmd(e, 4, 0, 1, 0, 0, .8f, 0); play(e, L, R, 256);
+        float ev[10]; const int n = bs4_events(e, ev, 2);
+        CHECK(n == 1 && ev[0] == 0 && ev[1] == 1 && ev[2] == 0 && ev[3] == 6 && std::fabs(ev[4] - 102) < 1, "inspelat steg: n %d [%g %g %g %g %g]", n, ev[0], ev[1], ev[2], ev[3], ev[4]);
+        bs4_cmd(e, 20, 0, 0, 0, 0, 0, 0); bs4_cmd(e, 1, 0, 0, 0, 0, 0, 0); play(e, L, R, 256);
+        char* js = bs4_project_json(e); json::Value v; CHECK(js && json::parse(js, v) && v["groups"][0]["patterns"][0]["steps"]["1"].size() == 3, "steget finns i projektet"); bs4_free(js);
+        bs4_destroy(e);
+    }
+    {
+        // song: scen 0 = mönster 0 (slag på steg 0), scen 1 = mönster 1 (slag på steg 8); song = [scen 0 × 1 takt, scen 1 × 1 takt], songOn
+        std::string js = std::string("{\"bpm\":120,\"groups\":[{\"pads\":[") + padJson("k") + "],\"patterns\":[{\"bars\":1,\"steps\":{\"0\":[[0,127,0]]}},{\"bars\":1,\"steps\":{\"0\":[[8,127,0]]}}]}],\"scenes\":[{\"pat\":[0,0,0,0,0,0,0,0]},{\"pat\":[1,0,0,0,0,0,0,0]}],\"song\":[{\"scene\":0,\"bars\":1},{\"scene\":1,\"bars\":1}],\"songOn\":true,\"master\":{\"limiter\":false}}";
+        bs4_engine* e = make(js); bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 48)); auto o = onsets(L);
+        // takt 1: steg 0; takt 2: steg 8 (= 24); takt 3: steg 0 igen (= 32)
+        CHECK(o.size() == 3 && o[0] == LAT && o[1] == LAT + (long long)(STEP * 24) && o[2] == LAT + (long long)(STEP * 32), "song: %zu slag, %lld %lld %lld", o.size(), o.size() ? o[0] : -1, o.size() > 1 ? o[1] : -1, o.size() > 2 ? o[2] : -1);
+        bs4_cmd(e, 1, 0, 0, 0, 0, 0, 0); play(e, L, R, 256);
+        char* j2 = bs4_project_json(e); json::Value v; CHECK(j2 && json::parse(j2, v) && v["song"].size() == 2 && v["songOn"].b, "song i JSON"); bs4_free(j2);
+        // song av: bara det valda mönstret loopar
+        bs4_cmd(e, 23, 0, 0, 0, 0, 0, 0); bs4_cmd(e, 11, 0, 0, 1, 0, 0, 0); bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 32)); o = onsets(L);
+        CHECK(o.size() == 2 && o[0] == LAT + (long long)(STEP * 8) && o[1] == LAT + (long long)(STEP * 24), "song av: %zu slag, %lld", o.size(), o.size() ? o[0] : -1);
+        bs4_destroy(e);
+    }
     std::printf("%d ok, %d fel\n", oks, fails);
     return fails ? 1 : 0;
 }

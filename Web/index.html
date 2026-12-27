@@ -13,6 +13,7 @@
     <svg id="ver" aria-label="SEQ.4"></svg>
     <div id="transport">
       <button id="play" class="rund" aria-label="Play or stop"><svg class="ic" viewBox="0 0 24 24"><path class="pl" d="M8 5.5v13l10-6.5z"/><rect class="st" x="7" y="7" width="10" height="10"/></svg></button>
+      <button id="rec" class="rund" aria-label="Record pads into the pattern"><svg class="ic" viewBox="0 0 24 24"><circle class="pl" cx="12" cy="12" r="5.5"/></svg></button>
       <div id="tid"><span id="pos">1.1</span><i id="bpmTxt">120</i></div>
       <div class="ratt-rad"><div id="rBpm"></div><div id="rSwing"></div></div>
     </div>
@@ -37,6 +38,12 @@
         <button class="kn" id="patClear">CLEAR</button><button class="kn" id="patCopy">COPY</button><button class="kn" id="patPaste">PASTE</button>
         <span class="fj"></span>
         <span class="lt">SCENE</span><span id="scener"></span>
+      </div>
+      <div id="padRad">
+        <span class="lt">PADS</span><span class="seg" id="padLage"><button data-v="pads" class="on">16 SOUNDS</button><button data-v="vel">VELOCITY</button><button data-v="keys">KEYS</button></span>
+        <span class="lt">REPEAT</span><span class="seg" id="repeat"><button data-v="-1" class="on">OFF</button><button data-v="16">1/4</button><button data-v="8">1/8</button><button data-v="4">1/16</button><button data-v="0">1/16T</button><button data-v="2">1/32</button></span>
+        <span class="fj"></span>
+        <span class="lt">SONG</span><button class="kn vx" id="songOn">PLAY SONG</button><span id="song"></span>
       </div>
       <div id="arbete">
         <div id="pads"></div>

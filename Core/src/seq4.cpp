@@ -114,6 +114,8 @@ json::Value toJson(const Project& p) {
     Value sc = Value::array();
     for (const auto& s : p.scenes) { Value so = Value::object(); so.at("name") = Value::string_(s.name); Value pa = Value::array(); for (int i = 0; i < kGroups; ++i) pa.arr.push_back(Value::number(s.pat[i])); so.at("pat") = pa; sc.arr.push_back(so); }
     o.at("scenes") = sc;
+    Value song = Value::array(); for (int i = 0; i < p.songLen; ++i) { Value e = Value::object(); e.at("scene") = Value::number(p.song[i].scene); e.at("bars") = Value::number(p.song[i].bars); song.arr.push_back(e); }
+    o.at("song") = song; o.at("songOn").type = Value::Bool; o.at("songOn").b = p.songOn;
     Value m = Value::object(); m.at("rack") = rackToJson(p.master); m.at("level") = Value::number(p.masterLevel);
     m.at("limiter").type = Value::Bool; m.at("limiter").b = p.limiter; m.at("ceiling") = Value::number(p.ceiling); m.at("in") = Value::number(p.limIn);
     o.at("master") = m;
@@ -157,6 +159,8 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
     const json::Value& sc = v["scenes"];
     for (size_t i = 0; i < sc.size() && i < 64; ++i) { Scene s; s.name = sc[i]["name"].strOr("Scene " + std::to_string(i + 1)); for (int k = 0; k < kGroups; ++k) s.pat[k] = std::min(kPatterns - 1, std::max(0, (int)sc[i]["pat"][k].numOr(0))); p.scenes.push_back(s); }
     if (p.scenes.empty()) p.scenes.push_back(Scene{"Scene 1", {}});
+    p.songLen = 0; for (size_t i = 0; i < v["song"].size() && i < (size_t)kSongMax; ++i) { p.song[p.songLen].scene = std::max(0, (int)v["song"][i]["scene"].numOr(0)); p.song[p.songLen].bars = std::max(1, std::min(64, (int)v["song"][i]["bars"].numOr(4))); ++p.songLen; }
+    p.songOn = v["songOn"].type == json::Value::Bool ? v["songOn"].b : false;
     const json::Value& m = v["master"];
     p.master = rackFromJson(m["rack"]); p.masterLevel = clampf((float)m["level"].numOr(1), 0, 2);
     p.limiter = m["limiter"].type == json::Value::Bool ? m["limiter"].b : true; p.ceiling = clampf((float)m["ceiling"].numOr(-1), -3, 0); p.limIn = clampf((float)m["in"].numOr(0), 0, 18);
@@ -200,6 +204,10 @@ struct Engine::Impl {
     FxRack* racks[kGroups + 1] = {};
     Voice voices[kVoices];
     ScheduledHit sched[64];
+    struct Rep { bool on = false; float vel = 1; int div = 4; long long next = 0; } rep[kGroups][kPads];   // note repeat: div = 16-delar × 4 per slag (0 = triol: 1/16T)
+    bool recording = false;
+    int songIx = -1; int songBars = 0;   // song-läget: aktuell post och takter kvar i den
+    Ring<Event, 256> events;
     bool playing = false;
     double phaseBase = 0; long long songFrame = 0; double stepFramesNow = 0;   // fasen = phaseBase + songFrame / stepFrames; vid tempobyte flyttas det spelade in i phaseBase
     int pendPat[kGroups]; int pendScene = -1;
@@ -231,7 +239,7 @@ struct Engine::Impl {
         else if (v.tone > 0) { const double f = 20.0 * std::pow(3000.0 / 20.0, v.tone); v.hpc = (float)(1.0 - std::exp(-2.0 * kPiD * f / sr)); v.lpc = 0; }
         else v.lpc = v.hpc = 0;
     }
-    void trigger(int g, int p, float vel, int offset) {
+    void trigger(int g, int p, float vel, int offset, int semis = 0) {
         if (!proj) return;
         const Pad& d = proj->g[g].pads[p];
         if (!d.s || d.s->frames < 2 || d.mute) return;
@@ -245,7 +253,7 @@ struct Engine::Impl {
         const double sr = self->sampleRate();
         Voice& x = *v; x = Voice();
         x.on = true; x.s = d.s; x.g = g; x.p = p; x.choke = d.choke; x.mode = d.mode; x.age = age++;
-        x.rate = std::pow(2.0, d.tune / 12.0) * d.s->rate / sr;
+        x.rate = std::pow(2.0, (d.tune + semis) / 12.0) * d.s->rate / sr;
         x.pos = -offset * x.rate;   // negativ = börjar senare i blocket (räknas upp till 0 utan ljud)
         x.vel = vel * vel * .85f + .15f;   // anslagskurva: 1 = fullt, 0 hörs ändå
         x.lv = d.level * x.vel;
@@ -306,16 +314,23 @@ struct Engine::Impl {
         if (!proj) return;
         auto G = [&](int g) -> Group* { return g >= 0 && g < kGroups ? &proj->g[g] : nullptr; };
         switch (c.t) {
-        case Cmd::Play: if (!playing) { playing = true; phaseBase = 0; songFrame = -tak.latens(); stepFramesNow = 0; /* steg 0 hörs masterns fördröjning efter play, som allt annat */ for (int i = 0; i < kGroups; ++i) if (pendPat[i] >= 0) { proj->g[i].cur = pendPat[i]; pendPat[i] = -1; } applyScene(); } break;
-        case Cmd::Stop: playing = false; for (auto& v : voices) if (v.on && v.mode == 2) kill(v, .02); break;
+        case Cmd::Play: if (!playing) { playing = true; phaseBase = 0; songFrame = -tak.latens(); stepFramesNow = 0; /* steg 0 hörs masterns fördröjning efter play, som allt annat */ for (int i = 0; i < kGroups; ++i) if (pendPat[i] >= 0) { proj->g[i].cur = pendPat[i]; pendPat[i] = -1; } applyScene(); songIx = -1; if (proj->songOn) songStart(); } break;
+        case Cmd::Stop: playing = false; songIx = -1; for (auto& v : voices) if (v.on && v.mode == 2) kill(v, .02); break;
         case Cmd::Panic: for (auto& v : voices) kill(v, .005); break;
         case Cmd::Bpm: if (stepFramesNow > 0) { phaseBase += (songFrame + tak.latens()) / stepFramesNow; songFrame = -tak.latens(); } proj->bpm = std::min(300.0, std::max(20.0, (double)c.v)); stepFramesNow = self->sampleRate() * 60.0 / proj->bpm / 4.0; break;   // tempo-synkade effekter: sidan skickar racken igen (setRack) efter ett tempobyte
         case Cmd::Swing: proj->swing = clampf(c.v, 0, 1); break;
         case Cmd::Hit: {
             const long long at = (long long)c.at - tak.latens();   // schemalagda slag hörs på sin tid trots masterns fördröjning
-            if (at <= now) trigger(c.g, c.p, clampf(c.v, 0, 1), 0);
+            if (at <= now) trigger(c.g, c.p, clampf(c.v, 0, 1), 0, c.i);
             else { for (auto& s : sched) if (!s.on) { s = ScheduledHit{true, c.g, c.p, clampf(c.v, 0, 1), at}; break; } }
+            if (recording && playing && c.g >= 0 && c.g < kGroups && c.p >= 0 && c.p < kPads) record(c.g, c.p, clampf(c.v, 0, 1), now);
             break; }
+        case Cmd::Repeat: if (c.g >= 0 && c.g < kGroups && c.p >= 0 && c.p < kPads) { Rep& r = rep[c.g][c.p]; r.on = true; r.vel = clampf(c.v, 0, 1); r.div = std::max(0, std::min(64, (int)c.k)); r.next = -1; } break;
+        case Cmd::RepeatOff: if (c.g >= 0 && c.g < kGroups && c.p >= 0 && c.p < kPads) rep[c.g][c.p].on = false; else if (c.g < 0) for (auto& row : rep) for (auto& r : row) r.on = false; break;
+        case Cmd::Record: recording = c.v > 0; break;
+        case Cmd::SongSet: if (c.i >= 0 && c.i < kSongMax) { proj->song[c.i].scene = std::max(0, (int)c.k); proj->song[c.i].bars = std::max(1, std::min(64, (int)c.v)); } break;
+        case Cmd::SongLen: proj->songLen = std::max(0, std::min(kSongMax, (int)c.v)); if (songIx >= proj->songLen) songIx = -1; break;
+        case Cmd::SongOn: proj->songOn = c.v > 0; if (proj->songOn && playing && songIx < 0) songStart(); if (!proj->songOn) songIx = -1; break;
         case Cmd::Release: release(c.g, c.p); break;
         case Cmd::StepOn: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) { Step& s = g->pat[c.i].st[c.p][c.k]; s.on = c.v > 0; if (s.on && s.vel == 0) s.vel = 100; } break;
         case Cmd::StepVel: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].vel = (uint8_t)clampf(c.v, 1, 127); break;
@@ -351,6 +366,22 @@ struct Engine::Impl {
             break;
         }
     }
+    void songStart() { if (!proj || proj->songLen <= 0) { songIx = -1; return; } songIx = 0; songBars = proj->song[0].bars; pendScene = proj->song[0].scene; applyScene(); }
+    void songBar() {   // ett taktslag ett har passerat i song-läget
+        if (!proj || !proj->songOn || songIx < 0 || proj->songLen <= 0) return;
+        if (--songBars > 0) return;
+        songIx = (songIx + 1) % proj->songLen; songBars = proj->song[songIx].bars; pendScene = proj->song[songIx].scene; applyScene();
+    }
+    // inspelning: ett live-slag läggs på närmaste 16-del i gruppens spelande mönster
+    void record(int g, int p, float vel, long long now) {
+        if (stepFramesNow <= 0) return;
+        const double pos = phaseBase + (songFrame + tak.latens()) / stepFramesNow;   // där sequencern är (hörs = där slaget hamnar)
+        Group& gr = proj->g[g]; Pattern& pt = gr.pat[gr.cur]; const int len = pt.length();
+        const long long k = (long long)std::floor(pos + 0.5); if (k < 0) return;
+        const int si = (int)(k % len); Step& st = pt.st[p][si]; st.on = 1; st.vel = (uint8_t)std::max(1, std::min(127, (int)std::lround(vel * 127))); st.nudge = 0;
+        events.push(Event{Event::Step, (int16_t)g, (int16_t)p, (int16_t)gr.cur, (int16_t)si, (float)st.vel});
+        (void)now;
+    }
     void applyScene() {
         if (pendScene < 0 || !proj || pendScene >= (int)proj->scenes.size()) { pendScene = -1; return; }
         for (int i = 0; i < kGroups; ++i) { proj->g[i].cur = proj->scenes[pendScene].pat[i]; pendPat[i] = -1; }
@@ -366,6 +397,7 @@ struct Engine::Impl {
         const double p0 = phaseBase + sf / stepFrames, p1 = phaseBase + (sf + n) / stepFrames;
         // taktslag ett: byten
         for (long long k = (long long)std::ceil(p0); k < (long long)std::ceil(p1); ++k) if (k % kStepsPerBar == 0) {
+            if (k > 0) songBar();
             if (pendScene >= 0) applyScene();
             for (int i = 0; i < kGroups; ++i) if (pendPat[i] >= 0) { proj->g[i].cur = pendPat[i]; pendPat[i] = -1; }
         }
@@ -388,6 +420,25 @@ struct Engine::Impl {
         (void)now; (void)p1;
     }
 
+    // note repeat: hålls en pad slår den på rutnätet (spelar det) eller fritt från tryckögonblicket (stoppat)
+    void repeats(int n, long long t0) {
+        const double sr = self->sampleRate(), stepFrames = sr * 60.0 / proj->bpm / 4.0;
+        for (int g = 0; g < kGroups; ++g) for (int p = 0; p < kPads; ++p) {
+            Rep& r = rep[g][p]; if (!r.on) continue;
+            const double stepsPer = r.div == 0 ? 2.0 / 3.0 : r.div / 4.0, per = stepsPer * stepFrames;
+            if (playing) {
+                const long long sf = songFrame + tak.latens();   // samma klocka som sequencern, så slagen ligger på rutnätet
+                for (long long k = (long long)std::floor((sf - phaseBase * stepFrames) / per) ; ; ++k) {
+                    const long long f = (long long)std::llround(phaseBase * stepFrames + k * per); if (f >= sf + n) break;
+                    if (f >= sf && (r.next < 0 || f >= r.next)) { trigger(g, p, r.vel, (int)(f - sf)); r.next = f + 1; if (recording) record(g, p, r.vel, t0); }
+                }
+            } else {
+                if (r.next < 0) r.next = t0;
+                while (r.next < t0 + n) { trigger(g, p, r.vel, (int)std::max(0LL, r.next - t0)); r.next += (long long)std::llround(per); }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- ett block
     void process(float* L, float* R, int n) {
         const long long now = self->frames_.load(std::memory_order_relaxed);
@@ -399,6 +450,7 @@ struct Engine::Impl {
             const long long t0 = now + done;
             for (int gi = 0; gi < kGroups; ++gi) { std::memset(gb[gi][0], 0, sizeof(float) * m); std::memset(gb[gi][1], 0, sizeof(float) * m); }
             if (proj) {
+                repeats(m, t0);
                 if (playing) sequence(m, t0);
                 for (auto& s : sched) if (s.on && s.at < t0 + m) { trigger(s.g, s.p, s.vel, (int)std::max(0LL, s.at - t0)); s.on = false; }
                 for (auto& v : voices) if (v.on) renderVoice(v, m);
@@ -490,6 +542,7 @@ void Engine::meters(float out[kMeters], uint32_t padHits[kGroups]) {
     if (padHits) for (int i = 0; i < kGroups; ++i) padHits[i] = m_->hits[i].exchange(0u, std::memory_order_relaxed);
 }
 void Engine::process(float* L, float* R, int n) { m_->process(L, R, n); }
+int Engine::events(Event* out, int max) { int n = 0; Event e; while (n < max && m_->events.pop(e)) out[n++] = e; return n; }
 int Engine::latency() const { return m_->tak.latens(); }
 
 }} // namespace blonda::seq4

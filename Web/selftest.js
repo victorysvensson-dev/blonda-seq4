@@ -63,6 +63,16 @@
     $("#scener .kn:last-child").click(); T("ny scen", S.P.scenes.length === 2);
     $$("#patVal button")[1].click(); await sov(50); T("mönster 2 valt", g.cur === 1);
     $$("#scener .kn")[0].click(); await sov(50); T("scen 1 ställer mönster 1", g.cur === 0);
+    // note repeat: håll pad 2 (snare) med 1/16 i en halv sekund → flera slag
+    $$("#repeat button")[3].click(); S.hitMask.fill(0); const pad2 = $('#pads .pad[data-pad="1"]');
+    pad2.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 7 })); await sov(600); pad2.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 7 }));
+    T("note repeat slår", (S.hitMask[0] & 2) === 2); $$("#repeat button")[0].click();
+    // inspelning: rec på, ett slag på pad 4 (clap) → ett nytt steg i mönstret
+    const n4 = g.pat[g.cur].g[3].filter(Boolean).length; $("#rec").click(); await sov(200); E.hit(0, 3, 0.9); await sov(400); $("#rec").click();
+    T("inspelat steg i modellen", g.pat[g.cur].g[3].filter(Boolean).length === n4 + 1, g.pat[g.cur].g[3].filter(Boolean).length);
+    // keys-läget: pad 13 = +12 halvtoner på den valda paden
+    $$("#padLage button")[2].click(); S.pad = 0; S.hitMask.fill(0); const pad13 = $('#pads .pad[data-pad="12"]'); pad13.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 8 })); pad13.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 8 })); await sov(120);
+    T("keys spelar den valda paden", (S.hitMask[0] & 1) === 1); $$("#padLage button")[0].click();
     $("#play").click(); await sov(300); m = await meters(); T("stop", m[13] < 0.5);
     { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads har ljud", pj && pj.groups[0].pads[0].sid === "kick" && pj.groups[0].pads[2].sid === "hat", ej.json && ej.json.slice(0, 200)); }
     // ---- spara, öppna, rendering

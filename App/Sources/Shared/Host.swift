@@ -109,6 +109,8 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         case "engine.cmd": reply(["ok": bs4_cmd(e, Int32(num("t")), Int32(num("g")), Int32(num("p")), Int32(num("i")), Int32(num("k")), Float(num("v")), num("at")) == 1], nil)
         case "engine.pad": bs4_pad_sample(e, Int32(num("g")), Int32(num("p")), str("id")); reply(nil, nil)
         case "engine.rack": bs4_set_rack(e, Int32(num("g", -1)), str("json")); reply(nil, nil)
+        case "engine.events":
+            var ev = [Float](repeating: 0, count: 5 * 64); let n = bs4_events(e, &ev, 64); reply(["n": n, "ev": Array(ev.prefix(Int(n) * 5))], nil)
         case "engine.meters":
             var m = [Float](repeating: 0, count: 16), h = [UInt32](repeating: 0, count: 8)
             bs4_meters(e, &m, &h); reply(["m": m, "h": h, "t": bs4_time(e)], nil)

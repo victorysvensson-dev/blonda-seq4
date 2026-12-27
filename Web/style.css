@@ -78,7 +78,7 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #libRoot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 #tomLib { padding: 24px 16px; color: var(--mute); font-size: 9.5px; line-height: 1.8; }
 
-#mitt { display: grid; grid-template-rows: 40px auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+#mitt { display: grid; grid-template-rows: 40px auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
 #grupper { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
 .grp { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; border-right: 1px solid var(--line); font-size: 11px; letter-spacing: .22em; font-weight: 500; color: var(--mute); }
 .grp:last-child { border-right: 0; }
@@ -93,6 +93,12 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 .grp i b { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--ink); }
 #patRad { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 40px; padding: 6px 16px; border-bottom: 1px solid var(--line); }
 #patVal button { min-width: 18px; padding: 0 5px; letter-spacing: .04em; }
+#padRad { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 40px; padding: 6px 16px; border-bottom: 1px solid var(--line); }
+#song { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+#song .kn { padding: 0 8px; }
+#song .kn.nu { background: var(--a); color: var(--a-ink); border-color: var(--a); }
+#rec.on { background: #e5322d; border-color: #e5322d; color: #fff; }
+.pad .ton { position: absolute; left: 12px; bottom: 26px; color: var(--mute); font-size: 8px; letter-spacing: .1em; }
 #scener { display: inline-flex; gap: 4px; }
 #scener .kn { padding: 0 8px; min-width: 24px; justify-content: center; }
 #scener .kn.on { background: var(--a); color: var(--a-ink); border-color: var(--a); }
@@ -190,7 +196,7 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
   #grid { grid-template-columns: 76px minmax(0, 1fr); }
   .kn, .seg { min-height: 30px; height: 30px; }
   .seg { border-radius: 15px; } .seg button { border-radius: 14px; }
-  #patRad { padding: 6px 12px; gap: 6px 8px; }
+  #patRad, #padRad { padding: 6px 12px; gap: 6px 8px; }
   .ratt { flex: 0 0 25%; }
   .ratt svg { width: 42px; height: 42px; }
   .pad { padding: 8px 8px 6px 10px; }
@@ -214,6 +220,6 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
   .grp { gap: 4px; font-size: 10px; letter-spacing: .1em; }
   .grp .m { left: 5px; width: 8px; height: 8px; top: 16px; }
   #patVal button { min-width: 16px; padding: 0 4px; font-size: 8.5px; }
-  #patRad .lt { display: none; }
+  #patRad .lt, #padRad .lt { display: none; }
   main { grid-template-columns: minmax(0, 1fr); }
 }
