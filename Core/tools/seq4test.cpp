@@ -267,6 +267,23 @@ int main() {
         bs4_group_synth(e, 0, "", 0); play(e, L, R, 4800); bs4_cmd(e, 4, 0, 0, 0, 0, 1, 0); play(e, L, R, 9600); CHECK(rms(L, 100, 9600) < 1e-4f, "utan synth och utan sampel: tyst");
         bs4_destroy(e);
     }
+    // ---- 13. MASTER-kedjan: tone (EQ) och width ändrar ljudet, glue sänker toppar
+    {
+        char* dj = bs4_master_defs(); json::Value dv; CHECK(dj && json::parse(dj, dv) && dv.size() == 3 && dv[0]["id"].strOr("") == "ton" && dv[0]["p"].size() == 15, "master defs"); bs4_free(dj);
+        bs4_engine* e = make(basic(padJson("t").c_str()));
+        auto hit = [&](long long n) { bs4_cmd(e, 15, 0, 0, 0, 0, 0, 0); play(e, L, R, 600); bs4_cmd(e, 4, 0, 2, 0, 0, 1, 0); play(e, L, R, n); };
+        hit(9600); const float ref = rms(L, 2000, 9600);
+        bs4_cmd(e, 14, 0, 0, 0, MkChainOn, 1, 0); bs4_cmd(e, 14, 0, 14, 0, MkChainParam, -12, 0);   // tone på, OUTPUT −12 dB
+        hit(9600); CHECK(std::fabs(rms(L, 2000, 9600) / ref - .25f) < .03f, "tone output −12 dB: %f", rms(L, 2000, 9600) / ref);
+        bs4_cmd(e, 14, 0, 0, 0, MkChainOn, 0, 0); hit(9600); CHECK(std::fabs(rms(L, 2000, 9600) - ref) < ref * .03f, "tone av: %f", rms(L, 2000, 9600) / ref);
+        bs4_cmd(e, 14, 0, 0, 2, MkChainOn, 1, 0); bs4_cmd(e, 14, 0, 0, 2, MkChainParam, 0, 0);   // width 0 % = mono
+        bs4_cmd(e, 9, 0, 2, 0, PkPan, -1, 0); hit(9600); CHECK(std::fabs(rms(L, 2000, 9600) - rms(R, 2000, 9600)) < 1e-3f && rms(R, 2000, 9600) > .05f, "width 0: mono L %f R %f", rms(L, 2000, 9600), rms(R, 2000, 9600));
+        bs4_cmd(e, 14, 0, 0, 2, MkChainOn, 0, 0); bs4_cmd(e, 9, 0, 2, 0, PkPan, 0, 0);
+        bs4_cmd(e, 14, 0, 0, 1, MkChainOn, 1, 0); bs4_cmd(e, 14, 0, 0, 1, MkChainParam, -40, 0); bs4_cmd(e, 14, 0, 1, 1, MkChainParam, 10, 0);   // glue: tröskel −40, ratio 10
+        hit(9600); CHECK(rms(L, 4000, 9600) < ref * .6f, "glue trycker: %f", rms(L, 4000, 9600) / ref);
+        char* js = bs4_project_json(e); json::Value v; CHECK(js && json::parse(js, v) && v["mchain"].size() == 3 && v["mchain"][1]["on"].b && std::fabs(v["mchain"][1]["p"][0].numOr(0) + 40) < 1e-6, "mchain i JSON"); bs4_free(js);
+        bs4_destroy(e);
+    }
     std::printf("%d ok, %d fel\n", oks, fails);
     return fails ? 1 : 0;
 }

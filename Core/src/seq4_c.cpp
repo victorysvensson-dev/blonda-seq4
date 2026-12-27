@@ -1,6 +1,7 @@
 // BLONDA SEQ.4 – C-gränssnittet (se seq4_c.h) + sampelförrådet + rendering utan ljudkort.
 #include "blonda/seq4_c.h"
 #include "blonda/seq4.hpp"
+#include "pluggar.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -75,6 +76,13 @@ char* bs4_fx_defaults(void) {
     json::Value o = json::Value::object();
     for (int t = 0; t < FxTypes; ++t) { json::Value d = json::Value::object(); for (int k = 0; k < FkKeys; ++k) if (fxHasKey(t, k)) { FxEntry e; e.type = t; d.at(kFxKeyName(k)) = json::Value::number(fxDefault(t, k)); } o.at(fxTypeName(t)) = d; }
     const std::string s = json::dump(o); char* out = (char*)std::malloc(s.size() + 1); std::memcpy(out, s.c_str(), s.size() + 1); return out;
+}
+char* bs4_master_defs(void) {
+    json::Value a = json::Value::array();
+    for (int i = 1; i <= 3; ++i) { const auto& d = blonda::master::pluggDef(i); json::Value o = json::Value::object(); o.at("id") = json::Value::string_(d.id); o.at("name") = json::Value::string_(d.namn); o.at("what") = json::Value::string_(d.vad);
+        json::Value ps = json::Value::array(); for (int k = 0; k < d.antal; ++k) { json::Value q = json::Value::object(); q.at("id") = json::Value::string_(d.p[k].id); q.at("name") = json::Value::string_(d.p[k].namn); q.at("min") = json::Value::number(d.p[k].min); q.at("max") = json::Value::number(d.p[k].max); q.at("std") = json::Value::number(d.p[k].std); q.at("unit") = json::Value::string_(d.p[k].enhet); q.at("log") = json::Value::number(d.p[k].log); ps.arr.push_back(q); }
+        o.at("p") = ps; a.arr.push_back(o); }
+    const std::string s = json::dump(a); char* out = (char*)std::malloc(s.size() + 1); std::memcpy(out, s.c_str(), s.size() + 1); return out;
 }
 void bs4_group_synth(bs4_engine* e, int group, const char* synth, int preset) {
     e->eng.setSynth(group, synth ? synth : "", preset);

@@ -61,7 +61,9 @@ struct Project {
     Group g[kGroups];
     std::vector<Scene> scenes;
     std::vector<FxEntry> master;
-    SongEntry song[kSongMax]; int songLen = 0; bool songOn = false;   // songOn: scenerna spelas i följd (och börjar om), annars loopar de valda mönstren
+    SongEntry song[kSongMax]; int songLen = 0; bool songOn = false;
+    // MASTER:s kedja efter fx-racket, före limitern: TONE (EQ), GLUE (kompressor), WIDTH. Rattarna i pluggens egna enheter (se bs4_master_defs).
+    struct MChain { bool on = false; double p[16] = {}; } mchain[3];   // songOn: scenerna spelas i följd (och börjar om), annars loopar de valda mönstren
     float masterLevel = 1;
     bool limiter = true; float ceiling = -1, limIn = 0;   // dBTP, dB
     std::vector<std::shared_ptr<const SampleData>> keep;   // sampel som padsen pekar på (hålls vid liv så länge projektet lever)
@@ -79,7 +81,7 @@ struct Cmd {
 };
 enum PadKey { PkLevel, PkPan, PkTune, PkDecay, PkAttack, PkTone, PkMode, PkChoke, PkCut, PkMute, PkStart, PkEnd };
 enum GroupKey { GkLevel, GkPan, GkMute, GkSolo, GkPreset, GkRoot, GkGate };
-enum MasterKey { MkLevel, MkLimiter, MkCeiling, MkIn };
+enum MasterKey { MkLevel, MkLimiter, MkCeiling, MkIn, MkChainOn, MkChainParam };   // MkChainOn: i = plugg (0 tone, 1 glue, 2 width), v; MkChainParam: i = plugg, k = ratt, v
 
 /// händelser från ljudtråden till sidan (inspelade steg)
 struct Event { enum Type : uint8_t { Step } t = Step; int16_t g = 0, p = 0, pat = 0, step = 0; float v = 0; };

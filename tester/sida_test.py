@@ -45,6 +45,7 @@ def main():
             pg.locator("#repeat button").nth(3).click(); assert pg.evaluate("window.__S.repeat") == 4, "repeat 1/16"; pg.locator("#repeat button").nth(0).click()
             pg.locator("#songOn").click(); assert pg.evaluate("window.__S.P.song.length") == 1 and pg.evaluate("window.__S.P.songOn"), "song på med en del"; pg.locator("#song .kn").last.click(); assert pg.evaluate("window.__S.P.song.length") == 2, "del tillagd"
             pg.locator("#gSynth button").nth(1).click(); assert pg.evaluate("window.__S.P.g[0].synth") == "bris" and pg.locator("#gPreset option").count() >= 4 and "C3" in pg.inner_text("#pads"), "BRIS-grupp med toner på padsen"; pg.locator("#gSynth button").nth(0).click()
+            assert pg.locator("#mchain .fx").count() == 3, "master-kedjan"; pg.locator("#mchain .fxh .ikn").nth(1).click(); assert pg.evaluate("window.__S.P.mchain[1].on"), "glue på"
             pg.locator("#tema").click(); assert pg.evaluate("document.documentElement.dataset.tema") == "ljus", "ljust tema"
             pg.locator("#tema").click()
             pg.keyboard.press("z"); assert pg.evaluate("window.__S.pad") == 0, "Z = pad 1"; pg.keyboard.press("1"); assert pg.evaluate("window.__S.pad") == 12, "1 = pad 13"; pg.keyboard.press("Space")

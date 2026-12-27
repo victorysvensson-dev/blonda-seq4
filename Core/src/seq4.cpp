@@ -75,6 +75,7 @@ Project::Project() {
     static const char* names[kGroups] = {"A", "B", "C", "D", "E", "F", "G", "H"};
     for (int i = 0; i < kGroups; ++i) g[i].name = names[i];
     scenes.push_back(Scene{"Scene 1", {}});
+    for (int i = 0; i < 3; ++i) { const auto& d = master::pluggDef(i + 1); for (int k = 0; k < d.antal; ++k) mchain[i].p[k] = d.p[k].std; }
 }
 
 // ------------------------------------------------------------------------------------------------ JSON
@@ -118,6 +119,9 @@ json::Value toJson(const Project& p) {
     o.at("scenes") = sc;
     Value song = Value::array(); for (int i = 0; i < p.songLen; ++i) { Value e = Value::object(); e.at("scene") = Value::number(p.song[i].scene); e.at("bars") = Value::number(p.song[i].bars); song.arr.push_back(e); }
     o.at("song") = song; o.at("songOn").type = Value::Bool; o.at("songOn").b = p.songOn;
+    Value mc = Value::array(); static const char* mcId[3] = {"ton", "tryck", "bredd"};
+    for (int i = 0; i < 3; ++i) { Value c = Value::object(); c.at("id") = Value::string_(mcId[i]); c.at("on").type = Value::Bool; c.at("on").b = p.mchain[i].on; Value pa = Value::array(); const auto& d = master::pluggDef(i + 1); for (int k = 0; k < d.antal; ++k) pa.arr.push_back(Value::number(p.mchain[i].p[k])); c.at("p") = pa; mc.arr.push_back(c); }
+    o.at("mchain") = mc;
     Value m = Value::object(); m.at("rack") = rackToJson(p.master); m.at("level") = Value::number(p.masterLevel);
     m.at("limiter").type = Value::Bool; m.at("limiter").b = p.limiter; m.at("ceiling") = Value::number(p.ceiling); m.at("in") = Value::number(p.limIn);
     o.at("master") = m;
@@ -165,6 +169,7 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
     if (p.scenes.empty()) p.scenes.push_back(Scene{"Scene 1", {}});
     p.songLen = 0; for (size_t i = 0; i < v["song"].size() && i < (size_t)kSongMax; ++i) { p.song[p.songLen].scene = std::max(0, (int)v["song"][i]["scene"].numOr(0)); p.song[p.songLen].bars = std::max(1, std::min(64, (int)v["song"][i]["bars"].numOr(4))); ++p.songLen; }
     p.songOn = v["songOn"].type == json::Value::Bool ? v["songOn"].b : false;
+    for (int i = 0; i < 3 && i < (int)v["mchain"].size(); ++i) { const json::Value& c = v["mchain"][i]; p.mchain[i].on = c["on"].type == json::Value::Bool ? c["on"].b : false; const auto& d = master::pluggDef(i + 1); for (int k = 0; k < d.antal && k < (int)c["p"].size(); ++k) p.mchain[i].p[k] = std::min(d.p[k].max, std::max(d.p[k].min, c["p"][k].numOr(d.p[k].std))); }
     const json::Value& m = v["master"];
     p.master = rackFromJson(m["rack"]); p.masterLevel = clampf((float)m["level"].numOr(1), 0, 2);
     p.limiter = m["limiter"].type == json::Value::Bool ? m["limiter"].b : true; p.ceiling = clampf((float)m["ceiling"].numOr(-1), -3, 0); p.limIn = clampf((float)m["in"].numOr(0), 0, 18);
@@ -227,6 +232,7 @@ struct Engine::Impl {
     // buffertar
     float gb[kGroups][2][kBlock], mb[2][kBlock]; double dl[kBlock], dr[kBlock];
     master::Tak tak; master::Matare mat; double takP[3] = {0, -1, 100};
+    master::Ton ton; master::Tryck tryck; master::Bredd bredd;
     // mätare
     std::atomic<float> peak[kGroups + 3];   // grupper, master L, R, sann topp
     std::atomic<uint32_t> hits[kGroups];
@@ -237,7 +243,7 @@ struct Engine::Impl {
     explicit Impl(Engine* e) : self(e) { for (int i = 0; i < kGroups; ++i) { pendPat[i] = -1; gLevel[i] = 1; gPanL[i] = gPanR[i] = .7071f; peak[i] = 0; hits[i] = 0; } for (int i = kGroups; i < kGroups + 3; ++i) peak[i] = 0; }
 
     void prepare(double sr) {
-        tak.forbered(sr); mat.forbered(sr);
+        tak.forbered(sr); mat.forbered(sr); ton.forbered(sr); tryck.forbered(sr); bredd.forbered(sr);
         for (auto& v : voices) v.on = false;
     }
 
@@ -392,7 +398,9 @@ struct Engine::Impl {
                 case GkPreset: g->preset = (int)c.v; if (synth[c.g]) { synth[c.g]->allNotesOff(); synth[c.g]->loadPreset(g->preset); } break; case GkRoot: g->root = (int)clampf(c.v, 0, 112); break; case GkGate: g->gate = clampf(c.v, .05f, 4); break; }
             break; }
         case Cmd::Master:
-            switch (c.k) { case MkLevel: proj->masterLevel = mLevel = clampf(c.v, 0, 2); break; case MkLimiter: proj->limiter = c.v > 0; break; case MkCeiling: proj->ceiling = clampf(c.v, -3, 0); takP[1] = proj->ceiling; break; case MkIn: proj->limIn = clampf(c.v, 0, 18); takP[0] = proj->limIn; break; }
+            switch (c.k) { case MkLevel: proj->masterLevel = mLevel = clampf(c.v, 0, 2); break; case MkLimiter: proj->limiter = c.v > 0; break; case MkCeiling: proj->ceiling = clampf(c.v, -3, 0); takP[1] = proj->ceiling; break; case MkIn: proj->limIn = clampf(c.v, 0, 18); takP[0] = proj->limIn; break;
+                case MkChainOn: if (c.i >= 0 && c.i < 3) proj->mchain[c.i].on = c.v > 0; break;
+                case MkChainParam: if (c.i >= 0 && c.i < 3) { const auto& d = master::pluggDef(c.i + 1); if (c.p >= 0 && c.p < d.antal) proj->mchain[c.i].p[c.p] = std::min(d.p[c.p].max, std::max(d.p[c.p].min, (double)c.v)); } break; }
             break;
         }
     }
@@ -511,6 +519,7 @@ struct Engine::Impl {
             }
             if (racks[kGroups] && racks[kGroups]->n) racks[kGroups]->process(mb[0], mb[1], m);
             for (int i = 0; i < m; ++i) { dl[i] = mb[0][i] * mLevel; dr[i] = mb[1][i] * mLevel; }
+            if (proj) { if (proj->mchain[0].on) ton.kor(dl, dr, m, proj->mchain[0].p); if (proj->mchain[1].on) tryck.kor(dl, dr, m, proj->mchain[1].p); if (proj->mchain[2].on) bredd.kor(dl, dr, m, proj->mchain[2].p); }
             tak.kor(dl, dr, m, takP, proj ? proj->limiter : true);
             float pl = 0, pr = 0;
             for (int i = 0; i < m; ++i) {
