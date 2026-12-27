@@ -151,7 +151,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         case "synth.presets": if let c = bs4_synth_presets(str("synth")) { reply(["json": String(cString: c)], nil); bs4_free(c) } else { reply(["json": "[]"], nil) }
         case "engine.rack": bs4_set_rack(e, Int32(num("g", -1)), str("json")); reply(nil, nil)
         case "engine.events":
-            var ev = [Float](repeating: 0, count: 5 * 64); let n = bs4_events(e, &ev, 64); reply(["n": n, "ev": Array(ev.prefix(Int(n) * 5))], nil)
+            var ev = [Float](repeating: 0, count: 6 * 64); let n = bs4_events(e, &ev, 64); reply(["n": n, "ev": Array(ev.prefix(Int(n) * 6))], nil)
         case "engine.meters":
             var m = [Float](repeating: 0, count: 16), h = [UInt32](repeating: 0, count: 8)
             bs4_meters(e, &m, &h); reply(["m": m, "h": h, "t": bs4_time(e)], nil)

@@ -26,7 +26,7 @@
     return JSON.stringify({ v: 1, name: P.name, bpm: P.bpm, swing: P.swing,
       groups: P.g.map((g) => ({ name: g.name, level: g.level, pan: g.pan, mute: g.mute, solo: g.solo, cur: g.cur, rack: g.rack, synth: g.synth, preset: g.preset, root: g.root, gate: g.gate,
         pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute, start: p.start, end: p.end })),
-        patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) r.push([s, row[s][0], row[s][1] || 0]); if (r.length) steps[pi] = r; }); return { bars: pt.bars, steps }; }) })),
+        patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) r.push(row[s][2] ? [s, row[s][0], row[s][1] || 0, row[s][2]] : [s, row[s][0], row[s][1] || 0]); if (r.length) steps[pi] = r; }); return { bars: pt.bars, steps }; }) })),
       scenes: P.scenes, song: P.song, songOn: P.songOn, mchain: P.mchain.map((c, i) => ({ id: ["ton", "tryck", "bredd"][i], on: c.on, p: c.p })), master: { rack: P.master, level: P.masterLevel, limiter: P.limiter, ceiling: P.ceiling, in: P.limIn } });
   }
   function fromJson(txt) {
@@ -36,7 +36,7 @@
       const g = P.g[gi]; g.name = go.name || ""; g.level = klamp(nm(go.level, 1), 0, 2); g.pan = klamp(nm(go.pan, 0), -1, 1); g.mute = !!go.mute; g.solo = !!go.solo; g.cur = klamp(go.cur | 0, 0, PATS - 1); g.rack = Array.isArray(go.rack) ? go.rack : [];
       g.synth = go.synth === "bris" ? "bris" : ""; g.preset = Math.max(0, go.preset | 0); g.root = klamp(nm(go.root, 48), 0, 112); g.gate = klamp(nm(go.gate, 0.5), 0.05, 4);
       (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute, start: klamp(nm(po.start, 0), 0, 1), end: klamp(nm(po.end, 1), 0, 1) }); });
-      (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50)]; } } });
+      (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50), klamp(t[3] | 0, -24, 24)]; } } });
     });
     if (Array.isArray(o.scenes) && o.scenes.length) P.scenes = o.scenes.map((s, i) => ({ name: s.name || String(i + 1), pat: Array.from({ length: G }, (_, k) => klamp((s.pat || [])[k] | 0, 0, PATS - 1)) }));
     if (Array.isArray(o.mchain)) o.mchain.slice(0, 3).forEach((c, i) => { P.mchain[i] = { on: !!c.on, p: Array.isArray(c.p) ? c.p.map(Number) : [] }; });
@@ -50,7 +50,7 @@
     cmd: (t, g, p, i, k, v, at) => nat("engine.cmd", { t, g: g | 0, p: p | 0, i: i | 0, k: k | 0, v: +v || 0, at: at || 0 }),
     play: () => E.cmd(0), stop: () => E.cmd(1), bpm: (v) => E.cmd(2, 0, 0, 0, 0, v), swing: (v) => E.cmd(3, 0, 0, 0, 0, v),
     hit: (g, p, vel, at, semis) => E.cmd(4, g, p, semis || 0, 0, vel, at), release: (g, p) => E.cmd(5, g, p),
-    stepOn: (g, p, pat, step, on) => E.cmd(6, g, p, pat, step, on ? 1 : 0), stepVel: (g, p, pat, step, vel) => E.cmd(7, g, p, pat, step, vel), stepNudge: (g, p, pat, step, n) => E.cmd(8, g, p, pat, step, n),
+    stepOn: (g, p, pat, step, on) => E.cmd(6, g, p, pat, step, on ? 1 : 0), stepVel: (g, p, pat, step, vel) => E.cmd(7, g, p, pat, step, vel), stepNudge: (g, p, pat, step, n) => E.cmd(8, g, p, pat, step, n), stepNote: (g, p, pat, step, n) => E.cmd(24, g, p, pat, step, n),
     padParam: (g, p, k, v) => E.cmd(9, g, p, 0, k, v), groupParam: (g, k, v) => E.cmd(10, g, 0, 0, k, v), pattern: (g, i) => E.cmd(11, g, 0, i), bars: (g, i, b) => E.cmd(12, g, 0, i, 0, b),
     scene: (i) => E.cmd(13, 0, 0, i), master: (k, v) => E.cmd(14, 0, 0, 0, k, v), chainOn: (i, on) => E.cmd(14, 0, 0, i, 4, on ? 1 : 0), chainParam: (i, k, v) => E.cmd(14, 0, k, i, 5, v), panic: () => E.cmd(15), clear: (g, i) => E.cmd(17, g, 0, i),
     repeat: (g, p, div, vel) => E.cmd(18, g, p, 0, div, vel), repeatOff: (g, p) => E.cmd(19, g, p), record: (on) => E.cmd(20, 0, 0, 0, 0, on ? 1 : 0),
@@ -282,7 +282,8 @@
     GR().pads.forEach((p, i) => { const har = PT().g[i].some(Boolean); const b = el("button", (i === S.pad ? "on" : "") + (har ? " har" : "")); b.appendChild(el("span", "nr", String(i + 1))); b.appendChild(el("span", "", p.name || "\u2013")); b.onclick = () => { S.pad = i; slaPad(i, 1); ritaPadVal(); }; R.appendChild(b); });
   }
 
-  // stegrutnätet: en canvas; rad = pad, kolumn = steg. Klick = av/på, drag = måla, shift-klick = anslag i steg (127 → 100 → 80 → 60), alt-drag = nudge.
+  // stegrutnätet: rad = pad, kolumn = steg. Klick = av/på, drag = måla, shift-klick = anslag i steg (127 → 100 → 80 → 60), alt-drag = nudge,
+  // cmd/ctrl-drag upp/ner = tonhöjd per steg (−24..24 halvtoner, visas som +7 / −5 i cellen; spelar sampel i annan hastighet och synthar i annan ton).
   const grid = { c: null, g: null, w: 0, h: 0, cw: 0, rh: 0, drar: null };
   function duk(c) { const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1, w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); return [g, r.width, r.height]; }
   const farg = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -294,14 +295,14 @@
     if (gridDom.n !== n || !gridDom.huvud || !R.contains(gridDom.huvud)) {
       R.innerHTML = ""; gridDom.celler = []; gridDom.n = n; gridDom.kol = -1;
       const yta = el("div", "gy"); yta.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
-      for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) { const c = el("div", "gc" + ((st >> 2) & 1 ? " q" : "") + (st % 16 === 0 && st ? " takt" : st % 4 === 0 && st ? " fj" : "")); c.appendChild(el("i")); yta.appendChild(c); gridDom.celler.push(c); }
+      for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) { const c = el("div", "gc" + ((st >> 2) & 1 ? " q" : "") + (st % 16 === 0 && st ? " takt" : st % 4 === 0 && st ? " fj" : "")); c.appendChild(el("i")); c.appendChild(el("b")); yta.appendChild(c); gridDom.celler.push(c); }
       R.appendChild(yta); gridDom.huvud = el("div", "gh"); gridDom.huvud.style.width = (100 / n) + "%"; R.appendChild(gridDom.huvud);
     }
     for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) {
       const c = gridDom.celler[r * n + st], v = pt.g[r][st], i = c.firstChild;
-      if (!v) { if (c.classList.contains("on")) { c.classList.remove("on", "vald"); i.style.cssText = ""; } continue; }
+      if (!v) { if (c.classList.contains("on")) { c.classList.remove("on", "vald"); i.style.cssText = ""; c.lastChild.textContent = ""; } continue; }
       c.classList.add("on"); c.classList.toggle("vald", r === S.pad);
-      const vel = v[0] / 127; i.style.cssText = `--s:${(0.3 + 0.5 * vel).toFixed(2)};--n:${(v[1] || 0)}%`;
+      const vel = v[0] / 127; i.style.cssText = `--s:${(0.3 + 0.5 * vel).toFixed(2)};--n:${(v[1] || 0)}%`; const nt = v[2] | 0, ntx = nt ? (nt > 0 ? "+" : "\u2212") + Math.abs(nt) : ""; if (c.lastChild.textContent !== ntx) c.lastChild.textContent = ntx;
     }
     const kol = S.playing ? Math.floor(S.phase) % n : -1;
     if (kol !== gridDom.kol) { gridDom.kol = kol; gridDom.huvud.style.display = kol < 0 ? "none" : "block"; gridDom.huvud.style.left = (kol * 100 / n) + "%"; }
@@ -314,11 +315,13 @@
     c.onpointerdown = (e) => {
       e.preventDefault(); c.setPointerCapture(e.pointerId); const { s, r, x } = gridPos(e), pt = PT(), st = pt.g[r][s];
       if (e.altKey && st) { grid.drar = { nudge: true, r, s, x0: x, n0: st[1] || 0 }; return; }
+      if ((e.metaKey || e.ctrlKey) && st) { grid.drar = { note: true, r, s, y0: e.clientY, t0: st[2] | 0 }; return; }
       if (e.shiftKey && st) { const v = st[0] >= 127 ? 100 : st[0] >= 100 ? 80 : st[0] >= 80 ? 60 : 127; st[0] = v; E.stepVel(S.g, r, GR().cur, s, v); changed(); ritaGrid(); return; }
       const on = !st; sattSteg(r, s, on); grid.drar = { on, r, sist: s }; if (r !== S.pad) { S.pad = r; ritaPadVal(); } ritaGrid(); ritaRader(); ritaPatRad();
     };
     c.onpointermove = (e) => {
       if (!grid.drar || !c.hasPointerCapture(e.pointerId)) return; const { s, r, x } = gridPos(e), d = grid.drar;
+      if (d.note) { const pt = PT(), st = pt.g[d.r][d.s]; if (!st) return; st[2] = klamp(Math.round(d.t0 + (d.y0 - e.clientY) / 6), -24, 24); E.stepNote(S.g, d.r, GR().cur, d.s, st[2]); changed(); ritaGrid(); return; }
       if (d.nudge) { const pt = PT(), st = pt.g[d.r][d.s]; if (!st) return; st[1] = klamp(Math.round(d.n0 + ((x - d.x0) / grid.cw) * 100), -50, 50); E.stepNudge(S.g, d.r, GR().cur, d.s, st[1]); changed(); ritaGrid(); return; }
       if (r !== d.r || s === d.sist) return; d.sist = s; if (!!PT().g[r][s] !== d.on) { sattSteg(r, s, d.on); ritaGrid(); }
     };
@@ -521,7 +524,7 @@
         $$("#mix .strip .mt b").forEach((b, i) => { b.style.height = hs[i]; });
         window.__pulser++;
       }
-      if (S.rec) { const ev = await nat("engine.events"); if (ev && ev.n > 0) { for (let i = 0; i < ev.n; i++) { const [g, p, pat, st, vel] = ev.ev.slice(i * 5, i * 5 + 5); S.P.g[g].pat[pat].g[p][st] = [vel, 0]; } changed(); if (S.playing) { ritaGrid(); ritaRader(); ritaPatRad(); } } }
+      if (S.rec) { const ev = await nat("engine.events"); if (ev && ev.n > 0) { for (let i = 0; i < ev.n; i++) { const [g, p, pat, st, vel, note] = ev.ev.slice(i * 6, i * 6 + 6); S.P.g[g].pat[pat].g[p][st] = [vel, 0, note | 0]; } changed(); if (S.playing) { ritaGrid(); ritaRader(); ritaPatRad(); } } }
     } catch (e) { if (pulsFel++ < 3) { nat("log", { text: "puls: " + (e && e.stack || e) }); (window.__pulsFel = window.__pulsFel || []).push(String(e && e.stack || e)); } }
     setTimeout(puls, 33);
   }

@@ -106,7 +106,7 @@ json::Value toJson(const Project& p) {
             Value st = Value::object();
             for (int pi = 0; pi < kPads; ++pi) {
                 Value rows = Value::array();
-                for (int s = 0; s < pt.length(); ++s) if (pt.st[pi][s].on) { Value t = Value::array(); t.arr.push_back(Value::number(s)); t.arr.push_back(Value::number(pt.st[pi][s].vel)); t.arr.push_back(Value::number(pt.st[pi][s].nudge)); rows.arr.push_back(t); }
+                for (int s = 0; s < pt.length(); ++s) if (pt.st[pi][s].on) { Value t = Value::array(); t.arr.push_back(Value::number(s)); t.arr.push_back(Value::number(pt.st[pi][s].vel)); t.arr.push_back(Value::number(pt.st[pi][s].nudge)); if (pt.st[pi][s].note) t.arr.push_back(Value::number(pt.st[pi][s].note)); rows.arr.push_back(t); }
                 if (!rows.arr.empty()) st.at(std::to_string(pi)) = rows;
             }
             pv.at("steps") = st; pats.arr.push_back(pv);
@@ -158,7 +158,7 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
                 const int pi = std::atoi(kv.first.c_str()); if (pi < 0 || pi >= kPads) continue;
                 for (size_t r = 0; r < kv.second.size(); ++r) {
                     const json::Value& t = kv.second[r]; const int s = (int)t[0].numOr(-1); if (s < 0 || s >= kMaxSteps) continue;
-                    pt.st[pi][s].on = 1; pt.st[pi][s].vel = (uint8_t)std::min(127.0, std::max(1.0, t[1].numOr(100))); pt.st[pi][s].nudge = (int8_t)std::min(50.0, std::max(-50.0, t[2].numOr(0)));
+                    pt.st[pi][s].on = 1; pt.st[pi][s].vel = (uint8_t)std::min(127.0, std::max(1.0, t[1].numOr(100))); pt.st[pi][s].nudge = (int8_t)std::min(50.0, std::max(-50.0, t[2].numOr(0))); pt.st[pi][s].note = (int8_t)std::min(24.0, std::max(-24.0, t[3].numOr(0)));
                 }
             }
         }
@@ -357,7 +357,7 @@ struct Engine::Impl {
             const long long at = (long long)c.at - tak.latens();   // schemalagda slag hörs på sin tid trots masterns fördröjning
             if (at <= now) { if (c.g >= 0 && c.g < kGroups && synth[c.g]) synthNote(c.g, c.p, clampf(c.v, 0, 1), now, -1, c.i); else trigger(c.g, c.p, clampf(c.v, 0, 1), 0, c.i); }
             else { for (auto& s : sched) if (!s.on) { s = ScheduledHit{true, c.g, c.p, clampf(c.v, 0, 1), at}; break; } }
-            if (recording && playing && c.g >= 0 && c.g < kGroups && c.p >= 0 && c.p < kPads) record(c.g, c.p, clampf(c.v, 0, 1), now);
+            if (recording && playing && c.g >= 0 && c.g < kGroups && c.p >= 0 && c.p < kPads) record(c.g, c.p, clampf(c.v, 0, 1), now, (int)c.i);
             break; }
         case Cmd::Repeat: if (c.g >= 0 && c.g < kGroups && c.p >= 0 && c.p < kPads) { Rep& r = rep[c.g][c.p]; r.on = true; r.vel = clampf(c.v, 0, 1); r.div = std::max(0, std::min(64, (int)c.k)); r.next = -1; } break;
         case Cmd::RepeatOff: if (c.g >= 0 && c.g < kGroups && c.p >= 0 && c.p < kPads) rep[c.g][c.p].on = false; else if (c.g < 0) for (auto& row : rep) for (auto& r : row) r.on = false; break;
@@ -368,6 +368,7 @@ struct Engine::Impl {
         case Cmd::Release: release(c.g, c.p); break;
         case Cmd::StepOn: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) { Step& s = g->pat[c.i].st[c.p][c.k]; s.on = c.v > 0; if (s.on && s.vel == 0) s.vel = 100; } break;
         case Cmd::StepVel: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].vel = (uint8_t)clampf(c.v, 1, 127); break;
+        case Cmd::StepNote: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].note = (int8_t)clampf(c.v, -24, 24); break;
         case Cmd::StepNudge: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].nudge = (int8_t)clampf(c.v, -50, 50); break;
         case Cmd::ClearPattern: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) { for (int p = 0; p < kPads; ++p) for (int s = 0; s < kMaxSteps; ++s) g->pat[c.i].st[p][s] = Step(); } break;
         case Cmd::PatternBars: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) g->pat[c.i].bars = std::min(kMaxBars, std::max(1, (int)c.v)); break;
@@ -411,13 +412,13 @@ struct Engine::Impl {
         songIx = (songIx + 1) % proj->songLen; songBars = proj->song[songIx].bars; pendScene = proj->song[songIx].scene; applyScene();
     }
     // inspelning: ett live-slag läggs på närmaste 16-del i gruppens spelande mönster
-    void record(int g, int p, float vel, long long now) {
+    void record(int g, int p, float vel, long long now, int semis = 0) {
         if (stepFramesNow <= 0) return;
         const double pos = phaseBase + (songFrame + tak.latens()) / stepFramesNow;   // där sequencern är (hörs = där slaget hamnar)
         Group& gr = proj->g[g]; Pattern& pt = gr.pat[gr.cur]; const int len = pt.length();
         const long long k = (long long)std::floor(pos + 0.5); if (k < 0) return;
-        const int si = (int)(k % len); Step& st = pt.st[p][si]; st.on = 1; st.vel = (uint8_t)std::max(1, std::min(127, (int)std::lround(vel * 127))); st.nudge = 0;
-        events.push(Event{Event::Step, (int16_t)g, (int16_t)p, (int16_t)gr.cur, (int16_t)si, (float)st.vel});
+        const int si = (int)(k % len); Step& st = pt.st[p][si]; st.on = 1; st.vel = (uint8_t)std::max(1, std::min(127, (int)std::lround(vel * 127))); st.nudge = 0; st.note = (int8_t)std::max(-24, std::min(24, semis));
+        events.push(Event{Event::Step, (int16_t)g, (int16_t)p, (int16_t)gr.cur, (int16_t)si, (float)st.vel, (int16_t)st.note});
         (void)now;
     }
     void applyScene() {
@@ -450,7 +451,7 @@ struct Engine::Impl {
                     const double e = base + s.nudge / 100.0;
                     // händelsens frame räknas från fasens bas, så att den hamnar på exakt samma frame oavsett blockstorlek
                     const long long f = (long long)std::llround((e - phaseBase) * stepFrames);
-                    if (f >= sf && f < sf + n) trigger(gi, pi, s.vel / 127.f, (int)(f - sf));
+                    if (f >= sf && f < sf + n) trigger(gi, pi, s.vel / 127.f, (int)(f - sf), s.note);
                 }
             }
         }

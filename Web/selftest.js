@@ -114,6 +114,16 @@
     const n0 = S.P.g[0].pat[0].g[0].filter(Boolean).length; S.P.g[0].pat[0].g[0][2] = [100, 0]; E.stepOn(0, 0, 0, 2, true);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true })); await sov(500);
     T("ångra tar bort steget", S.P.g[0].pat[0].g[0].filter(Boolean).length === n0, S.P.g[0].pat[0].g[0].filter(Boolean).length + " mot " + n0);
+    // ---- tonhöjd per steg: cmd-drag i rutnätet ger +7, syns i cellen och överlever JSON
+    { const GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur]; S.g = 0; GR().cur = 0; window.__ritaAllt(); const cel = $$("#gridRuta .gc").find((c) => c.classList.contains("on")); const ix = $$("#gridRuta .gc").indexOf(cel), n = PT().bars * 16, r = Math.floor(ix / n), st = ix % n;
+      const rc = cel.getBoundingClientRect(), x = rc.left + rc.width / 2, y = rc.top + rc.height / 2, ruta = $("#gridRuta");
+      ruta.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerId: 7, metaKey: true, bubbles: true }));
+      ruta.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y - 42, pointerId: 7, bubbles: true }));
+      ruta.dispatchEvent(new PointerEvent("pointerup", { clientX: x, clientY: y - 42, pointerId: 7, bubbles: true })); await sov(100);
+      const v = PT().g[r][st]; T("tonhöjd per steg i modellen", v && v[2] === 7, JSON.stringify(v));
+      T("tonhöjden syns i cellen", cel.lastChild.textContent === "+7", cel.lastChild.textContent);
+      const jj = JSON.parse(window.__toJson()); T("tonhöjden i JSON", jj.groups[0].patterns[0].steps[r].some((t) => t[0] === st && t[3] === 7));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true })); await sov(300); }
     // ---- tangent spelar pad, tema
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", bubbles: true })); await sov(60); document.dispatchEvent(new KeyboardEvent("keyup", { key: "z", bubbles: true }));
     T("Z väljer pad 1", S.pad === 0);

@@ -14,3 +14,4 @@ tangenter ZXCV/ASDF/QWER/1234, MIDI in (toner 36–51), projekt (.seq4) spara/ö
 2026-12-27 · 0.6.0 · Synthgrupper: SOUND = BRIS gör gruppens pads till toner (ROOT + pad) med BLONDA BRIS från blonda-motor, fabriksljud i en lista, GATE styr tonlängden i stegen, live-toner hålls tills paden släpps; pinnad kopia i External/blonda-motor. 140 motortester.
 2026-12-27 · 0.7.0 · MASTER-kedjan på mastern: TONE (EQ), GLUE (kompressor) och WIDTH från BLONDA MASTER med samma rattar, efter fx-racket och före limitern. Chop: 16/8 lika delar eller efter transienter. 147 motortester.
 2026-12-27 · 0.7.1 · Självtestet mäter MASTER-kedjan medan mönstret spelar (CI).
+2026-12-27 · 0.8.0 · Tonhöjd per steg: cmd/ctrl-drag upp/ner på ett steg ger −24..+24 halvtoner (visas i cellen), sparas som fjärde fältet i steget; inspelade KEYS-slag får sin ton. 153 motortester.

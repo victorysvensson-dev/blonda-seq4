@@ -212,10 +212,22 @@ int main() {
         // inspelning: spela, record på, slag på pad 1 strax efter steg 6 → steg 6 i mönster 0 får ett steg; händelsen rapporteras
         bs4_cmd(e, 15, 0, 0, 0, 0, 0, 0); bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); bs4_cmd(e, 20, 0, 0, 0, 0, 1, 0);
         play(e, L, R, (long long)(STEP * 6.2)); bs4_cmd(e, 4, 0, 1, 0, 0, .8f, 0); play(e, L, R, 256);
-        float ev[10]; const int n = bs4_events(e, ev, 2);
-        CHECK(n == 1 && ev[0] == 0 && ev[1] == 1 && ev[2] == 0 && ev[3] == 6 && std::fabs(ev[4] - 102) < 1, "inspelat steg: n %d [%g %g %g %g %g]", n, ev[0], ev[1], ev[2], ev[3], ev[4]);
+        float ev[12]; const int n = bs4_events(e, ev, 2);
+        CHECK(n == 1 && ev[0] == 0 && ev[1] == 1 && ev[2] == 0 && ev[3] == 6 && std::fabs(ev[4] - 102) < 1 && ev[5] == 0, "inspelat steg: n %d [%g %g %g %g %g %g]", n, ev[0], ev[1], ev[2], ev[3], ev[4], ev[5]);
         bs4_cmd(e, 20, 0, 0, 0, 0, 0, 0); bs4_cmd(e, 1, 0, 0, 0, 0, 0, 0); play(e, L, R, 256);
         char* js = bs4_project_json(e); json::Value v; CHECK(js && json::parse(js, v) && v["groups"][0]["patterns"][0]["steps"]["1"].size() == 3, "steget finns i projektet"); bs4_free(js);
+        bs4_destroy(e);
+    }
+    // ---- 10b. tonhöjd per steg: steg 0 på pad 2 (tonen 440) med note +12 → 880 Hz; sparas i JSON som fjärde fältet; inspelat slag med i = 7 får note 7
+    {
+        bs4_engine* e = make(basic(padJson("t").c_str()));
+        bs4_cmd(e, 17, 0, 0, 0, 0, 0, 0);   // tomt mönster
+        bs4_cmd(e, 6, 0, 2, 0, 0, 1, 0); bs4_cmd(e, 24, 0, 2, 0, 0, 12, 0); bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)SR);
+        { int z = 0; for (int i = LAT + 2001; i < LAT + 26000; ++i) if ((L[i - 1] < 0) != (L[i] < 0)) ++z; CHECK(std::abs(z - 880) < 6, "steg +12 halvtoner: %d (väntat 880)", z); }
+        char* js = bs4_project_json(e); json::Value v; CHECK(js && json::parse(js, v) && v["groups"][0]["patterns"][0]["steps"]["2"][0].size() == 4 && v["groups"][0]["patterns"][0]["steps"]["2"][0][3].numOr(0) == 12, "note i JSON"); 
+        bs4_engine* e2 = make(js); bs4_free(js); play(e2, L, R, 256); js = bs4_project_json(e2); json::Value v2; CHECK(js && json::parse(js, v2) && v2["groups"][0]["patterns"][0]["steps"]["2"][0][3].numOr(0) == 12, "note överlever rundturen: %.200s", js ? js : "-"); bs4_free(js); bs4_destroy(e2);
+        bs4_cmd(e, 20, 0, 0, 0, 0, 1, 0); play(e, L, R, (long long)(STEP * 3.9)); bs4_cmd(e, 4, 0, 1, 7, 0, .8f, 0); play(e, L, R, 256);
+        float ev[12]; const int n = bs4_events(e, ev, 2); CHECK(n == 1 && ev[3] == 12 && ev[5] == 7, "inspelat steg med ton: n %d steg %g note %g", n, ev[3], ev[5]);
         bs4_destroy(e);
     }
     {

@@ -29,7 +29,7 @@ constexpr int kMeters = 16;
 
 struct SampleData { std::vector<float> L, R; int frames = 0; double rate = 48000; std::string id; };
 
-struct Step { uint8_t on = 0, vel = 100; int8_t nudge = 0; };   // nudge: −50..50 % av en 16-del
+struct Step { uint8_t on = 0, vel = 100; int8_t nudge = 0, note = 0; };   // nudge: −50..50 % av en 16-del, note: −24..24 halvtoner
 struct Pattern { int bars = 1; Step st[kPads][kMaxSteps]; int length() const { return bars * kStepsPerBar; } };
 struct Pad {
     const SampleData* s = nullptr;   // ägs av projektets `keep` eller motorns sampelförråd; ljudtråden läser bara pekaren
@@ -73,7 +73,7 @@ struct Project {
 /// kommandon från UI-tråden till ljudtråden (små, utan ägande pekare)
 struct Cmd {
     enum Type : uint8_t { Play, Stop, Bpm, Swing, Hit, Release, StepOn, StepVel, StepNudge, PadParam, GroupParam, Pattern, PatternBars, Scene, Master, Panic, PadSample, ClearPattern,
-                          Repeat, RepeatOff, Record, SongSet, SongLen, SongOn } t = Play;
+                          Repeat, RepeatOff, Record, SongSet, SongLen, SongOn, StepNote } t = Play;
     int16_t g = 0, p = 0, i = 0, k = 0;   // grupp, pad, index (mönster/steg/scen; Hit: halvtoner upp/ned), nyckel (Repeat: 16-delar per slag × 4, dvs 1 = 1/64 … 4 = 1/16, 8 = 1/8, 16 = 1/4; 0 = 1/16T)
     float v = 0;
     double at = 0;                   // Hit: motorns tid i frames då slaget ska ske (0 = nu)
@@ -84,7 +84,7 @@ enum GroupKey { GkLevel, GkPan, GkMute, GkSolo, GkPreset, GkRoot, GkGate };
 enum MasterKey { MkLevel, MkLimiter, MkCeiling, MkIn, MkChainOn, MkChainParam };   // MkChainOn: i = plugg (0 tone, 1 glue, 2 width), v; MkChainParam: i = plugg, k = ratt, v
 
 /// händelser från ljudtråden till sidan (inspelade steg)
-struct Event { enum Type : uint8_t { Step } t = Step; int16_t g = 0, p = 0, pat = 0, step = 0; float v = 0; };
+struct Event { enum Type : uint8_t { Step } t = Step; int16_t g = 0, p = 0, pat = 0, step = 0; float v = 0; int16_t note = 0; };
 
 /// SEQ.3:s fx-namn (samma ordning som bfx:s FxType) – för JSON
 const char* fxTypeName(int type);
