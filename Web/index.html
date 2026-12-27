@@ -14,6 +14,7 @@
     <div id="transport">
       <button id="play" class="rund" aria-label="Play or stop"><svg class="ic" viewBox="0 0 24 24"><path class="pl" d="M8 5.5v13l10-6.5z"/><rect class="st" x="7" y="7" width="10" height="10"/></svg></button>
       <button id="rec" class="rund" aria-label="Record pads into the pattern"><svg class="ic" viewBox="0 0 24 24"><circle class="pl" cx="12" cy="12" r="5.5"/></svg></button>
+      <button id="sample" class="rund" aria-label="Sample from the audio input to the selected pad" title="Sample: record from the input to the selected pad (click to start, click to stop)"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5v3M9 20.5h6"/></svg></button>
       <div id="tid"><span id="pos">1.1</span><i id="bpmTxt">120</i></div>
       <div class="ratt-rad"><div id="rBpm"></div><div id="rSwing"></div></div>
     </div>
@@ -28,7 +29,7 @@
       <div class="rub"><span>LIBRARY</span><span class="seg" id="libTab"><button class="on" data-t="sounds">SOUNDS</button><button data-t="kits">KITS</button></span></div>
       <div id="sok"><input id="q" type="search" placeholder="SEARCH" spellcheck="false"><select id="typ" aria-label="Type"><option value="">ALL TYPES</option></select></div>
       <div id="lista"></div>
-      <div id="libFot"><span id="libRoot"></span><button class="kn" id="libPick">FOLDER</button></div>
+      <div id="libFot"><span id="libRoot"></span><button class="kn" id="libImport" title="Import an audio file to the selected pad">IMPORT</button><button class="kn" id="libPick">FOLDER</button></div>
     </section>
     <section id="mitt">
       <div id="grupper"></div>

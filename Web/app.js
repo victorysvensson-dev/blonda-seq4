@@ -7,7 +7,7 @@
   const klamp = (v, a, b) => Math.min(b, Math.max(a, v)), nm = (v, d) => (v == null || isNaN(+v) ? d : +v);
   const H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.seq4;
   // bryggan: i en vanlig webbläsare (sidtestet i CI) svarar en låtsasbrygga så att sidan går att rita och klicka i
-  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }) };
+  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }), "own.record": () => ({ ok: false, error: "no input in the browser" }) };
   const nat = (cmd, o) => H ? H.postMessage(Object.assign({ cmd }, o || {})) : Promise.resolve(fake[cmd] ? fake[cmd](o || {}) : null);
   window.__nat = nat;
 
@@ -173,6 +173,7 @@
       b.appendChild(el("span", "n", m.name || m.id));
       b.appendChild(el("span", "i", [m.type, m.key, m.bpm ? Math.round(m.bpm) + " BPM" : ""].filter(Boolean).join(" \u00b7 ").toUpperCase()));
       b.onclick = () => tilldela(m); b.draggable = true; b.ondragstart = (e) => { e.dataTransfer.setData("text/seq4-sound", m.id); e.dataTransfer.effectAllowed = "copy"; };
+      if (m.id.startsWith("local:")) b.oncontextmenu = (e) => { e.preventDefault(); meny(e, [["RENAME", () => namnge("Sound", m.name, async (n) => { await nat("own.rename", { id: m.id, name: n }); S.P.g.forEach((g) => g.pads.forEach((p) => { if (p.sid === m.id) p.name = n; })); await laddaLib(); ritaPads(); ritaRader(); })], ["DELETE", async () => { if (!confirm("Delete \u201c" + m.name + "\u201d? Pads using it go silent.")) return; await nat("own.remove", { id: m.id }); S.P.g.forEach((g) => g.pads.forEach((p) => { if (p.sid === m.id) { p.sid = ""; p.name = ""; } })); S.loaded.delete(m.id); await laddaLib(); ritaPads(); ritaRader(); ritaPanel(); }], ["SHOW FOLDER", () => nat("own.reveal")]]); };
       L.appendChild(b);
     });
   }
@@ -225,9 +226,9 @@
       b.onpointerdown = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (lage === "pads") S.pad = pi; padNer(pi); if (lage === "pads") ritaPadVal(); };
       b.onpointerup = () => padUpp(pi); b.onpointercancel = () => padUpp(pi);
       if (lage === "pads") {
-        b.ondragover = (e) => { if (e.dataTransfer.types.includes("text/seq4-sound")) { e.preventDefault(); b.classList.add("mal"); } };
+        b.ondragover = (e) => { if (e.dataTransfer.types.includes("text/seq4-sound") || e.dataTransfer.types.includes("Files")) { e.preventDefault(); b.classList.add("mal"); } };
         b.ondragleave = () => b.classList.remove("mal");
-        b.ondrop = (e) => { e.preventDefault(); b.classList.remove("mal"); const id = e.dataTransfer.getData("text/seq4-sound"), m = S.lib.sounds.find((x) => x.id === id); if (m) { S.pad = pi; tilldela(m, S.g, pi); } };
+        b.ondrop = (e) => { e.preventDefault(); b.classList.remove("mal"); const id = e.dataTransfer.getData("text/seq4-sound"), m = S.lib.sounds.find((x) => x.id === id); if (m) { S.pad = pi; tilldela(m, S.g, pi); } else if (e.dataTransfer.files && e.dataTransfer.files[0]) slappFil(e.dataTransfer.files[0], S.g, pi); };
         b.oncontextmenu = (e) => { e.preventDefault(); S.pad = pi; ritaPadVal(); meny(e, [["EMPTY PAD", tomPad], [p.mute ? "UNMUTE" : "MUTE", () => sattPad("mute", !p.mute)], ["COPY PAD", () => { S.klippPad = JSON.parse(JSON.stringify(p)); }], ["PASTE PAD", () => { if (!S.klippPad) return; Object.assign(p, S.klippPad); tilldelaKopia(pi); }]]); };
       }
       W.appendChild(b);
@@ -371,6 +372,22 @@
   $("#play").onclick = () => spela(!S.playing); $("#play2").onclick = () => spela(!S.playing);
   $$("#padLage button").forEach((b) => (b.onclick = () => { S.padLage = b.dataset.v; $$("#padLage button").forEach((x) => x.classList.toggle("on", x === b)); ritaPads(); }));
   $$("#repeat button").forEach((b) => (b.onclick = () => { S.repeat = +b.dataset.v; $$("#repeat button").forEach((x) => x.classList.toggle("on", x === b)); if (S.repeat < 0) E.repeatOff(-1, 0); }));
+  // egna ljud: sampla från ingången, ta in filer, släpp filer på en pad
+  let samplar = false, sampleNr = 1;
+  async function sampla() {
+    if (!samplar) { const r = await nat("own.record"); if (!r || !r.ok) return toast("Could not start sampling: " + (r && r.error || "")); samplar = true; $("#sample").classList.add("on"); return; }
+    samplar = false; $("#sample").classList.remove("on");
+    const r = await nat("own.stop", { name: "Sample " + sampleNr++ }); if (!r || !r.ok) return toast("Nothing recorded" + (r && r.error ? ": " + r.error : ""));
+    await laddaLib(); await tilldela(r.sound); toast("Sampled \u201c" + r.sound.name + "\u201d to pad " + (S.pad + 1));
+  }
+  $("#sample").onclick = sampla;
+  $("#libImport").onclick = async () => { const r = await nat("own.import"); if (!r || !r.ok) return; await laddaLib(); await tilldela(r.sound); };
+  async function slappFil(file, g, p) {
+    if (!file || file.size > 60e6) return toast("The file is too big (max 60 MB)");
+    const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result.split(",")[1]); fr.onerror = rej; fr.readAsDataURL(file); });
+    const r = await nat("own.importdata", { name: file.name, b64 }); if (!r || !r.ok) return toast("Could not read " + file.name);
+    await laddaLib(); S.pad = p; await tilldela(r.sound, g, p);
+  }
   $("#rec").onclick = () => { S.rec = !S.rec; $("#rec").classList.toggle("on", S.rec); E.record(S.rec); if (S.rec && !S.playing) spela(true); };
   // song-läget: scener i följd
   function ritaSong() {
@@ -474,8 +491,9 @@
   $$("#libTab button").forEach((b) => (b.onclick = () => { S.tab = b.dataset.t; $$("#libTab button").forEach((x) => x.classList.toggle("on", x === b)); ritaLista(); }));
   $("#q").oninput = () => { S.q = $("#q").value; ritaLista(); }; $("#typ").onchange = () => { S.typ = $("#typ").value; ritaLista(); };
 
+  document.addEventListener("dragover", (e) => e.preventDefault()); document.addEventListener("drop", (e) => e.preventDefault());
   function ritaAllt() { ritaTitel(); ritaGrupper(); ritaPads(); ritaPatRad(); ritaSong(); ritaRader(); ritaGrid(); ritaPanel(); ratBpm.rita(); ratSwing.rita(); $("#bpmTxt").textContent = S.P.bpm.toFixed(0); }
-  window.__S = S; window.__E = E; window.__toJson = () => toJson(S.P); window.__ritaAllt = ritaAllt;
+  window.__S = S; window.__E = E; window.__laddaLib = laddaLib; window.__tilldela = tilldela; window.__toJson = () => toJson(S.P); window.__ritaAllt = ritaAllt;
 
   // ---------------------------------------------------------------------------------------- start
   (async () => {

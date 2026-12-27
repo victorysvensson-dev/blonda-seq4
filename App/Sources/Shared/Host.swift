@@ -105,6 +105,18 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
                 }
             }
         case "sample.drop": bs4_sample_clear(e, str("id")); reply(nil, nil)
+        // egna ljud: ta in en fil (väljare), släppt fil (bytes från sidan), spela in från ingången
+        case "own.import":
+            page?.openFile(types: ["wav", "aif", "aiff", "flac", "mp3", "m4a", "caf"]) { u in guard let u, let o = Sampler.shared.importFile(u) else { return reply(["ok": false], nil) }; reply(["ok": true, "sound": o], nil) }
+        case "own.importdata":
+            guard let d = Data(base64Encoded: str("b64")), let o = Sampler.shared.importData(d, name: str("name").isEmpty ? "Sound" : str("name")) else { return reply(["ok": false], nil) }
+            reply(["ok": true, "sound": o], nil)
+        case "own.record": if let err = Sampler.shared.start() { reply(["ok": false, "error": err], nil) } else { reply(["ok": true], nil) }
+        case "own.stop": if let o = Sampler.shared.stop(name: str("name").isEmpty ? "Recording" : str("name")) { reply(["ok": true, "sound": o], nil) } else { reply(["ok": false, "error": "nothing recorded (silence)"], nil) }
+        case "own.level": reply(["level": Sampler.shared.level, "recording": Sampler.shared.recording], nil)
+        case "own.remove": Sampler.shared.remove(id: str("id")); bs4_sample_clear(e, str("id")); loaded = loaded.filter { !$0.hasPrefix(str("id") + ":") }; reply(nil, nil)
+        case "own.rename": Sampler.shared.rename(id: str("id"), name: str("name")); reply(nil, nil)
+        case "own.reveal": page?.reveal(Sampler.shared.folder); reply(nil, nil)
         case "engine.load": reply(["ok": bs4_load(e, str("json")) == 1], nil)
         case "engine.cmd": reply(["ok": bs4_cmd(e, Int32(num("t")), Int32(num("g")), Int32(num("p")), Int32(num("i")), Int32(num("k")), Float(num("v")), num("at")) == 1], nil)
         case "engine.pad": bs4_pad_sample(e, Int32(num("g")), Int32(num("p")), str("id")); reply(nil, nil)

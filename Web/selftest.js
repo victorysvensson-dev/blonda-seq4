@@ -2,7 +2,7 @@
 // kit till pads, steg, uppspelning med riktigt ljud genom motorn (mätarna), rattar, mute, fx, scener, spara/öppna, rendering, ångra.
 // Resultatet skrivs till appen (SELFTEST-BEGIN … SELFTEST-END på stdout) som {ok:[…], fel:[…]}.
 (async () => {
-  const S = window.__S, E = window.__E, nat = window.__nat, $ = (s) => document.querySelector(s), $$ = (s) => Array.from(document.querySelectorAll(s));
+  const S = window.__S, E = window.__E, nat = window.__nat, laddaLibRef = window.__laddaLib, tilldelaRef = window.__tilldela, $ = (s) => document.querySelector(s), $$ = (s) => Array.from(document.querySelectorAll(s));
   const ok = [], fel = [], sov = (ms) => new Promise((r) => setTimeout(r, ms));
   const T = (namn, v, info) => { if (v) ok.push(namn); else fel.push(namn + (info != null ? ": " + info : "")); };
   const meters = async () => (await nat("engine.meters")).m;   // obs: pulsen läser också, så toppar hämtas från S.peaks (utjämnade) och slag från S.hitMask
@@ -73,6 +73,15 @@
     // keys-läget: pad 13 = +12 halvtoner på den valda paden
     $$("#padLage button")[2].click(); S.pad = 0; S.hitMask.fill(0); const pad13 = $('#pads .pad[data-pad="12"]'); pad13.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 8 })); pad13.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 8 })); await sov(120);
     T("keys spelar den valda paden", (S.hitMask[0] & 1) === 1); $$("#padLage button")[0].click();
+    // egna ljud: en wav görs i sidan, tas in som fil (samma väg som en släppt fil), hamnar i biblioteket som SEQ.4 och på pad 6
+    { const n = 9600, bytes = new Uint8Array(44 + n * 2), dv = new DataView(bytes.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) bytes[o + i] = t.charCodeAt(i); };
+      w(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 48000, true); dv.setUint32(28, 96000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) dv.setInt16(44 + i * 2, Math.round(Math.sin(i * 0.08) * Math.exp(-i / 3000) * 30000), true);
+      let b64 = ""; for (let i = 0; i < bytes.length; i += 8192) b64 += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); b64 = btoa(b64);
+      const r = await nat("own.importdata", { name: "Blip.wav", b64 }); T("eget ljud intaget", r && r.ok && r.sound && r.sound.id.startsWith("local:"), r && r.error);
+      if (r && r.ok) { await laddaLibRef(); T("eget ljud i biblioteket", S.lib.sounds.some((x) => x.id === r.sound.id && x.type === "SEQ.4")); S.pad = 5; await tilldelaRef(r.sound); T("eget ljud på pad 6", g.pads[5].sid === r.sound.id && g.pads[5].name === "Blip");
+        S.hitMask.fill(0); E.hit(0, 5, 1); await sov(150); T("eget ljud spelar", (S.hitMask[0] & 32) === 32); await nat("own.remove", { id: r.sound.id }); }
+    }
     $("#play").click(); await sov(300); m = await meters(); T("stop", m[13] < 0.5);
     { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads har ljud", pj && pj.groups[0].pads[0].sid === "kick" && pj.groups[0].pads[2].sid === "hat", ej.json && ej.json.slice(0, 200)); }
     // ---- spara, öppna, rendering

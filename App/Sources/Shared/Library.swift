@@ -68,15 +68,15 @@ final class Library {
         }.sorted { (($0["name"] as? String) ?? "").localizedCaseInsensitiveCompare(($1["name"] as? String) ?? "") == .orderedAscending }
         let kits = scan("kits").map { k -> [String: Any] in ["id": k["id"] ?? "", "name": k["name"] ?? "Kit", "pads": k["pads"] ?? []] }
             .sorted { (($0["name"] as? String) ?? "").localizedCaseInsensitiveCompare(($1["name"] as? String) ?? "") == .orderedAscending }
-        var types = Set<String>(); for s in sounds { if let t = s["type"] as? String, !t.isEmpty { types.insert(t) } }
-        return ["root": root.path, "exists": exists, "sounds": sounds, "kits": kits, "types": types.sorted()]
+        let egna = Sampler.shared.list().sorted { (($0["name"] as? String) ?? "").localizedCaseInsensitiveCompare(($1["name"] as? String) ?? "") == .orderedAscending }
+        var types = Set<String>(); for s in sounds { if let t = s["type"] as? String, !t.isEmpty { types.insert(t) } }; if !egna.isEmpty { types.insert("SEQ.4") }
+        return ["root": root.path, "exists": exists || !egna.isEmpty, "sounds": egna + sounds, "kits": kits, "types": types.sorted(), "own": Sampler.shared.folder.path]
     }
 
     /// avkodar ett ljud (wav, aiff, flac, mp3, m4a – allt AVAudioFile läser) till flyttal, i filens egen samplingsfrekvens
     struct Decoded { let L: [Float], R: [Float]?, rate: Double }
     func decode(id: String) -> Decoded? {
-        guard let m = scan("sounds").first(where: { ($0["id"] as? String) == id }), let rel = m["file"] as? String else { return nil }
-        let u = root.appendingPathComponent(rel)
+        guard let u = url(id: id) else { return nil }
         if !fm.fileExists(atPath: u.path) { try? fm.startDownloadingUbiquitousItem(at: u); return nil }
         guard let f = try? AVAudioFile(forReading: u, commonFormat: .pcmFormatFloat32, interleaved: false) else { return nil }
         let n = AVAudioFrameCount(min(f.length, 48000 * 60 * 10))   // högst tio minuter
@@ -85,7 +85,10 @@ final class Library {
         let R = f.processingFormat.channelCount > 1 ? Array(UnsafeBufferPointer(start: ch[1], count: len)) : nil
         return Decoded(L: L, R: R, rate: f.processingFormat.sampleRate)
     }
-    func url(id: String) -> URL? { guard let m = scan("sounds").first(where: { ($0["id"] as? String) == id }), let rel = m["file"] as? String else { return nil }; return root.appendingPathComponent(rel) }
+    func url(id: String) -> URL? {
+        if id.hasPrefix("local:") { return Sampler.shared.url(id: id) }
+        guard let m = scan("sounds").first(where: { ($0["id"] as? String) == id }), let rel = m["file"] as? String else { return nil }; return root.appendingPathComponent(rel)
+    }
 }
 
 /// Självtestets bibliotek: några syntetiska ljud och ett kit, i SOUNDS-format, så att testet går utan Victorys riktiga mapp.
