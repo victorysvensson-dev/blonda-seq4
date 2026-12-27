@@ -7,7 +7,7 @@
   const klamp = (v, a, b) => Math.min(b, Math.max(a, v)), nm = (v, d) => (v == null || isNaN(+v) ? d : +v);
   const H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.seq4;
   // bryggan: i en vanlig webbläsare (sidtestet i CI) svarar en låtsasbrygga så att sidan går att rita och klicka i
-  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }), "own.record": () => ({ ok: false, error: "no input in the browser" }), "synth.presets": () => ({ json: JSON.stringify(["init", "Poly Magic", "Brass", "Pad"]) }), "sample.wave": () => ({ ok: true, peaks: Array.from({ length: 300 }, (_, i) => Math.abs(Math.sin(i / 9)) * Math.exp(-i / 120)), dur: 1 }) };
+  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }), "own.record": () => ({ ok: false, error: "no input in the browser" }), "synth.presets": () => ({ json: JSON.stringify(["init", "Poly Magic", "Brass", "Pad"]) }), "sample.onsets": () => ({ ok: true, onsets: [0, .25, .5, .75] }), "sample.wave": () => ({ ok: true, peaks: Array.from({ length: 300 }, (_, i) => Math.abs(Math.sin(i / 9)) * Math.exp(-i / 120)), dur: 1 }) };
   const nat = (cmd, o) => H ? H.postMessage(Object.assign({ cmd }, o || {})) : Promise.resolve(fake[cmd] ? fake[cmd](o || {}) : null);
   window.__nat = nat;
 
@@ -231,7 +231,7 @@
         b.ondragover = (e) => { if (e.dataTransfer.types.includes("text/seq4-sound") || e.dataTransfer.types.includes("Files")) { e.preventDefault(); b.classList.add("mal"); } };
         b.ondragleave = () => b.classList.remove("mal");
         b.ondrop = (e) => { e.preventDefault(); b.classList.remove("mal"); const id = e.dataTransfer.getData("text/seq4-sound"), m = S.lib.sounds.find((x) => x.id === id); if (m) { S.pad = pi; tilldela(m, S.g, pi); } else if (e.dataTransfer.files && e.dataTransfer.files[0]) slappFil(e.dataTransfer.files[0], S.g, pi); };
-        b.oncontextmenu = (e) => { e.preventDefault(); S.pad = pi; ritaPadVal(); meny(e, [["EMPTY PAD", tomPad], [p.mute ? "UNMUTE" : "MUTE", () => sattPad("mute", !p.mute)], ["COPY PAD", () => { S.klippPad = JSON.parse(JSON.stringify(p)); }], ["PASTE PAD", () => { if (!S.klippPad) return; Object.assign(p, S.klippPad); tilldelaKopia(pi); }]]); };
+        b.oncontextmenu = (e) => { e.preventDefault(); S.pad = pi; ritaPadVal(); meny(e, [["EMPTY PAD", tomPad], [p.mute ? "UNMUTE" : "MUTE", () => sattPad("mute", !p.mute)], ["COPY PAD", () => { S.klippPad = JSON.parse(JSON.stringify(p)); }], ["PASTE PAD", () => { if (!S.klippPad) return; Object.assign(p, S.klippPad); tilldelaKopia(pi); }], ["CHOP · 16 EQUAL", () => chop(pi, null)], ["CHOP · 8 EQUAL", () => chop(pi, 8)], ["CHOP · BY TRANSIENTS", () => chop(pi, "transients")]]); };
       }
       W.appendChild(b);
     });
@@ -245,6 +245,19 @@
   }
   function padUpp(pi) { const h = padHit(pi); if (S.repeat >= 0) E.repeatOff(S.g, h.p); if (GR().synth || GR().pads[h.p].mode) E.release(S.g, h.p); }
   function slaPad(pi, vel) { padNer(pi, vel); }
+  // chop: ljudet på paden delas i bitar som läggs på pads från pad 1 och uppåt (samma ljud, olika utsnitt)
+  async function chop(pi, hur) {
+    const src = GR().pads[pi]; if (!src.sid) return toast("The pad is empty");
+    let gr = [];
+    if (hur === "transients") { const r = await nat("sample.onsets", { id: src.sid, max: 16 }); if (!r || !r.ok || !r.onsets.length) return toast("No transients found"); gr = r.onsets; }
+    else { const n = hur || 16; for (let i = 0; i < n; i++) gr.push(i / n); }
+    const kopia = JSON.parse(JSON.stringify(src));
+    for (let i = 0; i < 16; i++) {
+      const p = GR().pads[i];
+      if (i < gr.length) { Object.assign(p, kopia, { start: gr[i], end: i + 1 < gr.length ? gr[i + 1] : 1, name: (kopia.name || "Slice") + " " + (i + 1), cut: true, choke: 1 }); await E.pad(S.g, i, p.sid); for (const k in PK) E.padParam(S.g, i, PK[k], +p[k]); }
+    }
+    S.pad = 0; changed(true); ritaPads(); ritaRader(); ritaPanel(); toast("Chopped into " + gr.length + " pads");
+  }
   async function tilldelaKopia(pi) { const p = GR().pads[pi]; if (p.sid) await loadSample(p.sid); await E.pad(S.g, pi, p.sid); for (const k in PK) E.padParam(S.g, pi, PK[k], +p[k]); changed(true); ritaPads(); ritaPanel(); ritaRader(); }
   function ritaPadVal() { $$("#pads .pad").forEach((b) => b.classList.toggle("on", +b.dataset.pad === S.pad)); $$("#gridRader button").forEach((b, i) => b.classList.toggle("on", i === S.pad)); ritaPanel(); }
   function slaPad(pi, vel) { if (!GR().pads[pi].sid) return; E.hit(S.g, pi, vel); lys(S.g, pi); }
@@ -550,7 +563,7 @@
 
   document.addEventListener("dragover", (e) => e.preventDefault()); document.addEventListener("drop", (e) => e.preventDefault());
   function ritaAllt() { ritaTitel(); ritaGrupper(); ritaPads(); ritaPatRad(); ritaSong(); ritaRader(); ritaGrid(); ritaPanel(); ratBpm.rita(); ratSwing.rita(); $("#bpmTxt").textContent = S.P.bpm.toFixed(0); }
-  window.__S = S; window.__E = E; window.__laddaLib = laddaLib; window.__tilldela = tilldela; window.__toJson = () => toJson(S.P); window.__ritaAllt = ritaAllt;
+  window.__S = S; window.__E = E; window.__laddaLib = laddaLib; window.__tilldela = tilldela; window.__chop = chop; window.__toJson = () => toJson(S.P); window.__ritaAllt = ritaAllt;
 
   // ---------------------------------------------------------------------------------------- start
   (async () => {

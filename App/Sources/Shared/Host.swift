@@ -112,6 +112,24 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
                 if len > 0 { for i in 0..<n { let a = i * len / n, b = max(a + 1, (i + 1) * len / n); var pk: Float = 0; for j in a..<min(b, len) { pk = max(pk, abs(d.L[j])); if let r = d.R { pk = max(pk, abs(r[j])) } }; out[i] = pk } }
                 DispatchQueue.main.async { reply(["ok": true, "peaks": out, "dur": Double(len) / d.rate], nil) }
             }
+        case "sample.onsets":   // var slagen börjar i ett ljud (0..1), högst `max` stycken: energikuvert i 5 ms-fönster, en början där energin stiger brant över golvet
+            let id = str("id"), mx = max(2, min(16, Int(num("max", 16))))
+            work.async { [weak self] in
+                guard let self, let d = self.lib.decode(id: id), d.L.count > 2048 else { return DispatchQueue.main.async { reply(["ok": false], nil) } }
+                let win = max(64, Int(d.rate * 0.005)), n = d.L.count / win
+                var env = [Float](repeating: 0, count: n)
+                for i in 0..<n { var e: Float = 0; for j in (i * win)..<((i + 1) * win) { let v = d.L[j]; e += v * v }; env[i] = (e / Float(win)).squareRoot() }
+                let peak = env.max() ?? 0; guard peak > 0.001 else { return DispatchQueue.main.async { reply(["ok": false], nil) } }
+                // kandidater: energin stiger med minst 6 dB mot snittet av de 4 fönstren innan och ligger över −30 dB från toppen
+                var cand: [(Int, Float)] = []
+                for i in 4..<n { let before = (env[i - 4] + env[i - 3] + env[i - 2] + env[i - 1]) / 4; if env[i] > before * 2 && env[i] > peak * 0.0316 { cand.append((i, env[i] - before)) } }
+                // de starkaste, minst 40 ms isär
+                var picks: [Int] = []
+                for c in cand.sorted(by: { $0.1 > $1.1 }) { if picks.allSatisfy({ abs($0 - c.0) * win > Int(d.rate * 0.04) }) { picks.append(c.0); if picks.count >= mx { break } } }
+                picks.sort(); if picks.isEmpty || picks[0] * win > Int(d.rate * 0.02) { picks.insert(0, at: 0) }
+                let pos = picks.prefix(mx).map { Double($0 * win) / Double(d.L.count) }
+                DispatchQueue.main.async { reply(["ok": true, "onsets": pos], nil) }
+            }
         case "sample.drop": bs4_sample_clear(e, str("id")); reply(nil, nil)
         // egna ljud: ta in en fil (väljare), släppt fil (bytes från sidan), spela in från ingången
         case "own.import":
