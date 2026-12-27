@@ -223,7 +223,7 @@
       if (lage === "vel") b.appendChild(el("span", "ton", "VEL " + VELS[pi]));
       if (lage === "keys") b.appendChild(el("span", "ton", TON[pi % 12] + (pi >= 12 ? "+1" : "") + "  " + (pi ? "+" + pi : "0")));
       b.appendChild(el("span", "nm", p.name || "\u2013"));
-      b.onpointerdown = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (lage === "pads") S.pad = pi; padNer(pi); if (lage === "pads") ritaPadVal(); };
+      b.onpointerdown = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} if (lage === "pads") S.pad = pi; padNer(pi); if (lage === "pads") ritaPadVal(); };
       b.onpointerup = () => padUpp(pi); b.onpointercancel = () => padUpp(pi);
       if (lage === "pads") {
         b.ondragover = (e) => { if (e.dataTransfer.types.includes("text/seq4-sound") || e.dataTransfer.types.includes("Files")) { e.preventDefault(); b.classList.add("mal"); } };
@@ -434,7 +434,7 @@
         window.__pulser++;
       }
       if (S.rec) { const ev = await nat("engine.events"); if (ev && ev.n > 0) { for (let i = 0; i < ev.n; i++) { const [g, p, pat, st, vel] = ev.ev.slice(i * 5, i * 5 + 5); S.P.g[g].pat[pat].g[p][st] = [vel, 0]; } changed(); if (S.playing) { ritaGrid(); ritaRader(); ritaPatRad(); } } }
-    } catch (e) { if (pulsFel++ < 3) nat("log", { text: "puls: " + (e && e.stack || e) }); }
+    } catch (e) { if (pulsFel++ < 3) { nat("log", { text: "puls: " + (e && e.stack || e) }); (window.__pulsFel = window.__pulsFel || []).push(String(e && e.stack || e)); } }
     setTimeout(puls, 33);
   }
 

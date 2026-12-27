@@ -69,7 +69,7 @@
     T("note repeat slår", (S.hitMask[0] & 2) === 2); $$("#repeat button")[0].click();
     // inspelning: rec på, ett slag på pad 4 (clap) → ett nytt steg i mönstret
     const n4 = g.pat[g.cur].g[3].filter(Boolean).length; $("#rec").click(); await sov(200); E.hit(0, 3, 0.9); await sov(400); $("#rec").click();
-    T("inspelat steg i modellen", g.pat[g.cur].g[3].filter(Boolean).length === n4 + 1, g.pat[g.cur].g[3].filter(Boolean).length);
+    T("inspelat steg i modellen", g.pat[g.cur].g[3].filter(Boolean).length === n4 + 1, g.pat[g.cur].g[3].filter(Boolean).length + " · pulsfel " + JSON.stringify(window.__pulsFel || []));
     // keys-läget: pad 13 = +12 halvtoner på den valda paden
     $$("#padLage button")[2].click(); S.pad = 0; S.hitMask.fill(0); const pad13 = $('#pads .pad[data-pad="12"]'); pad13.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 8 })); pad13.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 8 })); await sov(120);
     T("keys spelar den valda paden", (S.hitMask[0] & 1) === 1); $$("#padLage button")[0].click();
@@ -83,7 +83,8 @@
         S.hitMask.fill(0); E.hit(0, 5, 1); await sov(150); T("eget ljud spelar", (S.hitMask[0] & 32) === 32); await nat("own.remove", { id: r.sound.id }); }
     }
     $("#play").click(); await sov(300); m = await meters(); T("stop", m[13] < 0.5);
-    { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads har ljud", pj && pj.groups[0].pads[0].sid === "kick" && pj.groups[0].pads[2].sid === "hat", ej.json && ej.json.slice(0, 200)); }
+    { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads har ljud", pj && pj.groups[0].pads[0].sid === "kick" && pj.groups[0].pads[2].sid === "hat", ej.json && ej.json.slice(0, 200));
+      T("motorn har det inspelade steget", pj && pj.groups[0].patterns[0].steps["3"] && pj.groups[0].patterns[0].steps["3"].length >= 1, pj && JSON.stringify(pj.groups[0].patterns[0].steps)); }
     // ---- spara, öppna, rendering
     S.P.name = "seq4 selftest"; const json = window.__toJson(); const path = (S.lib.root.replace(/\/[^/]*$/, "")) + "/seq4 selftest.seq4";
     const w = await nat("project.write", { path, json }); T("skrivet", w && w.ok, w && w.error);
