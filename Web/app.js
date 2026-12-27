@@ -319,14 +319,14 @@
   {
     const c = $("#gridRuta");
     c.onpointerdown = (e) => {
-      e.preventDefault(); c.setPointerCapture(e.pointerId); const { s, r, x } = gridPos(e), pt = PT(), st = pt.g[r][s];
-      if (e.altKey && st) { grid.drar = { nudge: true, r, s, x0: x, n0: st[1] || 0 }; return; }
-      if ((e.metaKey || e.ctrlKey) && st) { grid.drar = { note: true, r, s, y0: e.clientY, t0: st[2] | 0 }; return; }
+      e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (x) {} const { s, r, x } = gridPos(e), pt = PT(), st = pt.g[r][s];
+      if (e.altKey && st) { grid.drar = { nudge: true, r, s, x0: x, n0: st[1] || 0, pid: e.pointerId }; return; }
+      if ((e.metaKey || e.ctrlKey) && st) { grid.drar = { note: true, r, s, y0: e.clientY, t0: st[2] | 0, pid: e.pointerId }; return; }
       if (e.shiftKey && st) { const v = st[0] >= 127 ? 100 : st[0] >= 100 ? 80 : st[0] >= 80 ? 60 : 127; st[0] = v; E.stepVel(S.g, r, GR().cur, s, v); changed(); ritaGrid(); return; }
-      const on = !st; sattSteg(r, s, on); grid.drar = { on, r, sist: s }; if (r !== S.pad) { S.pad = r; ritaPadVal(); } ritaGrid(); ritaRader(); ritaPatRad();
+      const on = !st; sattSteg(r, s, on); grid.drar = { on, r, sist: s, pid: e.pointerId }; if (r !== S.pad) { S.pad = r; ritaPadVal(); } ritaGrid(); ritaRader(); ritaPatRad();
     };
     c.onpointermove = (e) => {
-      if (!grid.drar || !c.hasPointerCapture(e.pointerId)) return; const { s, r, x } = gridPos(e), d = grid.drar;
+      if (!grid.drar || grid.drar.pid !== e.pointerId) return; const { s, r, x } = gridPos(e), d = grid.drar;
       if (d.note) { const pt = PT(), st = pt.g[d.r][d.s]; if (!st) return; st[2] = klamp(Math.round(d.t0 + (d.y0 - e.clientY) / 6), -24, 24); E.stepNote(S.g, d.r, GR().cur, d.s, st[2]); changed(); ritaGrid(); return; }
       if (d.nudge) { const pt = PT(), st = pt.g[d.r][d.s]; if (!st) return; st[1] = klamp(Math.round(d.n0 + ((x - d.x0) / grid.cw) * 100), -50, 50); E.stepNudge(S.g, d.r, GR().cur, d.s, st[1]); changed(); ritaGrid(); return; }
       if (r !== d.r || s === d.sist) return; d.sist = s; if (!!PT().g[r][s] !== d.on) { sattSteg(r, s, d.on); ritaGrid(); }

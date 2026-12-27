@@ -17,3 +17,4 @@ tangenter ZXCV/ASDF/QWER/1234, MIDI in (toner 36–51), projekt (.seq4) spara/ö
 2026-12-27 · 0.8.0 · Tonhöjd per steg: cmd/ctrl-drag upp/ner på ett steg ger −24..+24 halvtoner (visas i cellen), sparas som fjärde fältet i steget; inspelade KEYS-slag får sin ton. 153 motortester.
 2026-12-27 · 0.9.0 · Smal skärm (hopfälld iPhone Duo): rutnätet visar en takt i taget med BAR-val som följer spelhuvudet; trängre rader, inget spill bakom flikarna.
 2026-12-27 · 0.10.0 · Fler synthar ur blonda-motor på grupperna: ONE, ORGEL, STAV, KÖR och SLÖJA bredvid BRIS (samma röstfördelning, fabriksljud per motor). 174 motortester.
+2026-12-27 · 0.10.1 · Rutnätets drag följer pekar-id i stället för pointer capture (självtestet i WebKit).
