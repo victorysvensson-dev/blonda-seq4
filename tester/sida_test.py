@@ -1,0 +1,56 @@
+"""BLONDA SEQ.4 – sidan i Chrome mot låtsasbryggan (ingen app, ingen motor): laddar utan fel, ritar allt, tål klick överallt.
+Körs i CI på Linux. python3 tester/sida_test.py [skärmbild.png]"""
+import json, os, sys, http.server, threading, socketserver, functools
+from playwright.sync_api import sync_playwright
+
+ROT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Web")
+fel = []
+
+class Tyst(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+def main():
+    with socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Tyst, directory=ROT)) as srv:
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            pg = b.new_page(viewport={"width": 1360, "height": 860})
+            pg.on("console", lambda m: fel.append("konsol: " + m.text) if m.type == "error" else None)
+            pg.on("pageerror", lambda e: fel.append("sidfel: " + str(e)))
+            pg.goto(f"http://127.0.0.1:{port}/index.html")
+            pg.wait_for_selector("html.klar", timeout=15000)
+            assert pg.locator("#pads .pad").count() == 16, "16 pads"
+            assert pg.locator("#grupper .grp").count() == 8, "8 grupper"
+            assert pg.locator("#patVal button").count() == 16, "16 mönster"
+            assert pg.locator("#padRattar .ratt").count() == 6, "sex padrattar"
+            # klicka runt: grupper, pads, mönster, takter, steg i rutnätet, fx, tema, scen
+            for i in range(8): pg.locator("#grupper .grp").nth(i).click()
+            pg.locator("#grupper .grp").nth(0).click()
+            for i in range(16): pg.locator("#pads .pad").nth(i).click()
+            pg.locator("#patVal button").nth(3).click(); pg.locator("#bars button").nth(2).click()
+            ruta = pg.locator("#gridC").bounding_box()
+            for s in range(8): pg.mouse.click(ruta["x"] + (s + 0.5) * ruta["width"] / 64, ruta["y"] + 0.5 * ruta["height"] / 16)
+            n = pg.evaluate("window.__S.P.g[0].pat[3].g[0].filter(Boolean).length")
+            assert n == 8, f"åtta steg målade, fick {n}"
+            pg.mouse.click(ruta["x"] + 0.5 * ruta["width"] / 64, ruta["y"] + 0.5 * ruta["height"] / 16)
+            assert pg.evaluate("window.__S.P.g[0].pat[3].g[0].filter(Boolean).length") == 7, "klick igen tar bort steget"
+            pg.select_option("#fxAdd", "drumbus"); pg.select_option("#fxAdd", "m:eq")
+            assert pg.locator("#fxRack .fx").count() == 2, "två effekter"
+            pg.locator("#scener .kn").last.click(); assert pg.locator("#scener .kn").count() == 3, "scen tillagd"
+            pg.locator("#mode button").nth(1).click(); pg.locator("#choke button").nth(2).click(); pg.locator("#cut").click(); pg.locator("#gMute").click(); pg.locator("#gSolo").click(); pg.locator("#limOn").click()
+            pg.locator("#tema").click(); assert pg.evaluate("document.documentElement.dataset.tema") == "ljus", "ljust tema"
+            pg.locator("#tema").click()
+            pg.keyboard.press("z"); pg.keyboard.press("Space")
+            j = json.loads(pg.evaluate("window.__toJson()"))
+            assert j["groups"][0]["patterns"][3]["bars"] == 4 and len(j["groups"][0]["rack"]) == 1 and len(j["master"]["rack"]) == 1 and len(j["scenes"]) == 2, "projektet som JSON"
+            text = pg.inner_text("body")
+            assert "SEQ.4" in pg.title() and not any(0x1F300 <= ord(c) <= 0x1FAFF for c in text), "titel, inga emojis"
+            if len(sys.argv) > 1: pg.screenshot(path=sys.argv[1])
+            b.close()
+    if fel:
+        print("\n".join(fel)); sys.exit(1)
+    print("sidan: ok")
+
+if __name__ == "__main__":
+    main()

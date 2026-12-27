@@ -1,0 +1,495 @@
+// BLONDA SEQ.4 – motorn. Se seq4.hpp för hur den hänger ihop.
+#include "blonda/seq4.hpp"
+#include "pluggar.h"   // BLONDA MASTER: TAK (limiter) och mätarna
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace blonda { namespace seq4 {
+
+// ------------------------------------------------------------------------------------------------ hjälp
+namespace {
+constexpr double kPiD = 3.14159265358979323846;
+inline float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+inline float dbToGain(float db) { return std::pow(10.f, db / 20.f); }
+
+// 4-punkts Hermite (samma som SEQ.3:s sampler)
+inline float hermiteAt(const float* x, int n, double pos) {
+    const int i = (int)pos; const float t = (float)(pos - i);
+    auto at = [&](int k) { return (k >= 0 && k < n) ? x[k] : 0.f; };
+    const float y0 = at(i - 1), y1 = at(i), y2 = at(i + 1), y3 = at(i + 2);
+    const float c1 = .5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.f * y2 - .5f * y3, c3 = .5f * (y3 - y0) + 1.5f * (y1 - y2);
+    return ((c3 * t + c2) * t + c1) * t + y1;
+}
+
+/// enkel-producent/enkel-konsument-ring (UI → ljud, ljud → UI)
+template <typename T, int N>
+struct Ring {
+    static_assert((N & (N - 1)) == 0, "power of two");
+    T buf[N]; std::atomic<unsigned> w{0}, r{0};
+    bool push(const T& v) { const unsigned wi = w.load(std::memory_order_relaxed); if (wi - r.load(std::memory_order_acquire) >= N) return false; buf[wi & (N - 1)] = v; w.store(wi + 1, std::memory_order_release); return true; }
+    bool pop(T& v) { const unsigned ri = r.load(std::memory_order_relaxed); if (ri == w.load(std::memory_order_acquire)) return false; v = buf[ri & (N - 1)]; r.store(ri + 1, std::memory_order_release); return true; }
+};
+
+const char* kFxNames[FxTypes] = {"chorus", "flanger", "phaser", "tremolo", "autopan", "vibrato", "rotary", "plate", "hall", "room", "spring", "shimmer",
+                                 "pingpong", "tapeecho", "overdrive", "distortion", "fuzz", "autowah", "autofilter", "ringmod",
+                                 "calm", "dyneq", "deess", "clipper", "tape", "crush", "lofi", "punch", "drumbus", "grain", "butter", "eq", "djeq", "hpf", "lpf",
+                                 "split", "unison", "harmony", "formant", "ott", "fold", "repeat", "tapestop", "stretch", "scratch"};
+const char* kFxKeys[FkKeys] = {"rate", "depth", "delay", "voices", "width", "mix", "manual", "feedback", "stereo", "center", "stages", "sync", "shape", "speed",
+                               "drive", "decay", "predelay", "size", "damp", "tone", "mod", "lowcut", "early", "tension", "drip", "shimmer", "time", "wow",
+                               "level", "sens", "freq", "range", "reso", "mode", "type", "drift",
+                               "sharp", "delta", "thresh", "f1", "f2", "f3", "g1", "g2", "g3", "ceiling", "soft", "bits",
+                               "flutter", "hiss", "wobble", "noise", "punch", "sustain", "sub", "clip", "boom", "crunch", "air", "glue", "density", "spread", "pitch", "freeze", "age", "bump", "amount", "shack",
+                               "lf", "lg", "lmf", "lmg", "hmf", "hmg", "q", "hf", "hg", "out", "low", "mid", "high", "slope",
+                               "l0", "l1", "l2", "detune", "up", "i1", "i2", "i3", "vowel", "shift", "bias", "down", "hold", "div", "gate"};
+}  // namespace
+
+const char* fxTypeName(int t) { return t >= 0 && t < FxTypes ? kFxNames[t] : ""; }
+const char* kFxKeyName(int k) { return k >= 0 && k < FkKeys ? kFxKeys[k] : ""; }
+
+json::Value rackToJson(const std::vector<FxEntry>& r) {
+    json::Value a = json::Value::array();
+    for (const auto& e : r) {
+        json::Value o = json::Value::object();
+        o.at("id") = json::Value::string_(e.id); o.at("type") = json::Value::string_(fxTypeName(e.type)); o.at("on").type = json::Value::Bool; o.at("on").b = e.on;
+        json::Value p = json::Value::object();
+        for (int k = 0; k < FkKeys; ++k) if (e.has[k]) p.at(kFxKeys[k]) = json::Value::number(e.p[k]);
+        o.at("p") = p; a.arr.push_back(o);
+    }
+    return a;
+}
+std::vector<FxEntry> rackFromJson(const json::Value& v) {
+    std::vector<FxEntry> r;
+    for (size_t i = 0; i < v.size() && r.size() < (size_t)kRack; ++i) {
+        const json::Value& o = v[i]; FxEntry e; e.type = fxTypeOf(o["type"].strOr("")); if (e.type < 0) continue;
+        e.id = o["id"].strOr(""); e.on = o["on"].type == json::Value::Bool ? o["on"].b : true;
+        for (int k = 0; k < FkKeys; ++k) { e.p[k] = fxDefault(e.type, k); e.has[k] = fxHasKey(e.type, k); }
+        for (const auto& kv : o["p"].obj) { const int k = fxKeyOf(kv.first); if (k >= 0 && fxHasKey(e.type, k)) { e.p[k] = (float)kv.second.numOr(e.p[k]); e.has[k] = true; } }
+        r.push_back(e);
+    }
+    return r;
+}
+
+Project::Project() {
+    static const char* names[kGroups] = {"A", "B", "C", "D", "E", "F", "G", "H"};
+    for (int i = 0; i < kGroups; ++i) g[i].name = names[i];
+    scenes.push_back(Scene{"Scene 1", {}});
+}
+
+// ------------------------------------------------------------------------------------------------ JSON
+json::Value toJson(const Project& p) {
+    using json::Value;
+    Value o = Value::object();
+    o.at("v") = Value::number(1); o.at("name") = Value::string_(p.name); o.at("bpm") = Value::number(p.bpm); o.at("swing") = Value::number(p.swing);
+    Value gs = Value::array();
+    for (int gi = 0; gi < kGroups; ++gi) {
+        const Group& g = p.g[gi]; Value go = Value::object();
+        go.at("name") = Value::string_(g.name); go.at("level") = Value::number(g.level); go.at("pan") = Value::number(g.pan);
+        go.at("mute").type = Value::Bool; go.at("mute").b = g.mute; go.at("solo").type = Value::Bool; go.at("solo").b = g.solo; go.at("cur") = Value::number(g.cur);
+        go.at("rack") = rackToJson(g.rack);
+        Value pads = Value::array();
+        for (int pi = 0; pi < kPads; ++pi) {
+            const Pad& d = g.pads[pi]; Value po = Value::object();
+            po.at("sid") = Value::string_(d.sid); po.at("name") = Value::string_(d.name);
+            po.at("level") = Value::number(d.level); po.at("pan") = Value::number(d.pan); po.at("tune") = Value::number(d.tune); po.at("decay") = Value::number(d.decay);
+            po.at("attack") = Value::number(d.attack); po.at("tone") = Value::number(d.tone); po.at("mode") = Value::number(d.mode); po.at("choke") = Value::number(d.choke);
+            po.at("cut").type = Value::Bool; po.at("cut").b = d.cut; po.at("mute").type = Value::Bool; po.at("mute").b = d.mute;
+            pads.arr.push_back(po);
+        }
+        go.at("pads") = pads;
+        Value pats = Value::array();
+        for (int k = 0; k < kPatterns; ++k) {
+            const Pattern& pt = g.pat[k]; Value pv = Value::object(); pv.at("bars") = Value::number(pt.bars);
+            Value st = Value::object();
+            for (int pi = 0; pi < kPads; ++pi) {
+                Value rows = Value::array();
+                for (int s = 0; s < pt.length(); ++s) if (pt.st[pi][s].on) { Value t = Value::array(); t.arr.push_back(Value::number(s)); t.arr.push_back(Value::number(pt.st[pi][s].vel)); t.arr.push_back(Value::number(pt.st[pi][s].nudge)); rows.arr.push_back(t); }
+                if (!rows.arr.empty()) st.at(std::to_string(pi)) = rows;
+            }
+            pv.at("steps") = st; pats.arr.push_back(pv);
+        }
+        go.at("patterns") = pats; gs.arr.push_back(go);
+    }
+    o.at("groups") = gs;
+    Value sc = Value::array();
+    for (const auto& s : p.scenes) { Value so = Value::object(); so.at("name") = Value::string_(s.name); Value pa = Value::array(); for (int i = 0; i < kGroups; ++i) pa.arr.push_back(Value::number(s.pat[i])); so.at("pat") = pa; sc.arr.push_back(so); }
+    o.at("scenes") = sc;
+    Value m = Value::object(); m.at("rack") = rackToJson(p.master); m.at("level") = Value::number(p.masterLevel);
+    m.at("limiter").type = Value::Bool; m.at("limiter").b = p.limiter; m.at("ceiling") = Value::number(p.ceiling); m.at("in") = Value::number(p.limIn);
+    o.at("master") = m;
+    return o;
+}
+
+bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_ptr<const SampleData>(const std::string&)>& sample) {
+    if (v.type != json::Value::Object) return false;
+    p.name = v["name"].strOr("Untitled"); p.bpm = std::min(300.0, std::max(20.0, v["bpm"].numOr(120))); p.swing = clampf((float)v["swing"].numOr(0), 0, 1);
+    const json::Value& gs = v["groups"];
+    for (int gi = 0; gi < kGroups && gi < (int)gs.size(); ++gi) {
+        const json::Value& go = gs[gi]; Group& g = p.g[gi];
+        g.name = go["name"].strOr(g.name); g.level = clampf((float)go["level"].numOr(1), 0, 2); g.pan = clampf((float)go["pan"].numOr(0), -1, 1);
+        g.mute = go["mute"].numOr(0) > 0; g.solo = go["solo"].numOr(0) > 0; g.cur = std::min(kPatterns - 1, std::max(0, (int)go["cur"].numOr(0)));
+        g.rack = rackFromJson(go["rack"]);
+        const json::Value& pads = go["pads"];
+        for (int pi = 0; pi < kPads && pi < (int)pads.size(); ++pi) {
+            const json::Value& po = pads[pi]; Pad& d = g.pads[pi]; if (po.type != json::Value::Object) continue;
+            d.sid = po["sid"].strOr(""); d.name = po["name"].strOr("");
+            d.level = clampf((float)po["level"].numOr(1), 0, 2); d.pan = clampf((float)po["pan"].numOr(0), -1, 1); d.tune = clampf((float)po["tune"].numOr(0), -24, 24);
+            d.decay = clampf((float)po["decay"].numOr(1), 0, 1); d.attack = clampf((float)po["attack"].numOr(0), 0, 1); d.tone = clampf((float)po["tone"].numOr(0), -1, 1);
+            d.mode = std::min(2, std::max(0, (int)po["mode"].numOr(0))); d.choke = std::min(4, std::max(0, (int)po["choke"].numOr(0)));
+            d.cut = po["cut"].type == json::Value::Bool ? po["cut"].b : true; d.mute = po["mute"].numOr(0) > 0;
+            d.s = nullptr;
+            if (!d.sid.empty() && sample) { auto sp = sample(d.sid); if (sp) { d.s = sp.get(); p.keep.push_back(sp); } }
+        }
+        const json::Value& pats = go["patterns"];
+        for (int k = 0; k < kPatterns && k < (int)pats.size(); ++k) {
+            const json::Value& pv = pats[k]; Pattern& pt = g.pat[k];
+            pt.bars = std::min(kMaxBars, std::max(1, (int)pv["bars"].numOr(1)));
+            for (const auto& kv : pv["steps"].obj) {
+                const int pi = std::atoi(kv.first.c_str()); if (pi < 0 || pi >= kPads) continue;
+                for (size_t r = 0; r < kv.second.size(); ++r) {
+                    const json::Value& t = kv.second[r]; const int s = (int)t[0].numOr(-1); if (s < 0 || s >= kMaxSteps) continue;
+                    pt.st[pi][s].on = 1; pt.st[pi][s].vel = (uint8_t)std::min(127.0, std::max(1.0, t[1].numOr(100))); pt.st[pi][s].nudge = (int8_t)std::min(50.0, std::max(-50.0, t[2].numOr(0)));
+                }
+            }
+        }
+    }
+    p.scenes.clear();
+    const json::Value& sc = v["scenes"];
+    for (size_t i = 0; i < sc.size() && i < 64; ++i) { Scene s; s.name = sc[i]["name"].strOr("Scene " + std::to_string(i + 1)); for (int k = 0; k < kGroups; ++k) s.pat[k] = std::min(kPatterns - 1, std::max(0, (int)sc[i]["pat"][k].numOr(0))); p.scenes.push_back(s); }
+    if (p.scenes.empty()) p.scenes.push_back(Scene{"Scene 1", {}});
+    const json::Value& m = v["master"];
+    p.master = rackFromJson(m["rack"]); p.masterLevel = clampf((float)m["level"].numOr(1), 0, 2);
+    p.limiter = m["limiter"].type == json::Value::Bool ? m["limiter"].b : true; p.ceiling = clampf((float)m["ceiling"].numOr(-1), -3, 0); p.limIn = clampf((float)m["in"].numOr(0), 0, 18);
+    return true;
+}
+
+// ------------------------------------------------------------------------------------------------ motorn
+struct Voice {
+    bool on = false;
+    const SampleData* s = nullptr;
+    int g = 0, p = 0, choke = 0, mode = 0;
+    double pos = 0, rate = 1;
+    float lv = 1, vel = 1, gl = .7f, gr = .7f;     // nivå (padens nivå × anslag), anslagets faktor, pan-vinster
+    double attFrames = 0, endPos = 0;     // attack i utframes; var (i sampelframes) nedtoningen börjar (0 = ingen)
+    float env = 1, rel = 1, relCoef = 1;  // nedtoningens faktor per frame (1 = ingen)
+    bool releasing = false, killing = false; float killCoef = 1;
+    long long age = 0;
+    float tone = 0, lpc = 0, hpc = 0, zl[2] = {0, 0}, zh[2] = {0, 0};   // tonfilter: enpoliga LP/HP, koefficienter
+    long long frame = 0;                  // frames spelade (för attacken)
+};
+
+struct ScheduledHit { bool on = false; int g = 0, p = 0; float vel = 1; long long at = 0; };
+
+struct Retired { Project* proj = nullptr; FxRack* rack = nullptr; std::vector<FxEntry>* entries = nullptr; long long after = 0; };
+
+struct Engine::Impl {
+    Engine* self;
+    // UI → ljud
+    Ring<Cmd, 2048> cmds;
+    std::atomic<Project*> pendingProj{nullptr};
+    std::atomic<FxRack*> pendingRack[kGroups + 1] = {};
+    std::atomic<std::vector<FxEntry>*> pendingEntries[kGroups + 1] = {};
+    // ljud → UI
+    Ring<Retired, 256> retire;
+    std::vector<Retired> waiting;   // på UI-tråden: väntar på sin tid
+    std::vector<std::shared_ptr<const SampleData>> kept;   // sampel som bytts in med PadSample
+    unsigned loadGen = 0, keptGen = 0;
+    std::vector<std::string> rackSig[kGroups + 1];        // UI-tråden: vilka effekter som ligger i racken nu
+    // ljudtrådens läge
+    Project* proj = nullptr;
+    FxRack* racks[kGroups + 1] = {};
+    Voice voices[kVoices];
+    ScheduledHit sched[64];
+    bool playing = false;
+    double phaseBase = 0; long long songFrame = 0; double stepFramesNow = 0;   // fasen = phaseBase + songFrame / stepFrames; vid tempobyte flyttas det spelade in i phaseBase
+    int pendPat[kGroups]; int pendScene = -1;
+    long long age = 0;
+    float gLevel[kGroups], gPanL[kGroups], gPanR[kGroups];   // utjämnade
+    float mLevel = 1;
+    // buffertar
+    float gb[kGroups][2][kBlock], mb[2][kBlock]; double dl[kBlock], dr[kBlock];
+    master::Tak tak; master::Matare mat; double takP[3] = {0, -1, 100};
+    // mätare
+    std::atomic<float> peak[kGroups + 3];   // grupper, master L, R, sann topp
+    std::atomic<uint32_t> hits[kGroups];
+    std::atomic<float> lufsS{-70}, lufsM{-70};
+    std::atomic<float> phaseOut{0}, bpmOut{120};
+    std::atomic<bool> playOut{false};
+
+    explicit Impl(Engine* e) : self(e) { for (int i = 0; i < kGroups; ++i) { pendPat[i] = -1; gLevel[i] = 1; gPanL[i] = gPanR[i] = .7071f; peak[i] = 0; hits[i] = 0; } for (int i = kGroups; i < kGroups + 3; ++i) peak[i] = 0; }
+
+    void prepare(double sr) {
+        tak.forbered(sr); mat.forbered(sr);
+        for (auto& v : voices) v.on = false;
+    }
+
+    // ---------------------------------------------------------------- röster
+    void kill(Voice& v, double sec) { if (!v.on || v.killing) return; v.killing = true; v.killCoef = (float)std::exp(-1.0 / (self->sampleRate() * sec / 5.0)); }
+    void toneCoefs(Voice& v) {
+        const double sr = self->sampleRate();
+        if (v.tone < 0) { const double f = 300.0 * std::pow(20000.0 / 300.0, 1.0 + v.tone); v.lpc = (float)(1.0 - std::exp(-2.0 * kPiD * f / sr)); v.hpc = 0; }
+        else if (v.tone > 0) { const double f = 20.0 * std::pow(3000.0 / 20.0, v.tone); v.hpc = (float)(1.0 - std::exp(-2.0 * kPiD * f / sr)); v.lpc = 0; }
+        else v.lpc = v.hpc = 0;
+    }
+    void trigger(int g, int p, float vel, int offset) {
+        if (!proj) return;
+        const Pad& d = proj->g[g].pads[p];
+        if (!d.s || d.s->frames < 2 || d.mute) return;
+        // choke och cut
+        for (auto& v : voices) if (v.on && v.g == g && !v.killing) {
+            if ((d.cut && v.p == p) || (d.choke && v.choke == d.choke && v.p != p)) kill(v, .008);
+        }
+        Voice* v = nullptr; long long oldest = -1;
+        for (auto& c : voices) if (!c.on) { v = &c; break; }
+        if (!v) for (auto& c : voices) if (oldest < 0 || c.age < oldest) { oldest = c.age; v = &c; }
+        const double sr = self->sampleRate();
+        Voice& x = *v; x = Voice();
+        x.on = true; x.s = d.s; x.g = g; x.p = p; x.choke = d.choke; x.mode = d.mode; x.age = age++;
+        x.rate = std::pow(2.0, d.tune / 12.0) * d.s->rate / sr;
+        x.pos = -offset * x.rate;   // negativ = börjar senare i blocket (räknas upp till 0 utan ljud)
+        x.vel = vel * vel * .85f + .15f;   // anslagskurva: 1 = fullt, 0 hörs ändå
+        x.lv = d.level * x.vel;
+        const float a = (d.pan + 1) * .25f * (float)kPiD; x.gl = std::cos(a) * 1.4142f; x.gr = std::sin(a) * 1.4142f;   // mitten = 1, kanten +3 dB
+        x.attFrames = d.attack * d.attack * 2.0 * sr;
+        x.tone = d.tone; toneCoefs(x);
+        if (d.mode == 0 && d.decay < .999f) {
+            const double len = std::max(sr * .01 * x.rate, d.decay * d.decay * (double)d.s->frames);   // i sampelframes
+            const double tail = std::max(sr * .005 * x.rate, len * .3);
+            x.endPos = len - tail; x.relCoef = (float)std::exp(-5.0 * x.rate / tail);
+        }
+        hits[g].fetch_or(1u << p, std::memory_order_relaxed);
+    }
+    void release(int g, int p) { for (auto& v : voices) if (v.on && v.g == g && v.p == p && v.mode != 0 && !v.releasing) { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / (self->sampleRate() * .03)); } }
+    void renderVoice(Voice& v, int n) {
+        float* L = gb[v.g][0]; float* R = gb[v.g][1];
+        const SampleData* s = v.s; const int fr = s->frames; const float* sl = s->L.data(); const float* srr = s->R.empty() ? sl : s->R.data();
+        for (int i = 0; i < n; ++i) {
+            if (v.pos < 0) { v.pos += v.rate; continue; }
+            if (v.pos >= fr) { if (v.mode == 2 && !v.releasing && !v.killing) v.pos -= fr; else { v.on = false; return; } }
+            float l = hermiteAt(sl, fr, v.pos), r = hermiteAt(srr, fr, v.pos);
+            // envelope
+            float e = v.env;
+            if (v.frame < v.attFrames) e *= (float)(v.frame / v.attFrames);
+            if (v.endPos > 0 && v.pos >= v.endPos) v.env *= v.relCoef;
+            if (v.releasing) v.env *= v.relCoef;
+            if (v.killing) v.env *= v.killCoef;
+            // tonfilter
+            if (v.lpc > 0) { v.zl[0] += v.lpc * (l - v.zl[0]); v.zl[1] += v.lpc * (r - v.zl[1]); l = v.zl[0]; r = v.zl[1]; }
+            else if (v.hpc > 0) { v.zh[0] += v.hpc * (l - v.zh[0]); v.zh[1] += v.hpc * (r - v.zh[1]); l -= v.zh[0]; r -= v.zh[1]; }
+            const float g = e * v.lv;
+            L[i] += l * g * v.gl; R[i] += r * g * v.gr;
+            v.pos += v.rate; ++v.frame;
+            if (v.env < 1e-4f) { v.on = false; return; }
+            // slutet på ett ljud utan nedtoning: de sista 64 framen tonas så att det inte knäpper
+            if (v.mode != 2 && v.pos > fr - 64 * v.rate && v.endPos <= 0 && !v.releasing && !v.killing) { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / 64.0); }
+        }
+    }
+
+    // ---------------------------------------------------------------- kommandon
+    void adopt(long long now) {
+        if (Project* np = pendingProj.exchange(nullptr, std::memory_order_acq_rel)) {
+            for (auto& v : voices) kill(v, .005);
+            if (proj) retire.push(Retired{proj, nullptr, nullptr, now + (long long)(self->sampleRate() * .5)});
+            proj = np; self->cur_.store(np, std::memory_order_release);
+            for (int i = 0; i < kGroups; ++i) pendPat[i] = -1; pendScene = -1;
+            takP[1] = proj->ceiling; takP[0] = proj->limIn; mLevel = proj->masterLevel;
+        }
+        for (int i = 0; i <= kGroups; ++i) {
+            if (FxRack* nr = pendingRack[i].exchange(nullptr, std::memory_order_acq_rel)) { if (racks[i]) retire.push(Retired{nullptr, racks[i], nullptr, now}); racks[i] = nr; }
+            if (auto* ne = pendingEntries[i].exchange(nullptr, std::memory_order_acq_rel)) {
+                if (racks[i] && proj) { const int n = std::min<int>(racks[i]->n, (int)ne->size()); for (int k = 0; k < n; ++k) if (racks[i]->fx[k]->type() == (*ne)[k].type) racks[i]->fx[k]->set((*ne)[k], proj->bpm); }
+                retire.push(Retired{nullptr, nullptr, ne, now});
+            }
+        }
+    }
+    void command(const Cmd& c, long long now) {
+        if (!proj) return;
+        auto G = [&](int g) -> Group* { return g >= 0 && g < kGroups ? &proj->g[g] : nullptr; };
+        switch (c.t) {
+        case Cmd::Play: if (!playing) { playing = true; phaseBase = 0; songFrame = -tak.latens(); stepFramesNow = 0; /* steg 0 hörs masterns fördröjning efter play, som allt annat */ for (int i = 0; i < kGroups; ++i) if (pendPat[i] >= 0) { proj->g[i].cur = pendPat[i]; pendPat[i] = -1; } applyScene(); } break;
+        case Cmd::Stop: playing = false; for (auto& v : voices) if (v.on && v.mode == 2) kill(v, .02); break;
+        case Cmd::Panic: for (auto& v : voices) kill(v, .005); break;
+        case Cmd::Bpm: if (stepFramesNow > 0) { phaseBase += (songFrame + tak.latens()) / stepFramesNow; songFrame = -tak.latens(); } proj->bpm = std::min(300.0, std::max(20.0, (double)c.v)); stepFramesNow = self->sampleRate() * 60.0 / proj->bpm / 4.0; break;   // tempo-synkade effekter: sidan skickar racken igen (setRack) efter ett tempobyte
+        case Cmd::Swing: proj->swing = clampf(c.v, 0, 1); break;
+        case Cmd::Hit: {
+            const long long at = (long long)c.at - tak.latens();   // schemalagda slag hörs på sin tid trots masterns fördröjning
+            if (at <= now) trigger(c.g, c.p, clampf(c.v, 0, 1), 0);
+            else { for (auto& s : sched) if (!s.on) { s = ScheduledHit{true, c.g, c.p, clampf(c.v, 0, 1), at}; break; } }
+            break; }
+        case Cmd::Release: release(c.g, c.p); break;
+        case Cmd::StepOn: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) { Step& s = g->pat[c.i].st[c.p][c.k]; s.on = c.v > 0; if (s.on && s.vel == 0) s.vel = 100; } break;
+        case Cmd::StepVel: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].vel = (uint8_t)clampf(c.v, 1, 127); break;
+        case Cmd::StepNudge: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].nudge = (int8_t)clampf(c.v, -50, 50); break;
+        case Cmd::ClearPattern: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) { for (int p = 0; p < kPads; ++p) for (int s = 0; s < kMaxSteps; ++s) g->pat[c.i].st[p][s] = Step(); } break;
+        case Cmd::PatternBars: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) g->pat[c.i].bars = std::min(kMaxBars, std::max(1, (int)c.v)); break;
+        case Cmd::Pattern: if (G(c.g) && c.i >= 0 && c.i < kPatterns) { if (playing) pendPat[c.g] = c.i; else proj->g[c.g].cur = c.i; } break;
+        case Cmd::Scene: if (c.i >= 0 && c.i < (int)proj->scenes.size()) { if (playing) pendScene = c.i; else { pendScene = c.i; applyScene(); } } break;
+        case Cmd::PadParam: if (Group* g = G(c.g)) if (c.p >= 0 && c.p < kPads) {
+            Pad& d = g->pads[c.p];
+            switch (c.k) {
+            case PkLevel: d.level = clampf(c.v, 0, 2); break; case PkPan: d.pan = clampf(c.v, -1, 1); break; case PkTune: d.tune = clampf(c.v, -24, 24); break;
+            case PkDecay: d.decay = clampf(c.v, 0, 1); break; case PkAttack: d.attack = clampf(c.v, 0, 1); break; case PkTone: d.tone = clampf(c.v, -1, 1); break;
+            case PkMode: d.mode = (int)clampf(c.v, 0, 2); break; case PkChoke: d.choke = (int)clampf(c.v, 0, 4); break; case PkCut: d.cut = c.v > 0; break; case PkMute: d.mute = c.v > 0; break;
+            }
+            // levande röster följer med (nivå, pan, ton), som i SEQ.3: en ratt ska höras på det som redan låter
+            for (auto& v : voices) if (v.on && v.g == c.g && v.p == c.p) {
+                if (c.k == PkLevel) v.lv = d.level * v.vel;
+                if (c.k == PkPan) { const float a = (d.pan + 1) * .25f * (float)kPiD; v.gl = std::cos(a) * 1.4142f; v.gr = std::sin(a) * 1.4142f; }
+                if (c.k == PkTone) { v.tone = d.tone; toneCoefs(v); }
+            }
+            break; }
+        case Cmd::PadSample: if (Group* g = G(c.g)) if (c.p >= 0 && c.p < kPads) {
+            const SampleData* old = g->pads[c.p].s; g->pads[c.p].s = (const SampleData*)c.ptr;
+            if (old && old != g->pads[c.p].s) for (auto& v : voices) if (v.on && v.s == old) kill(v, .005);
+            retire.push(Retired{nullptr, nullptr, nullptr, now + (long long)(self->sampleRate() * .5)});   // håller collect() från att släppa det gamla samplet medan det tonar ut
+            break; }
+        case Cmd::GroupParam: if (Group* g = G(c.g)) {
+            switch (c.k) { case GkLevel: g->level = clampf(c.v, 0, 2); break; case GkPan: g->pan = clampf(c.v, -1, 1); break; case GkMute: g->mute = c.v > 0; break; case GkSolo: g->solo = c.v > 0; break; }
+            break; }
+        case Cmd::Master:
+            switch (c.k) { case MkLevel: proj->masterLevel = mLevel = clampf(c.v, 0, 2); break; case MkLimiter: proj->limiter = c.v > 0; break; case MkCeiling: proj->ceiling = clampf(c.v, -3, 0); takP[1] = proj->ceiling; break; case MkIn: proj->limIn = clampf(c.v, 0, 18); takP[0] = proj->limIn; break; }
+            break;
+        }
+    }
+    void applyScene() {
+        if (pendScene < 0 || !proj || pendScene >= (int)proj->scenes.size()) { pendScene = -1; return; }
+        for (int i = 0; i < kGroups; ++i) { proj->g[i].cur = proj->scenes[pendScene].pat[i]; pendPat[i] = -1; }
+        pendScene = -1;
+    }
+
+    // ---------------------------------------------------------------- sequencern: stegen i blocket
+    void sequence(int n, long long now) {
+        const double sr = self->sampleRate();
+        const double stepFrames = sr * 60.0 / proj->bpm / 4.0; stepFramesNow = stepFrames;
+        // sequencern ligger masterns fördröjning före ljudet ut, så att slagen hörs exakt på sin tid
+        const long long sf = songFrame + tak.latens();
+        const double p0 = phaseBase + sf / stepFrames, p1 = phaseBase + (sf + n) / stepFrames;
+        // taktslag ett: byten
+        for (long long k = (long long)std::ceil(p0); k < (long long)std::ceil(p1); ++k) if (k % kStepsPerBar == 0) {
+            if (pendScene >= 0) applyScene();
+            for (int i = 0; i < kGroups; ++i) if (pendPat[i] >= 0) { proj->g[i].cur = pendPat[i]; pendPat[i] = -1; }
+        }
+        const double sw = proj->swing * .5;   // udda 16-delar senare, upp till en halv 16-del (MPC 75 %)
+        for (long long k = (long long)std::floor(p0) - 1; k <= (long long)std::floor(p1) + 1; ++k) {
+            if (k < 0) continue;
+            const double base = (double)k + ((k & 1) ? sw : 0.0);
+            for (int gi = 0; gi < kGroups; ++gi) {
+                Group& g = proj->g[gi]; const Pattern& pt = g.pat[g.cur]; const int si = (int)(k % pt.length());
+                for (int pi = 0; pi < kPads; ++pi) {
+                    const Step& s = pt.st[pi][si]; if (!s.on) continue;
+                    const double e = base + s.nudge / 100.0;
+                    // händelsens frame räknas från fasens bas, så att den hamnar på exakt samma frame oavsett blockstorlek
+                    const long long f = (long long)std::llround((e - phaseBase) * stepFrames);
+                    if (f >= sf && f < sf + n) trigger(gi, pi, s.vel / 127.f, (int)(f - sf));
+                }
+            }
+        }
+        songFrame += n;
+        (void)now; (void)p1;
+    }
+
+    // ---------------------------------------------------------------- ett block
+    void process(float* L, float* R, int n) {
+        const long long now = self->frames_.load(std::memory_order_relaxed);
+        adopt(now);
+        Cmd c; while (cmds.pop(c)) command(c, now);
+        int done = 0;
+        while (done < n) {
+            const int m = std::min(kBlock, n - done);
+            const long long t0 = now + done;
+            for (int gi = 0; gi < kGroups; ++gi) { std::memset(gb[gi][0], 0, sizeof(float) * m); std::memset(gb[gi][1], 0, sizeof(float) * m); }
+            if (proj) {
+                if (playing) sequence(m, t0);
+                for (auto& s : sched) if (s.on && s.at < t0 + m) { trigger(s.g, s.p, s.vel, (int)std::max(0LL, s.at - t0)); s.on = false; }
+                for (auto& v : voices) if (v.on) renderVoice(v, m);
+            }
+            std::memset(mb[0], 0, sizeof(float) * m); std::memset(mb[1], 0, sizeof(float) * m);
+            bool anySolo = false;
+            if (proj) for (int gi = 0; gi < kGroups; ++gi) anySolo |= proj->g[gi].solo;
+            for (int gi = 0; gi < kGroups; ++gi) {
+                float* l = gb[gi][0]; float* r = gb[gi][1];
+                if (racks[gi] && racks[gi]->n) racks[gi]->process(l, r, m);
+                const Group* g = proj ? &proj->g[gi] : nullptr;
+                const bool open = g && !g->mute && (!anySolo || g->solo);
+                const float tl = open ? g->level : 0.f; const float a = g ? (g->pan + 1) * .25f * (float)kPiD : .25f * (float)kPiD;
+                const float tpl = std::cos(a), tpr = std::sin(a);
+                float pk = 0;
+                for (int i = 0; i < m; ++i) {
+                    gLevel[gi] += (tl - gLevel[gi]) * .005f; gPanL[gi] += (tpl - gPanL[gi]) * .005f; gPanR[gi] += (tpr - gPanR[gi]) * .005f;
+                    const float ol = l[i] * gLevel[gi] * gPanL[gi] * 1.4142f, orr = r[i] * gLevel[gi] * gPanR[gi] * 1.4142f;
+                    mb[0][i] += ol; mb[1][i] += orr;
+                    pk = std::max(pk, std::max(std::fabs(ol), std::fabs(orr)));
+                }
+                float cur = peak[gi].load(std::memory_order_relaxed); if (pk > cur) peak[gi].store(pk, std::memory_order_relaxed);
+            }
+            if (racks[kGroups] && racks[kGroups]->n) racks[kGroups]->process(mb[0], mb[1], m);
+            for (int i = 0; i < m; ++i) { dl[i] = mb[0][i] * mLevel; dr[i] = mb[1][i] * mLevel; }
+            tak.kor(dl, dr, m, takP, proj ? proj->limiter : true);
+            float pl = 0, pr = 0;
+            for (int i = 0; i < m; ++i) {
+                const float l = (float)dl[i], r = (float)dr[i];
+                L[done + i] = l; R[done + i] = r; mat.tick(dl[i], dr[i]);
+                pl = std::max(pl, std::fabs(l)); pr = std::max(pr, std::fabs(r));
+            }
+            if (pl > peak[kGroups].load(std::memory_order_relaxed)) peak[kGroups].store(pl, std::memory_order_relaxed);
+            if (pr > peak[kGroups + 1].load(std::memory_order_relaxed)) peak[kGroups + 1].store(pr, std::memory_order_relaxed);
+            done += m;
+        }
+        const float tp = (float)mat.tpMax; mat.nollaMax(); if (tp > peak[kGroups + 2].load(std::memory_order_relaxed)) peak[kGroups + 2].store(tp, std::memory_order_relaxed);
+        lufsS.store((float)mat.ls.kortvarig(), std::memory_order_relaxed); lufsM.store((float)mat.ls.momentan(), std::memory_order_relaxed);
+        phaseOut.store((float)std::max(0.0, phaseBase + (stepFramesNow > 0 ? songFrame / stepFramesNow : 0.0)), std::memory_order_relaxed); playOut.store(playing, std::memory_order_relaxed); bpmOut.store(proj ? (float)proj->bpm : 120.f, std::memory_order_relaxed);
+        self->frames_.store(now + n, std::memory_order_relaxed);
+    }
+};
+
+Engine::Engine() : m_(new Impl(this)) {}
+Engine::~Engine() {
+    collect();
+    for (auto& w : m_->waiting) { delete w.proj; delete w.rack; delete w.entries; }
+    delete m_->proj; for (auto* r : m_->racks) delete r;
+    if (Project* p = m_->pendingProj.load()) delete p;
+    for (auto& a : m_->pendingRack) delete a.load();
+    for (auto& a : m_->pendingEntries) delete a.load();
+    delete m_;
+}
+void Engine::prepare(double sr) { sr_ = sr; m_->prepare(sr); }
+void Engine::load(std::unique_ptr<Project> p) {
+    bpmUi_ = p->bpm; ++m_->loadGen; Project* np = p.release();
+    if (Project* old = m_->pendingProj.exchange(np, std::memory_order_acq_rel)) delete old;   // ljudtråden hann inte ta det förra: det var aldrig i bruk
+}
+void Engine::setRack(int group, const std::vector<FxEntry>& rack) {
+    const int i = group < 0 ? kGroups : group; if (i > kGroups) return;
+    std::vector<std::string> sig; for (const auto& e : rack) sig.push_back(fxTypeName(e.type));
+    if (sig == m_->rackSig[i] && !sig.empty()) {
+        auto* ne = new std::vector<FxEntry>(rack);
+        if (auto* old = m_->pendingEntries[i].exchange(ne, std::memory_order_acq_rel)) delete old;
+        return;
+    }
+    const double bpm = bpmUi_;
+    FxRack* r = new FxRack();
+    for (const auto& e : rack) { if (r->n >= kRack) break; r->fx[r->n++] = new Fx(e.type, sr_, e, bpm); }
+    if (auto* old = m_->pendingRack[i].exchange(r, std::memory_order_acq_rel)) delete old;
+    m_->rackSig[i] = sig;
+}
+bool Engine::send(const Cmd& c) { if (c.t == Cmd::Bpm) bpmUi_ = std::min(300.0, std::max(20.0, (double)c.v)); return m_->cmds.push(c); }
+void Engine::keepSample(std::shared_ptr<const SampleData> s) { if (s) { m_->kept.push_back(std::move(s)); m_->keptGen = m_->loadGen; } }
+void Engine::collect() {
+    Retired r; while (m_->retire.pop(r)) m_->waiting.push_back(r);
+    const long long now = frames_.load(std::memory_order_relaxed);
+    for (size_t i = 0; i < m_->waiting.size();) {
+        if (m_->waiting[i].after <= now) { delete m_->waiting[i].proj; delete m_->waiting[i].rack; delete m_->waiting[i].entries; m_->waiting[i] = m_->waiting.back(); m_->waiting.pop_back(); }
+        else ++i;
+    }
+    // sampel som bytts in med PadSample hålls tills nästa projekt är laddat och det gamla pensionerat (då pekar inget på dem längre)
+    if (m_->keptGen != m_->loadGen && m_->waiting.empty() && !m_->pendingProj.load(std::memory_order_acquire)) { m_->kept.clear(); m_->keptGen = m_->loadGen; }
+}
+void Engine::meters(float out[kMeters], uint32_t padHits[kGroups]) {
+    for (int i = 0; i < kGroups + 3; ++i) out[i] = m_->peak[i].exchange(0.f, std::memory_order_relaxed);
+    out[11] = m_->lufsS.load(std::memory_order_relaxed); out[12] = m_->lufsM.load(std::memory_order_relaxed);
+    out[13] = m_->playOut.load(std::memory_order_relaxed) ? 1.f : 0.f; out[14] = m_->phaseOut.load(std::memory_order_relaxed); out[15] = m_->bpmOut.load(std::memory_order_relaxed);
+    if (padHits) for (int i = 0; i < kGroups; ++i) padHits[i] = m_->hits[i].exchange(0u, std::memory_order_relaxed);
+}
+void Engine::process(float* L, float* R, int n) { m_->process(L, R, n); }
+int Engine::latency() const { return m_->tak.latens(); }
+
+}} // namespace blonda::seq4

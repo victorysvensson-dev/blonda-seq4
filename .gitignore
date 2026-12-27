@@ -1,0 +1,6 @@
+Core/build*/
+App/SEQ4.xcodeproj/
+App/dd/
+*.log
+.DS_Store
+ut/

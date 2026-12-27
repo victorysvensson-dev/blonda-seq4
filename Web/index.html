@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-tema="mork">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BLONDA SEQ.4</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">BLONDA</div>
+    <canvas id="ver" aria-label="SEQ.4"></canvas>
+    <div id="transport">
+      <button id="play" class="rund" aria-label="Play or stop"><svg class="ic" viewBox="0 0 24 24"><path class="pl" d="M8 5.5v13l10-6.5z"/><rect class="st" x="7" y="7" width="10" height="10"/></svg></button>
+      <div id="tid"><span id="pos">1.1</span><i id="bpmTxt">120</i></div>
+      <div class="ratt-rad"><div id="rBpm"></div><div id="rSwing"></div></div>
+    </div>
+    <div class="hright">
+      <span id="titel"></span>
+      <button id="meny" class="kn" aria-label="Project menu">PROJECT</button>
+      <button id="tema" aria-label="Light or dark"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path class="sol" d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/><path class="mane" d="M12 7.8a4.2 4.2 0 0 0 0 8.4z"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <section id="lib">
+      <div class="rub"><span>LIBRARY</span><span class="seg" id="libTab"><button class="on" data-t="sounds">SOUNDS</button><button data-t="kits">KITS</button></span></div>
+      <div id="sok"><input id="q" type="search" placeholder="SEARCH" spellcheck="false"><select id="typ" aria-label="Type"><option value="">ALL TYPES</option></select></div>
+      <div id="lista"></div>
+      <div id="libFot"><span id="libRoot"></span><button class="kn" id="libPick">FOLDER</button></div>
+    </section>
+    <section id="mitt">
+      <div id="grupper"></div>
+      <div id="patRad">
+        <span class="lt">PATTERN</span><span class="seg" id="patVal"></span>
+        <span class="lt">BARS</span><span class="seg" id="bars"><button data-b="1">1</button><button data-b="2">2</button><button data-b="4">4</button><button data-b="8">8</button></span>
+        <button class="kn" id="patClear">CLEAR</button><button class="kn" id="patCopy">COPY</button><button class="kn" id="patPaste">PASTE</button>
+        <span class="fj"></span>
+        <span class="lt">SCENE</span><span id="scener"></span>
+      </div>
+      <div id="arbete">
+        <div id="pads"></div>
+        <div id="grid"><div id="gridRader"></div><div id="gridRuta"><canvas id="gridC"></canvas></div></div>
+      </div>
+    </section>
+    <section id="sida">
+      <div class="rub"><span id="padTitel">PAD</span><span class="lt" id="padLjud"></span></div>
+      <div id="padRattar" class="rattar"></div>
+      <div class="val-rad">
+        <span class="lt">MODE</span><span class="seg" id="mode"><button data-v="0">SHOT</button><button data-v="1">HOLD</button><button data-v="2">LOOP</button></span>
+      </div>
+      <div class="val-rad">
+        <span class="lt">CHOKE</span><span class="seg" id="choke"><button data-v="0">OFF</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></span>
+        <button class="kn vx" id="cut">CUT</button><button class="kn vx" id="padMute">MUTE</button><button class="kn" id="padClear">EMPTY</button>
+      </div>
+      <div class="rub"><span id="grpTitel">GROUP A</span><span><button class="kn vx" id="gMute">MUTE</button> <button class="kn vx" id="gSolo">SOLO</button></span></div>
+      <div id="grpRattar" class="rattar"></div>
+      <div class="rub"><span>FX</span><span><select id="fxAdd" aria-label="Add effect"><option value="">+ ADD</option></select></span></div>
+      <div id="fxRack"></div>
+      <div class="rub"><span>MASTER</span><span><button class="kn vx" id="limOn">LIMITER</button></span></div>
+      <div id="masterRattar" class="rattar"></div>
+      <div class="rub"><span>METERS</span><span class="lt" id="lufs">–</span></div>
+      <canvas id="matare"></canvas>
+    </section>
+  </main>
+</div>
+<div id="popup" hidden></div>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

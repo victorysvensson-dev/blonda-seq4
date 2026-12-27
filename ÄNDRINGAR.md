@@ -1,0 +1,7 @@
+# BLONDA SEQ.4 – ändringar
+
+2026-12-27 · 0.1.0 · Första versionen. Motorn (Core): 8 grupper × 16 pads med one shot/hold/loop, nivå/pan/tune/decay/attack/tone,
+choke-grupper och cut; mönster 1–8 takter per grupp med anslag och nudge, swing, scener som byter vid taktslag ett; fx-rack per
+grupp och på mastern (SEQ.3:s bfx), MASTER:s TAK-limiter och mätare (topp, sann topp, LUFS); rendering till 24-bitars WAV med
+stems. 113 motortester + trådtest (ASan/TSan). Mac-appen: sidan i MASTER/SOUNDS-stil, SOUNDS-biblioteket (ljud och kits, iCloud),
+tangenter ZXCV/ASDF/QWER/1234, MIDI in (toner 36–51), projekt (.seq4) spara/öppna, export, ångra, mörkt och ljust tema, självtest.

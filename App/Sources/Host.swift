@@ -1,0 +1,141 @@
+// BLONDA SEQ.4 – bryggan mellan sidan (Web/, serverad som seq4://app/) och datorn: motorn, biblioteket, filer.
+// Sidan äger projektet; motorn speglar det (se Core/include/blonda/seq4.hpp).
+import Foundation
+import WebKit
+import UniformTypeIdentifiers
+
+final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
+    static let scheme = "seq4"
+    weak var page: Page?
+    weak var web: WKWebView?
+    let audio = BLONDAAudio()
+    let lib = Library.shared
+    var onReport: ((String) -> Void)?
+    private let pages = Bundle.main.resourceURL!.appendingPathComponent("Web", isDirectory: true).standardizedFileURL
+    private var live = Set<ObjectIdentifier>()
+    private let work = DispatchQueue(label: "se.blonda.seq4.work", qos: .userInitiated)
+    private var loaded = Set<String>()   // ljud som ligger i motorn (id + version)
+    private var currentFile: URL?
+    private var collector: Timer?
+    private var pendingOpen: URL?
+
+    func configuration() -> WKWebViewConfiguration {
+        let c = WKWebViewConfiguration()
+        c.setURLSchemeHandler(self, forURLScheme: Host.scheme)
+        c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "seq4")
+        return c
+    }
+    func start(_ w: WKWebView) {
+        web = w; w.navigationDelegate = self; w.isInspectable = true
+        collector = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in if let e = self?.audio.engine { bs4_collect(e) } }
+        w.load(URLRequest(url: URL(string: "seq4://app/index.html")!))
+    }
+    func js(_ s: String) { web?.evaluateJavaScript(s, completionHandler: nil) }
+    func open(file u: URL) { if web == nil { pendingOpen = u } else { js("window.seq4Open&&seq4Open(\(Host.jsString(u.path)))") } }
+    static func jsString(_ s: String) -> String { let d = try! JSONSerialization.data(withJSONObject: [s]); return String(decoding: d, as: UTF8.self).dropFirst().dropLast().description }
+
+    func webView(_ webView: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let s = a.request.url?.scheme; decisionHandler(s == Host.scheme || s == "about" ? .allow : .cancel)
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { if let u = pendingOpen { pendingOpen = nil; open(file: u) } }
+
+    // MARK: sidans filer
+    func webView(_ webView: WKWebView, start t: any WKURLSchemeTask) {
+        guard let url = t.request.url else { return t.didFailWithError(URLError(.badURL)) }
+        let id = ObjectIdentifier(t); live.insert(id)
+        let f = pages.appendingPathComponent(String(url.path.dropFirst())).standardizedFileURL
+        let d = f.path.hasPrefix(pages.path) ? try? Data(contentsOf: f) : nil
+        let ext = f.pathExtension.lowercased()
+        let type = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "woff2": "font/woff2", "json": "application/json", "svg": "image/svg+xml"][ext] ?? "application/octet-stream"
+        guard live.remove(id) != nil else { return }
+        t.didReceive(HTTPURLResponse(url: url, statusCode: d == nil ? 404 : 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": type, "Content-Length": String(d?.count ?? 0), "Cache-Control": "no-store"])!)
+        t.didReceive(d ?? Data()); t.didFinish()
+    }
+    func webView(_ webView: WKWebView, stop t: any WKURLSchemeTask) { live.remove(ObjectIdentifier(t)) }
+
+    // MARK: meddelanden från sidan: {cmd, ...} → svar
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage, replyHandler reply: @escaping (Any?, String?) -> Void) {
+        guard let o = m.body as? [String: Any], let cmd = o["cmd"] as? String else { return reply(nil, "bad message") }
+        let e = audio.engine
+        func num(_ k: String, _ d: Double = 0) -> Double { (o[k] as? NSNumber)?.doubleValue ?? d }
+        func str(_ k: String) -> String { o[k] as? String ?? "" }
+        switch cmd {
+        case "info":
+            let v = (try? String(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("VERSION"))) ?? "0.0.0"
+            reply(["version": v.trimmingCharacters(in: .whitespacesAndNewlines), "selftest": lib.selfTest, "latency": Int(bs4_latency(e)), "rate": audio.sampleRate, "platform": "mac"], nil)
+        case "audio.start":
+            let err = audio.start(); reply(["ok": err == nil, "error": err ?? "", "rate": audio.sampleRate], nil)
+        case "fx.defaults": if let c = bs4_fx_defaults() { reply(["json": String(cString: c)], nil); bs4_free(c) } else { reply(nil, "no defaults") }
+        case "lib.list": reply(lib.list(), nil)
+        case "lib.pick":
+            page?.pickFolder(message: "Choose your BLONDA SOUNDS folder (the same one as in the SOUNDS app).") { [weak self] u in
+                guard let self else { return reply(nil, "gone") }
+                if let u { reply(["ok": self.lib.use(folder: u), "root": self.lib.root.path], nil) } else { reply(["ok": false], nil) }
+            }
+        case "lib.reveal": page?.reveal(lib.root); reply(nil, nil)
+        case "sample.load":
+            let id = str("id"); let key = id + ":" + str("v")
+            if loaded.contains(key) && bs4_sample_has(e, id) != 0 { return reply(["ok": true, "cached": true], nil) }
+            work.async { [weak self] in
+                guard let self else { return }
+                let d = self.lib.decode(id: id)
+                DispatchQueue.main.async {
+                    guard let d else { return reply(["ok": false, "error": "could not read the sound (not downloaded yet?)"], nil) }
+                    d.L.withUnsafeBufferPointer { l in
+                        if let r = d.R { r.withUnsafeBufferPointer { rr in bs4_sample_set(e, id, l.baseAddress, rr.baseAddress, Int32(d.L.count), d.rate) } }
+                        else { bs4_sample_set(e, id, l.baseAddress, nil, Int32(d.L.count), d.rate) }
+                    }
+                    self.loaded.insert(key)
+                    reply(["ok": true, "frames": d.L.count, "rate": d.rate, "stereo": d.R != nil], nil)
+                }
+            }
+        case "sample.drop": bs4_sample_clear(e, str("id")); reply(nil, nil)
+        case "engine.load": reply(["ok": bs4_load(e, str("json")) == 1], nil)
+        case "engine.cmd": reply(["ok": bs4_cmd(e, Int32(num("t")), Int32(num("g")), Int32(num("p")), Int32(num("i")), Int32(num("k")), Float(num("v")), num("at")) == 1], nil)
+        case "engine.pad": bs4_pad_sample(e, Int32(num("g")), Int32(num("p")), str("id")); reply(nil, nil)
+        case "engine.rack": bs4_set_rack(e, Int32(num("g", -1)), str("json")); reply(nil, nil)
+        case "engine.meters":
+            var m = [Float](repeating: 0, count: 16), h = [UInt32](repeating: 0, count: 8)
+            bs4_meters(e, &m, &h); reply(["m": m, "h": h, "t": bs4_time(e)], nil)
+        case "project.open":
+            page?.openFile(types: ["seq4", "json"]) { [weak self] u in
+                guard let u, let d = try? Data(contentsOf: u), let s = String(data: d, encoding: .utf8) else { return reply(["ok": false], nil) }
+                self?.currentFile = u; self?.recent(u); reply(["ok": true, "json": s, "path": u.path, "name": u.deletingPathExtension().lastPathComponent], nil)
+            }
+        case "project.read":
+            let u = URL(fileURLWithPath: str("path"))
+            guard let d = try? Data(contentsOf: u), let s = String(data: d, encoding: .utf8) else { return reply(["ok": false], nil) }
+            currentFile = u; recent(u); reply(["ok": true, "json": s, "path": u.path, "name": u.deletingPathExtension().lastPathComponent], nil)
+        case "project.save":
+            let json = str("json"), asNew = (o["as"] as? Bool) ?? false
+            let write: (URL) -> Void = { [weak self] u in
+                do { try json.data(using: .utf8)!.write(to: u, options: .atomic); self?.currentFile = u; self?.recent(u); reply(["ok": true, "path": u.path, "name": u.deletingPathExtension().lastPathComponent], nil) }
+                catch { reply(["ok": false, "error": error.localizedDescription], nil) }
+            }
+            if let u = currentFile, !asNew { write(u) }
+            else { page?.saveFile(name: (str("name").isEmpty ? "Untitled" : str("name")) + ".seq4", types: ["seq4"]) { u in if let u { write(u) } else { reply(["ok": false], nil) } } }
+        case "project.recent": reply(["path": UserDefaults.standard.string(forKey: "recent") ?? ""], nil)
+        case "render":
+            let json = str("json"), bars = Int32(num("bars", 4)), stems = (o["stems"] as? Bool) ?? false
+            page?.saveFile(name: (str("name").isEmpty ? "Untitled" : str("name")) + ".wav", types: ["wav"]) { [weak self] u in
+                guard let u else { return reply(["ok": false], nil) }
+                self?.work.async {
+                    let ok = bs4_render(e, json, u.path, bars, stems ? 1 : 0) == 1
+                    DispatchQueue.main.async { if ok { self?.page?.reveal(u) }; reply(["ok": ok, "path": u.path], nil) }
+                }
+            }
+        case "project.write" where lib.selfTest:   // bara självtestet: skriv utan dialog
+            do { try str("json").data(using: .utf8)!.write(to: URL(fileURLWithPath: str("path")), options: .atomic); reply(["ok": true], nil) } catch { reply(["ok": false, "error": error.localizedDescription], nil) }
+        case "render.to" where lib.selfTest:
+            let json = str("json"), path = str("path"), bars = Int32(num("bars", 2)), stems = (o["stems"] as? Bool) ?? false
+            work.async { let ok = bs4_render(e, json, path, bars, stems ? 1 : 0) == 1; let sz = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0; DispatchQueue.main.async { reply(["ok": ok, "size": sz], nil) } }
+        case "prefs.get": reply(["value": UserDefaults.standard.string(forKey: "p." + str("key")) ?? ""], nil)
+        case "prefs.set": UserDefaults.standard.set(str("value"), forKey: "p." + str("key")); reply(nil, nil)
+        case "report": onReport?(str("json")); reply(nil, nil)
+        case "log": NSLog("SEQ4 page: %@", str("text")); reply(nil, nil)
+        default: reply(nil, "unknown command " + cmd)
+        }
+    }
+    private func recent(_ u: URL) { UserDefaults.standard.set(u.path, forKey: "recent") }
+}

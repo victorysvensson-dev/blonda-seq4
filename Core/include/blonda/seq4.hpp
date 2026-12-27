@@ -1,0 +1,122 @@
+// BLONDA SEQ.4 – motorn: grupper × pads, mönster, scener, mixer och master. Ren C++17, inga Apple-beroenden.
+//
+// Hur den hänger ihop
+//   * Sidan (Web/) äger projektet. Den skickar hela projektet som JSON (load) och därefter små kommandon
+//     (steg av/på, rattar, mönsterbyte, scen, transport). Motorn speglar projektet och spelar det.
+//   * Ljudtråden allokerar aldrig: projekt, fx-rack och sampel byggs på UI-tråden och lämnas över med
+//     atomära pekare; det gamla läggs i en pensionskö som UI-tråden tömmer (Engine::collect()).
+//   * Ljudet per grupp: pads → gruppens fx-rack (SEQ.3:s bfx) → nivå/pan → mute/solo → master.
+//     Mastern: fx-rack → MASTER:s TAK (sann topp-limiter) → ut. Mätare: topp per grupp, topp + LUFS på mastern.
+//   * Tiden: en global 16-delsklocka (fas i steg, så att tempot kan ändras medan det spelar). Varje grupp loopar
+//     sitt eget mönster (1–8 takter), som i Maschine. Mönster- och scenbyten sker vid nästa taktslag ett, aldrig mitt i.
+#pragma once
+#include "blonda/bfx.hpp"
+#include "blonda/json.hpp"
+#include <atomic>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace blonda { namespace seq4 {
+
+constexpr int kGroups = 8, kPads = 16, kPatterns = 16, kMaxBars = 8, kStepsPerBar = 16, kMaxSteps = kMaxBars * kStepsPerBar;
+constexpr int kVoices = 64, kBlock = 128, kRack = 8;
+// mätarna: [0..7] gruppernas topp, [8] master topp L, [9] master topp R, [10] master sann topp (max sedan läsning),
+// [11] LUFS kort, [12] LUFS momentan, [13] spelar (0/1), [14] fasen i steg (16-delar sedan start), [15] tempot som spelas
+constexpr int kMeters = 16;
+
+struct SampleData { std::vector<float> L, R; int frames = 0; double rate = 48000; std::string id; };
+
+struct Step { uint8_t on = 0, vel = 100; int8_t nudge = 0; };   // nudge: −50..50 % av en 16-del
+struct Pattern { int bars = 1; Step st[kPads][kMaxSteps]; int length() const { return bars * kStepsPerBar; } };
+struct Pad {
+    const SampleData* s = nullptr;   // ägs av projektets `keep` eller motorns sampelförråd; ljudtråden läser bara pekaren
+    std::string name, sid;           // sid = ljudets id i SOUNDS-biblioteket
+    float level = 1, pan = 0, tune = 0, decay = 1, attack = 0, tone = 0;   // level 0..2, pan −1..1, tune halvtoner ±24, decay 0..1 (1 = hela ljudet), attack s 0..1, tone −1..1 (LP/HP)
+    int mode = 0;      // 0 one shot, 1 hold (släpps med paden), 2 loop
+    int choke = 0;     // 0 = ingen, 1–4 = chokegrupp inom gruppen
+    bool cut = true;   // nytt slag på samma pad tystar det förra
+    bool mute = false;
+};
+struct Group {
+    std::string name;
+    Pad pads[kPads];
+    Pattern pat[kPatterns];
+    int cur = 0;                 // mönstret som spelas
+    float level = 1, pan = 0;
+    bool mute = false, solo = false;
+    std::vector<FxEntry> rack;
+};
+struct Scene { std::string name; int pat[kGroups] = {0, 0, 0, 0, 0, 0, 0, 0}; };
+struct Project {
+    std::string name = "Untitled";
+    double bpm = 120; float swing = 0;   // swing 0..1 (= MPC 50..75 %)
+    Group g[kGroups];
+    std::vector<Scene> scenes;
+    std::vector<FxEntry> master;
+    float masterLevel = 1;
+    bool limiter = true; float ceiling = -1, limIn = 0;   // dBTP, dB
+    std::vector<std::shared_ptr<const SampleData>> keep;   // sampel som padsen pekar på (hålls vid liv så länge projektet lever)
+    Project();
+};
+
+/// kommandon från UI-tråden till ljudtråden (små, utan ägande pekare)
+struct Cmd {
+    enum Type : uint8_t { Play, Stop, Bpm, Swing, Hit, Release, StepOn, StepVel, StepNudge, PadParam, GroupParam, Pattern, PatternBars, Scene, Master, Panic, PadSample, ClearPattern } t = Play;
+    int16_t g = 0, p = 0, i = 0, k = 0;   // grupp, pad, index (mönster/steg/scen), nyckel
+    float v = 0;
+    double at = 0;                   // Hit: motorns tid i frames då slaget ska ske (0 = nu)
+    const void* ptr = nullptr;       // PadSample: SampleData* (UI-tråden håller det vid liv, se Engine::keepSample)
+};
+enum PadKey { PkLevel, PkPan, PkTune, PkDecay, PkAttack, PkTone, PkMode, PkChoke, PkCut, PkMute };
+enum GroupKey { GkLevel, GkPan, GkMute, GkSolo };
+enum MasterKey { MkLevel, MkLimiter, MkCeiling, MkIn };
+
+/// SEQ.3:s fx-namn (samma ordning som bfx:s FxType) – för JSON
+const char* fxTypeName(int type);
+const char* kFxKeyName(int key);
+json::Value rackToJson(const std::vector<FxEntry>& r);
+std::vector<FxEntry> rackFromJson(const json::Value& v);
+
+/// Projektet som JSON (sidans format) ↔ Project. Sampel slås upp med `sample(sid)` (får ge null).
+json::Value toJson(const Project& p);
+bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_ptr<const SampleData>(const std::string&)>& sample);
+
+class Engine {
+public:
+    Engine();
+    ~Engine();
+    // ---- UI-tråden
+    void prepare(double sampleRate);
+    /// nytt projekt: motorn tar över det vid nästa block (och bygger inte om racken här: anropa setRack för varje grupp och mastern)
+    void load(std::unique_ptr<Project> p);
+    /// bygger fx-racket för grupp g (−1 = master). Samma effekter i samma ordning som förut: bara rattarna uppdateras (inga nya objekt).
+    void setRack(int group, const std::vector<FxEntry>& rack);
+    bool send(const Cmd& c);
+    /// ett sampel UI-tråden byter in med Cmd::PadSample: hålls vid liv här tills collect() ser att det inte längre används
+    void keepSample(std::shared_ptr<const SampleData> s);
+    /// frigör det ljudtråden lämnat ifrån sig; anropa då och då (t.ex. var 100 ms)
+    void collect();
+    /// mätarna (toppar sedan förra läsningen) + läge; padHits: per grupp en bitmask över pads som slagit sedan förra läsningen
+    void meters(float out[kMeters], uint32_t padHits[kGroups] = nullptr);
+    double time() const { return (double)frames_.load(std::memory_order_relaxed); }   // motorns klocka i frames
+    double sampleRate() const { return sr_; }
+    /// limiterns fördröjning i frames (ljudet kommer så här många frames efter sin tid; gäller även med limitern av)
+    int latency() const;
+    /// (tester och export) projektet som ljudtråden spelar just nu – läs bara när ljudtråden står still (annars kapplöpning)
+    const Project* current() const { return cur_.load(std::memory_order_acquire); }
+
+    // ---- ljudtråden
+    void process(float* L, float* R, int n);
+
+    struct Impl;
+private:
+    double sr_ = 48000, bpmUi_ = 120;
+    std::atomic<long long> frames_{0};
+    std::atomic<const Project*> cur_{nullptr};
+    Impl* m_;
+};
+
+}} // namespace blonda::seq4

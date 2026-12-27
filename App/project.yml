@@ -1,0 +1,87 @@
+# BLONDA SEQ.4 – Mac-appen. `brew install xcodegen && cd App && xcodegen` skapar SEQ4.xcodeproj.
+# Sidan (../Web) i en WKWebView som i BLONDA SOUNDS; ljudet i C++ (../Core) på CoreAudio via Audio.mm.
+name: SEQ4
+options:
+  bundleIdPrefix: se.blonda
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    CODE_SIGN_STYLE: Automatic
+    CLANG_CXX_LANGUAGE_STANDARD: c++17
+targets:
+  SEQ4:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+      - path: ../Web
+        type: folder
+        buildPhase: resources
+      - path: ../Core/src
+        compilerFlags: ["-O3", "-Wno-unused-parameter", "-Wno-shorten-64-to-32"]
+      - path: ../External/seq3-core/src
+        compilerFlags: ["-O3", "-Wno-unused-parameter", "-Wno-shorten-64-to-32"]
+      - path: ../Core/include
+        buildPhase: none
+      - path: ../External/seq3-core/include
+        buildPhase: none
+      - path: ../External/blonda-master/core
+        buildPhase: none
+      - path: ../VERSION
+        buildPhase: resources
+    dependencies:
+      - sdk: AVFoundation.framework
+      - sdk: CoreAudio.framework
+      - sdk: CoreMIDI.framework
+      - sdk: WebKit.framework
+      - sdk: QuartzCore.framework
+    entitlements:
+      path: SEQ4.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.files.bookmarks.app-scope: true
+        com.apple.security.assets.music.read-only: true
+        com.apple.security.device.audio-input: false
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: BLONDA SEQ.4
+        CFBundleName: SEQ4
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        LSMinimumSystemVersion: "14.0"
+        ITSAppUsesNonExemptEncryption: false
+        NSPrincipalClass: NSApplication
+        NSHighResolutionCapable: true
+        NSSupportsAutomaticTermination: false
+        NSSupportsSuddenTermination: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: BLONDA SEQ.4 project
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [se.blonda.seq4.project]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: se.blonda.seq4.project
+            UTTypeDescription: BLONDA SEQ.4 project
+            UTTypeConformsTo: [public.json]
+            UTTypeTagSpecification:
+              public.filename-extension: [seq4]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: se.blonda.seq4
+        PRODUCT_NAME: BLONDA SEQ.4
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/SEQ4-Bridging-Header.h
+        HEADER_SEARCH_PATHS: ["$(PROJECT_DIR)/../Core/include", "$(PROJECT_DIR)/../External/seq3-core/include", "$(PROJECT_DIR)/../External/blonda-master/core"]
+        OTHER_LDFLAGS: -lc++
+        ENABLE_HARDENED_RUNTIME: YES
+        COMBINE_HIDPI_IMAGES: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GCC_OPTIMIZATION_LEVEL: "3"
