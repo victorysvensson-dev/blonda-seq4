@@ -20,7 +20,7 @@ svg, canvas { display: block; }
 /* ---------------------------------------------------------------- huvud */
 header { display: flex; align-items: center; gap: 22px; padding: 0 20px; border-bottom: 1px solid var(--line); }
 .logo { font-size: 14px; letter-spacing: .62em; font-weight: 500; }
-#ver { height: 20px; width: 112px; }
+#ver { height: 20px; width: 170px; }
 #transport { display: flex; align-items: center; gap: 16px; margin-left: 10px; }
 .rund { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--ink); display: grid; place-items: center; flex: none; }
 .rund .st { display: none; }
@@ -57,7 +57,7 @@ header { display: flex; align-items: center; gap: 22px; padding: 0 20px; border-
 .fj { flex: 1; }
 
 /* ---------------------------------------------------------------- huvudytan */
-main { display: grid; grid-template-columns: 272px minmax(0, 1fr) 304px; min-height: 0; }
+main { display: grid; grid-template-columns: 240px minmax(0, 1fr) 288px; min-height: 0; }
 main > section { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
 
 #lib { border-right: 1px solid var(--line); }
@@ -98,7 +98,7 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #scener .kn.on { background: var(--a); color: var(--a-ink); border-color: var(--a); }
 #scener .kn.ko { border-color: var(--ink); border-style: dashed; }
 
-#arbete { display: grid; grid-template-columns: minmax(300px, 34%) minmax(0, 1fr); min-height: 0; }
+#arbete { display: grid; grid-template-columns: minmax(220px, 32%) minmax(0, 1fr); min-height: 0; }
 #pads { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); border-right: 1px solid var(--line); min-height: 0; }
 .pad { position: relative; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; padding: 10px 10px 8px 12px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 0; background: var(--bg); transition: background .08s; }
 .pad:nth-child(4n) { border-right: 0; }
@@ -115,9 +115,9 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 .pad.mute .nm { text-decoration: line-through; }
 .pad.mal { background: var(--a); color: var(--a-ink); }
 
-#grid { display: grid; grid-template-columns: 112px minmax(0, 1fr); min-height: 0; }
+#grid { display: grid; grid-template-columns: 92px minmax(0, 1fr); min-height: 0; }
 #gridRader { display: grid; grid-template-rows: repeat(16, 1fr); border-right: 1px solid var(--line); }
-#gridRader button { text-align: left; padding: 0 8px 0 12px; border-bottom: 1px solid var(--line); font-size: 8.5px; letter-spacing: .08em; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+#gridRader button { text-align: left; padding: 0 6px 0 10px; border-bottom: 1px solid var(--line); font-size: 8.5px; letter-spacing: .08em; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 #gridRader button:last-child { border-bottom: 0; }
 #gridRader button .nr { flex: none; color: var(--mute); opacity: .6; width: 14px; }
 #gridRader button.on { color: var(--ink); background: var(--yta); }

@@ -427,7 +427,7 @@
     for (let i = 0; i < n; i++) { const gl = GLYF[text[i]] || GLYF[" "]; for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) { g.globalAlpha = gl[y * 5 + x] === "1" ? 1 : 0.09; g.fillStyle = ink; g.beginPath(); g.arc((i * 6 + x + 0.5) * steg, y0 + (y + 0.5) * steg, r, 0, 7); g.fill(); } }
     g.globalAlpha = 1;
   }
-  function sattTema(t) { document.documentElement.dataset.tema = t; nat("prefs.set", { key: "tema", value: t }); prickar($("#ver"), "SEQ.4 V" + S.version); ritaGrid(); ritaMatare(); }
+  function sattTema(t) { document.documentElement.dataset.tema = t; nat("prefs.set", { key: "tema", value: t }); prickar($("#ver"), "SEQ.4 " + S.version); ritaGrid(); ritaMatare(); }
   $("#tema").onclick = () => sattTema(document.documentElement.dataset.tema === "mork" ? "ljus" : "mork");
   $("#ver").title = "BLONDA SEQ.4"; $("#ver").onclick = () => toast("BLONDA SEQ.4 version " + S.version);
   $$("#libTab button").forEach((b) => (b.onclick = () => { S.tab = b.dataset.t; $$("#libTab button").forEach((x) => x.classList.toggle("on", x === b)); ritaLista(); }));
@@ -442,7 +442,7 @@
     const info = (await nat("info")) || {}; S.info = info; S.version = info.version || "0.0.0";
     try { const fd = await nat("fx.defaults"); if (fd && fd.json) FXSTD = JSON.parse(fd.json); } catch (e) {}
     const tema = (await nat("prefs.get", { key: "tema" })) || {}; if (tema.value === "ljus") document.documentElement.dataset.tema = "ljus";
-    prickar($("#ver"), "SEQ.4 V" + S.version);
+    prickar($("#ver"), "SEQ.4 " + S.version);
     const au = await nat("audio.start"); if (au && !au.ok) toast("Audio could not start: " + au.error);
     await laddaLib();
     ritaAllt(); puls();

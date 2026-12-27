@@ -21,7 +21,9 @@
     $("#q").value = "kic"; $("#q").dispatchEvent(new Event("input")); T("sök", $$("#lista .lj").length === 1); $("#q").value = ""; $("#q").dispatchEvent(new Event("input"));
     // ---- kit till grupp A
     $$("#libTab button")[1].click(); T("kit-fliken", $$("#lista .lj.kit").length === 1);
-    $("#lista .lj.kit").click(); await sov(800);
+    $("#lista .lj.kit").click();
+    for (let i = 0; i < 100 && !(S.P.g[0].pads[3].sid === "clap" && S.loaded.size >= 4); i++) await sov(100);   // kitet laddas i bakgrunden (ljuden avkodas)
+    await sov(200);
     const g = S.P.g[0];
     T("kitets pads", g.pads[0].sid === "kick" && g.pads[1].sid === "snare" && g.pads[2].sid === "hat" && g.pads[3].sid === "clap" && !g.pads[4].sid, g.pads.map((p) => p.sid).join(","));
     T("padnamn på padsen", $$("#pads .pad").some((b) => b.textContent.includes("Kick")));
@@ -81,9 +83,11 @@
     $("#tema").click(); T("ljust tema", document.documentElement.dataset.tema === "ljus"); $("#tema").click();
     // ritningen: mätarpulsen lever, och stegen och versionen är faktiskt ritade (pixlar på canvasen)
     const p0 = window.__pulser; await sov(300); T("pulsen lever", window.__pulser > p0, window.__pulser - p0);
-    const pix = (c, fx, fy) => { try { const g = c.getContext("2d"), d = g.getImageData(Math.floor(c.width * fx), Math.floor(c.height * fy), 1, 1).data; return d[3] > 0 ? d[0] + d[1] + d[2] : 0; } catch (e) { const r = c.getBoundingClientRect(); fel.push("getImageData " + c.id + ": " + (e.name || e) + " " + e.message + " · canvas " + c.width + "x" + c.height + " css " + Math.round(r.width) + "x" + Math.round(r.height) + " dpr " + window.devicePixelRatio); return -1; } };
-    const gc = $("#gridC"), n = S.P.g[0].pat[0].bars * 16; T("steg ritat på rutnätet", pix(gc, 0.5 / n, 0.5 / 16) > 300, pix(gc, 0.5 / n, 0.5 / 16));
-    T("versionen ritad", Array.from({ length: 40 }, (_, i) => pix($("#ver"), i / 40, 0.5)).some((v) => v > 300));
+    // (getImageData går inte i WebKit utan GPU, så ritningen kontrolleras på storleken: dukarna följer sina rutor och rutnätet är brett nog att steg syns)
+    const gc = $("#gridC"), gr = gc.getBoundingClientRect(), vr = $("#ver").getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    T("rutnätets duk följer rutan", gc.width === Math.round(gr.width * dpr) && gc.height === Math.round(gr.height * dpr), gc.width + "x" + gc.height + " mot " + gr.width + "x" + gr.height);
+    T("rutnätet brett nog för stegen", gr.width / (S.P.g[0].pat[0].bars * 16) >= 5, gr.width);
+    T("versionens duk", $("#ver").width === Math.round(vr.width * dpr) && vr.width >= 150, vr.width);
     T("inga emojis i sidan", !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.body.innerText));
     const bild = await nat("snapshot", { path: (S.lib.root.replace(/\/[^/]*$/, "")) + "/seq4 selftest.png" }); T("bild av sidan", bild && bild.ok, bild && bild.error);
   } catch (e) { fel.push("undantag: " + (e && e.stack || e)); }
