@@ -21,7 +21,7 @@ dubbelkolla innan något lämnas över, och markera tydligt det Victory själv m
   från ingången, import, register i appens egen mapp), `Sources/Mac` (AppKit) och `Sources/iOS` (iPad/iPhone Duo, UIKit).
   SEQ.4 skriver aldrig i SOUNDS-biblioteket; SOUNDS äger det. `project.yml` är XcodeGen-specen med målen SEQ4 (Mac) och SEQ4iOS.
 - **Kompakt läge** (under 1000 px: iPhone Duo, iPad på höjden): en vy i taget med flikar längst ner (LIBRARY · PLAY · PAD/MIX);
-  PLAY på tvären = pads bredvid stegen ("L"), på höjden = pads över stegen.
+  PLAY på tvären = pads bredvid stegen ("L"), på höjden = pads över stegen; under 700 px visas en takt i taget (BAR-segmentet).
 - **Projektfilen** `.seq4` är JSON (format i `seq4.cpp` `toJson`/`fromJson` och `Web/app.js`). Sampel refereras med SOUNDS-id.
 
 ## Regler
@@ -54,4 +54,4 @@ master (SEQ.3:s bfx) · MASTER-kedjan TONE/GLUE/WIDTH + TAK-limiter · mixer med
 (SAMPLE från ingången, IMPORT, släpp fil på pad) · CHOP (lika delar / transienter) · rendering till WAV med stems · Mac + iPad/iPhone Duo.
 
 ## Kommande
-AUv3-hosting som egen kanaltyp · fler synthar ur blonda-motor (ONE, ORGEL …) · iPhone Duo-remsan.
+AUv3-hosting som egen kanaltyp · fler synthar ur blonda-motor (ONE, ORGEL …) · fler Duo-anpassningar (ytterskärmen).

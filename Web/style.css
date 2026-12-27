@@ -238,7 +238,13 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
   #play2 { width: 38px; height: 38px; }
   #toast { bottom: 70px; max-width: 92vw; }
 }
+.smal { display: none !important; }
 @media (max-width: 700px) {
+  .smal { display: inline-flex !important; }
+  #patCopy, #patPaste, #padRad .lt, #padRad #songOn, #padRad #song, #padRad .fj { display: none; }
+  #patRad, #padRad { padding: 4px 10px; gap: 4px 8px; min-height: 0; }
+  #grid { grid-template-columns: 64px minmax(0, 1fr); }
+  #gridRader .nm { font-size: 9px; }
   header { gap: 10px; padding: 0 10px; }
   .logo { font-size: 12px; letter-spacing: .5em; }
   #ver { width: 140px; }

@@ -284,14 +284,19 @@
 
   // stegrutnätet: rad = pad, kolumn = steg. Klick = av/på, drag = måla, shift-klick = anslag i steg (127 → 100 → 80 → 60), alt-drag = nudge,
   // cmd/ctrl-drag upp/ner = tonhöjd per steg (−24..24 halvtoner, visas som +7 / −5 i cellen; spelar sampel i annan hastighet och synthar i annan ton).
-  const grid = { c: null, g: null, w: 0, h: 0, cw: 0, rh: 0, drar: null };
+  const grid = { c: null, g: null, w: 0, h: 0, cw: 0, rh: 0, drar: null, takt: 0 };
+  // smal skärm (hopfälld iPhone Duo): rutnätet visar en takt i taget (16 steg); takten följer spelhuvudet och kan väljas i BAR-segmentet
+  const smal = () => window.innerWidth <= 700;
+  function ritaTaktVal() { const W = $("#taktVal"), b = PT().bars; if (grid.takt >= b) grid.takt = 0; if (W.childElementCount !== b) { W.innerHTML = ""; for (let i = 0; i < b; i++) { const k = el("button", "", String(i + 1)); k.onclick = () => { grid.takt = i; grid.folj = false; ritaGrid(); }; W.appendChild(k); } } Array.from(W.children).forEach((k, i) => k.classList.toggle("on", i === grid.takt)); }
   function duk(c) { const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1, w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); return [g, r.width, r.height]; }
   const farg = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   // rutnätet ritas som DOM (inte canvas): celler i ett CSS-grid, en prick per steg vars storlek följer anslaget och som
   // förskjuts med nudge; spelhuvudet är en kolumn som flyttas. Byggs om bara när mönstret byter form; annars uppdateras cellerna.
-  const gridDom = { n: 0, celler: [], huvud: null, kol: -1 };
+  const gridDom = { n: 0, celler: [], huvud: null, kol: -1, off: 0 };
   function ritaGrid() {
-    const R = $("#gridRuta"), pt = PT(), n = pt.bars * 16;
+    const R = $("#gridRuta"), pt = PT(), nAlla = pt.bars * 16;
+    if (smal() && S.playing && grid.folj !== false) grid.takt = Math.floor((Math.floor(S.phase) % nAlla) / 16);
+    ritaTaktVal(); const n = smal() ? 16 : nAlla, off = smal() ? grid.takt * 16 : 0; gridDom.off = off;
     if (gridDom.n !== n || !gridDom.huvud || !R.contains(gridDom.huvud)) {
       R.innerHTML = ""; gridDom.celler = []; gridDom.n = n; gridDom.kol = -1;
       const yta = el("div", "gy"); yta.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
@@ -299,16 +304,16 @@
       R.appendChild(yta); gridDom.huvud = el("div", "gh"); gridDom.huvud.style.width = (100 / n) + "%"; R.appendChild(gridDom.huvud);
     }
     for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) {
-      const c = gridDom.celler[r * n + st], v = pt.g[r][st], i = c.firstChild;
+      const c = gridDom.celler[r * n + st], v = pt.g[r][off + st], i = c.firstChild;
       if (!v) { if (c.classList.contains("on")) { c.classList.remove("on", "vald"); i.style.cssText = ""; c.lastChild.textContent = ""; } continue; }
       c.classList.add("on"); c.classList.toggle("vald", r === S.pad);
       const vel = v[0] / 127; i.style.cssText = `--s:${(0.3 + 0.5 * vel).toFixed(2)};--n:${(v[1] || 0)}%`; const nt = v[2] | 0, ntx = nt ? (nt > 0 ? "+" : "\u2212") + Math.abs(nt) : ""; if (c.lastChild.textContent !== ntx) c.lastChild.textContent = ntx;
     }
-    const kol = S.playing ? Math.floor(S.phase) % n : -1;
-    if (kol !== gridDom.kol) { gridDom.kol = kol; gridDom.huvud.style.display = kol < 0 ? "none" : "block"; gridDom.huvud.style.left = (kol * 100 / n) + "%"; }
+    const kol = S.playing ? Math.floor(S.phase) % nAlla - off : -1;
+    if (kol !== gridDom.kol) { gridDom.kol = kol; gridDom.huvud.style.display = kol < 0 || kol >= n ? "none" : "block"; gridDom.huvud.style.left = (kol * 100 / n) + "%"; }
     grid.cw = R.clientWidth / n; grid.rh = R.clientHeight / PADS;
   }
-  function gridPos(e) { const r = $("#gridRuta").getBoundingClientRect(); return { s: klamp(Math.floor((e.clientX - r.left) / grid.cw), 0, PT().bars * 16 - 1), r: klamp(Math.floor((e.clientY - r.top) / grid.rh), 0, PADS - 1), x: e.clientX }; }
+  function gridPos(e) { const r = $("#gridRuta").getBoundingClientRect(); return { s: klamp(gridDom.off + Math.floor((e.clientX - r.left) / grid.cw), 0, PT().bars * 16 - 1), r: klamp(Math.floor((e.clientY - r.top) / grid.rh), 0, PADS - 1), x: e.clientX }; }
   function sattSteg(r, s, on, vel) { const pt = PT(), i = GR().cur; if (on) { pt.g[r][s] = [vel || 100, 0]; E.stepOn(S.g, r, i, s, true); E.stepVel(S.g, r, i, s, vel || 100); } else { pt.g[r][s] = 0; E.stepOn(S.g, r, i, s, false); } changed(); }
   {
     const c = $("#gridRuta");
@@ -457,7 +462,8 @@
   const ratBpm = ratt({ namn: "BPM", min: 40, max: 240, std: 120, txt: (v) => v.toFixed(1) }, () => S.P ? S.P.bpm : 120, (v) => { S.P.bpm = Math.round(v * 10) / 10; E.bpm(S.P.bpm); skickaRack(S.g); skickaRack(-1); $("#bpmTxt").textContent = S.P.bpm.toFixed(0); });
   const ratSwing = ratt({ namn: "SWING", min: 0, max: 1, std: 0, txt: (v) => (50 + v * 25).toFixed(0) + " %" }, () => S.P ? S.P.swing : 0, (v) => { S.P.swing = v; E.swing(v); });
   $("#rBpm").replaceWith(ratBpm); $("#rSwing").replaceWith(ratSwing); ratSwing.id = "rSwingWrap";
-  function spela(on) { S.playing = on; document.body.classList.toggle("spelar", on); if (on) E.play(); else { E.stop(); S.phase = 0; } ritaGrid(); }
+  function spela(on) { S.playing = on; document.body.classList.toggle("spelar", on); if (on) { grid.folj = true; E.play(); } else { E.stop(); S.phase = 0; } ritaGrid(); }
+  window.addEventListener("resize", () => ritaGrid());
   $("#play").onclick = () => spela(!S.playing); $("#play2").onclick = () => spela(!S.playing);
   $$("#padLage button").forEach((b) => (b.onclick = () => { S.padLage = b.dataset.v; $$("#padLage button").forEach((x) => x.classList.toggle("on", x === b)); ritaPads(); }));
   $$("#repeat button").forEach((b) => (b.onclick = () => { S.repeat = +b.dataset.v; $$("#repeat button").forEach((x) => x.classList.toggle("on", x === b)); if (S.repeat < 0) E.repeatOff(-1, 0); }));

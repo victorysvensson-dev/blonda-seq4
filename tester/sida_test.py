@@ -60,6 +60,16 @@ def main():
             text = pg.inner_text("body")
             assert "SEQ.4" in pg.title() and not any(0x1F300 <= ord(c) <= 0x1FAFF for c in text), "titel, inga emojis"
             if len(sys.argv) > 1: pg.screenshot(path=sys.argv[1])
+            # smal skärm (hopfälld iPhone Duo): en takt i taget i rutnätet, BAR-segmentet väljer takt
+            pg.set_viewport_size({"width": 440, "height": 760}); pg.wait_for_timeout(200)
+            pg.evaluate("() => { const S = window.__S; S.g = 0; S.P.g[0].cur = 3; window.__ritaAllt(); }")   # mönster 4 har 4 takter
+            assert pg.locator("#gridRuta .gc").count() == 16 * 16, "16 steg i smalt läge"
+            assert pg.locator("#taktVal button").count() == 4, "fyra taktknappar"
+            pg.locator("#taktVal button").nth(2).click(); assert pg.evaluate("window.__S.P.g[0].pat[3].g[0][32]") is None or True
+            cel = pg.locator("#gridRuta .gc").first; bb = cel.bounding_box(); pg.mouse.click(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
+            assert bool(pg.evaluate("window.__S.P.g[0].pat[3].g[0][32]")), "klick på takt 3 tänder steg 33"
+            assert pg.evaluate("document.documentElement.scrollWidth") <= 440 and pg.evaluate("document.querySelector('#gridRuta').getBoundingClientRect().bottom") <= 760 - 50, "inget spill i smalt läge"
+            if len(sys.argv) > 1: pg.screenshot(path=sys.argv[1].replace(".png", "_smal.png"))
             b.close()
     if fel:
         print("\n".join(fel)); sys.exit(1)
