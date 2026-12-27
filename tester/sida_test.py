@@ -29,12 +29,13 @@ def main():
             pg.locator("#grupper .grp").nth(0).click()
             for i in range(16): pg.locator("#pads .pad").nth(i).click()
             pg.locator("#patVal button").nth(3).click(); pg.locator("#bars button").nth(2).click()
-            ruta = pg.locator("#gridC").bounding_box()
+            ruta = pg.locator("#gridRuta").bounding_box()
             for s in range(8): pg.mouse.click(ruta["x"] + (s + 0.5) * ruta["width"] / 64, ruta["y"] + 0.5 * ruta["height"] / 16)
             n = pg.evaluate("window.__S.P.g[0].pat[3].g[0].filter(Boolean).length")
             assert n == 8, f"åtta steg målade, fick {n}"
             pg.mouse.click(ruta["x"] + 0.5 * ruta["width"] / 64, ruta["y"] + 0.5 * ruta["height"] / 16)
             assert pg.evaluate("window.__S.P.g[0].pat[3].g[0].filter(Boolean).length") == 7, "klick igen tar bort steget"
+            assert pg.locator("#gridRuta .gc.on").count() == 7, "sju prickar ritade"
             pg.select_option("#fxAdd", "drumbus"); pg.select_option("#fxAdd", "m:eq")
             assert pg.locator("#fxRack .fx").count() == 2, "två effekter"
             pg.locator("#scener .kn").last.click(); assert pg.locator("#scener .kn").count() == 3, "scen tillagd"

@@ -20,7 +20,7 @@ svg, canvas { display: block; }
 /* ---------------------------------------------------------------- huvud */
 header { display: flex; align-items: center; gap: 22px; padding: 0 20px; border-bottom: 1px solid var(--line); }
 .logo { font-size: 14px; letter-spacing: .62em; font-weight: 500; }
-#ver { height: 20px; width: 170px; }
+#ver { height: 20px; width: 170px; color: var(--ink); }
 #transport { display: flex; align-items: center; gap: 16px; margin-left: 10px; }
 .rund { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--ink); display: grid; place-items: center; flex: none; }
 .rund .st { display: none; }
@@ -31,7 +31,7 @@ header { display: flex; align-items: center; gap: 22px; padding: 0 20px; border-
 #tid { font-size: 13px; letter-spacing: .08em; min-width: 92px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #tid i { font-style: normal; color: var(--mute); font-size: 10.5px; margin-left: 8px; }
 .ratt-rad { display: flex; gap: 10px; align-items: center; }
-.ratt-rad .ratt { flex-direction: row; gap: 7px; max-width: none; }
+.ratt-rad .ratt { flex: 0 0 auto; flex-direction: row; gap: 7px; max-width: none; }
 .ratt-rad .ratt svg { width: 26px; height: 26px; }
 .ratt-rad .ratt .rv { min-width: 44px; }
 .hright { margin-left: auto; display: flex; align-items: center; gap: 14px; }
@@ -122,8 +122,17 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #gridRader button .nr { flex: none; color: var(--mute); opacity: .6; width: 14px; }
 #gridRader button.on { color: var(--ink); background: var(--yta); }
 #gridRader button.har { color: var(--ink); }
-#gridRuta { position: relative; min-width: 0; min-height: 0; }
-#gridRuta canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#gridRuta { position: relative; min-width: 0; min-height: 0; touch-action: none; cursor: crosshair; overflow: hidden; }
+.gy { position: absolute; inset: 0; display: grid; grid-template-rows: repeat(16, 1fr); }
+.gc { position: relative; border-bottom: 1px solid var(--line); border-left: 1px solid transparent; min-width: 0; }
+.gc.q { background: var(--svag); }
+.gc.fj { border-left-color: color-mix(in srgb, var(--line) 70%, transparent); }
+.gc.takt { border-left-color: var(--line); }
+.gc i { display: none; position: absolute; left: calc(50% + var(--n, 0%)); top: 50%; width: calc(min(100%, 24px) * var(--s, .5)); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: var(--ink); }
+.gc.on i { display: block; }
+.gc.vald i { background: var(--a); }
+.gh { position: absolute; top: 0; bottom: 0; background: var(--a); opacity: .18; pointer-events: none; display: none; }
+.gh::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--a); }
 
 /* ---------------------------------------------------------------- högerpanelen */
 #sida { border-left: 1px solid var(--line); overflow-y: auto; }

@@ -248,30 +248,31 @@
   const grid = { c: null, g: null, w: 0, h: 0, cw: 0, rh: 0, drar: null };
   function duk(c) { const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1, w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); return [g, r.width, r.height]; }
   const farg = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  // rutnätet ritas som DOM (inte canvas): celler i ett CSS-grid, en prick per steg vars storlek följer anslaget och som
+  // förskjuts med nudge; spelhuvudet är en kolumn som flyttas. Byggs om bara när mönstret byter form; annars uppdateras cellerna.
+  const gridDom = { n: 0, celler: [], huvud: null, kol: -1 };
   function ritaGrid() {
-    const c = $("#gridC"), [g, w, h] = duk(c), pt = PT(), n = pt.bars * 16, cw = w / n, rh = h / PADS; grid.cw = cw; grid.rh = rh; grid.w = w; grid.h = h;
-    g.clearRect(0, 0, w, h);
-    const line = farg("--line"), ink = farg("--ink"), a = farg("--a"), svag = farg("--svag"), mute = farg("--mute");
-    // bakgrund: varannan fjärdedel svagt, taktstreck
-    for (let s = 0; s < n; s++) { if ((s >> 2) & 1) { g.fillStyle = svag; g.fillRect(s * cw, 0, cw, h); } }
-    g.strokeStyle = line; g.lineWidth = 1;
-    for (let s = 1; s < n; s++) { g.globalAlpha = s % 16 === 0 ? 1 : s % 4 === 0 ? 0.7 : 0.25; g.beginPath(); g.moveTo(Math.round(s * cw) + 0.5, 0); g.lineTo(Math.round(s * cw) + 0.5, h); g.stroke(); }
-    g.globalAlpha = 1;
-    for (let r = 1; r < PADS; r++) { g.beginPath(); g.moveTo(0, Math.round(r * rh) + 0.5); g.lineTo(w, Math.round(r * rh) + 0.5); g.stroke(); }
-    // stegen: en prick vars storlek följer anslaget, förskjuten med nudge
-    for (let r = 0; r < PADS; r++) for (let s = 0; s < n; s++) {
-      const st = pt.g[r][s]; if (!st) continue;
-      const vel = st[0] / 127, x = (s + 0.5 + (st[1] || 0) / 100) * cw, y = (r + 0.5) * rh, rad = Math.min(cw, rh) * (0.16 + 0.26 * vel);
-      g.fillStyle = r === S.pad ? a : ink; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
-      if (st[1]) { g.strokeStyle = mute; g.beginPath(); g.moveTo((s + 0.5) * cw, y); g.lineTo(x, y); g.stroke(); g.strokeStyle = line; }
+    const R = $("#gridRuta"), pt = PT(), n = pt.bars * 16;
+    if (gridDom.n !== n || !gridDom.huvud || !R.contains(gridDom.huvud)) {
+      R.innerHTML = ""; gridDom.celler = []; gridDom.n = n; gridDom.kol = -1;
+      const yta = el("div", "gy"); yta.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+      for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) { const c = el("div", "gc" + ((st >> 2) & 1 ? " q" : "") + (st % 16 === 0 && st ? " takt" : st % 4 === 0 && st ? " fj" : "")); c.appendChild(el("i")); yta.appendChild(c); gridDom.celler.push(c); }
+      R.appendChild(yta); gridDom.huvud = el("div", "gh"); gridDom.huvud.style.width = (100 / n) + "%"; R.appendChild(gridDom.huvud);
     }
-    // spelhuvud
-    if (S.playing) { const s = Math.floor(S.phase) % n; g.fillStyle = a; g.globalAlpha = 0.18; g.fillRect(s * cw, 0, cw, h); g.globalAlpha = 1; g.fillRect(s * cw, 0, cw, 2); }
+    for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) {
+      const c = gridDom.celler[r * n + st], v = pt.g[r][st], i = c.firstChild;
+      if (!v) { if (c.classList.contains("on")) { c.classList.remove("on", "vald"); i.style.cssText = ""; } continue; }
+      c.classList.add("on"); c.classList.toggle("vald", r === S.pad);
+      const vel = v[0] / 127; i.style.cssText = `--s:${(0.3 + 0.5 * vel).toFixed(2)};--n:${(v[1] || 0)}%`;
+    }
+    const kol = S.playing ? Math.floor(S.phase) % n : -1;
+    if (kol !== gridDom.kol) { gridDom.kol = kol; gridDom.huvud.style.display = kol < 0 ? "none" : "block"; gridDom.huvud.style.left = (kol * 100 / n) + "%"; }
+    grid.cw = R.clientWidth / n; grid.rh = R.clientHeight / PADS;
   }
-  function gridPos(e) { const r = $("#gridC").getBoundingClientRect(); return { s: klamp(Math.floor((e.clientX - r.left) / grid.cw), 0, PT().bars * 16 - 1), r: klamp(Math.floor((e.clientY - r.top) / grid.rh), 0, PADS - 1), x: e.clientX }; }
+  function gridPos(e) { const r = $("#gridRuta").getBoundingClientRect(); return { s: klamp(Math.floor((e.clientX - r.left) / grid.cw), 0, PT().bars * 16 - 1), r: klamp(Math.floor((e.clientY - r.top) / grid.rh), 0, PADS - 1), x: e.clientX }; }
   function sattSteg(r, s, on, vel) { const pt = PT(), i = GR().cur; if (on) { pt.g[r][s] = [vel || 100, 0]; E.stepOn(S.g, r, i, s, true); E.stepVel(S.g, r, i, s, vel || 100); } else { pt.g[r][s] = 0; E.stepOn(S.g, r, i, s, false); } changed(); }
   {
-    const c = $("#gridC");
+    const c = $("#gridRuta");
     c.onpointerdown = (e) => {
       e.preventDefault(); c.setPointerCapture(e.pointerId); const { s, r, x } = gridPos(e), pt = PT(), st = pt.g[r][s];
       if (e.altKey && st) { grid.drar = { nudge: true, r, s, x0: x, n0: st[1] || 0 }; return; }
@@ -284,7 +285,6 @@
       if (r !== d.r || s === d.sist) return; d.sist = s; if (!!PT().g[r][s] !== d.on) { sattSteg(r, s, d.on); ritaGrid(); }
     };
     c.onpointerup = (e) => { grid.drar = null; try { c.releasePointerCapture(e.pointerId); } catch (x) {} changed(true); ritaRader(); ritaPatRad(); };
-    new ResizeObserver(() => ritaGrid()).observe($("#gridRuta"));
   }
   $$("#bars button").forEach((b) => (b.onclick = () => { PT().bars = +b.dataset.b; E.bars(S.g, GR().cur, PT().bars); changed(true); ritaPatRad(); ritaGrid(); }));
   $("#patClear").onclick = () => { const pt = PT(); pt.g = Array.from({ length: PADS }, () => new Array(128).fill(0)); E.clear(S.g, GR().cur); changed(true); ritaGrid(); ritaRader(); ritaPatRad(); };
@@ -422,12 +422,13 @@
   let toastT = 0;
   function toast(t, ms) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), ms || 5000); }
   const GLYF = { "0": "01110100011000110001100011000101110", "1": "00100011000010000100001000010001110", "2": "01110100010000100010001000100011111", "3": "11111000100010000010000011000101110", "4": "00010001100101010010111110001000010", "5": "11111100001111000001000011000101110", "6": "00110010001000011110100011000101110", "7": "11111000010001000100010000100001000", "8": "01110100011000101110100011000101110", "9": "01110100011000101111000010001001100", ".": "00000000000000000000000000110001100", " ": "00000000000000000000000000000000000", E: "11111100001000011110100001000011111", Q: "01110100011000110001101011001001101", S: "01111100001000001110000010000111110", V: "10001100011000110001100010101000100" };
+  // text som prickar (som MASTER:s version), som SVG så att den ritas lika överallt
   function prickar(c, text) {
-    const [g, w, h] = duk(c); g.clearRect(0, 0, w, h); const n = text.length, kol = n * 6 - 1, steg = Math.min(h / 7, w / kol), r = steg * 0.36, y0 = (h - 7 * steg) / 2, ink = farg("--ink");
-    for (let i = 0; i < n; i++) { const gl = GLYF[text[i]] || GLYF[" "]; for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) { g.globalAlpha = gl[y * 5 + x] === "1" ? 1 : 0.09; g.fillStyle = ink; g.beginPath(); g.arc((i * 6 + x + 0.5) * steg, y0 + (y + 0.5) * steg, r, 0, 7); g.fill(); } }
-    g.globalAlpha = 1;
+    const n = text.length, kol = n * 6 - 1, W = kol, H = 7; let out = "";
+    for (let i = 0; i < n; i++) { const gl = GLYF[text[i]] || GLYF[" "]; for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) out += `<circle cx="${i * 6 + x + 0.5}" cy="${y + 0.5}" r=".36" fill="currentColor" opacity="${gl[y * 5 + x] === "1" ? 1 : 0.09}"/>`; }
+    c.setAttribute("viewBox", `0 0 ${W} ${H}`); c.setAttribute("preserveAspectRatio", "xMinYMid meet"); c.innerHTML = out;
   }
-  function sattTema(t) { document.documentElement.dataset.tema = t; nat("prefs.set", { key: "tema", value: t }); prickar($("#ver"), "SEQ.4 " + S.version); ritaGrid(); ritaMatare(); }
+  function sattTema(t) { document.documentElement.dataset.tema = t; nat("prefs.set", { key: "tema", value: t }); prickar($("#ver"), "SEQ.4 " + S.version); ritaMatare(); }
   $("#tema").onclick = () => sattTema(document.documentElement.dataset.tema === "mork" ? "ljus" : "mork");
   $("#ver").title = "BLONDA SEQ.4"; $("#ver").onclick = () => toast("BLONDA SEQ.4 version " + S.version);
   $$("#libTab button").forEach((b) => (b.onclick = () => { S.tab = b.dataset.t; $$("#libTab button").forEach((x) => x.classList.toggle("on", x === b)); ritaLista(); }));

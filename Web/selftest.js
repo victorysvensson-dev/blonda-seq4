@@ -84,10 +84,10 @@
     // ritningen: mätarpulsen lever, och stegen och versionen är faktiskt ritade (pixlar på canvasen)
     const p0 = window.__pulser; await sov(300); T("pulsen lever", window.__pulser > p0, window.__pulser - p0);
     // (getImageData går inte i WebKit utan GPU, så ritningen kontrolleras på storleken: dukarna följer sina rutor och rutnätet är brett nog att steg syns)
-    const gc = $("#gridC"), gr = gc.getBoundingClientRect(), vr = $("#ver").getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-    T("rutnätets duk följer rutan", gc.width === Math.round(gr.width * dpr) && gc.height === Math.round(gr.height * dpr), gc.width + "x" + gc.height + " mot " + gr.width + "x" + gr.height);
+    const gr = $("#gridRuta").getBoundingClientRect();
+    T("stegen ritade i rutnätet", $$("#gridRuta .gc.on").length === S.P.g[0].pat[0].g.reduce((a, row) => a + row.filter(Boolean).length, 0), $$("#gridRuta .gc.on").length);
     T("rutnätet brett nog för stegen", gr.width / (S.P.g[0].pat[0].bars * 16) >= 5, gr.width);
-    T("versionens duk", $("#ver").width === Math.round(vr.width * dpr) && vr.width >= 150, vr.width);
+    T("versionen ritad", $$("#ver circle").length > 100 && $("#ver").getBoundingClientRect().width >= 150);
     T("inga emojis i sidan", !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.body.innerText));
     const bild = await nat("snapshot", { path: (S.lib.root.replace(/\/[^/]*$/, "")) + "/seq4 selftest.png" }); T("bild av sidan", bild && bild.ok, bild && bild.error);
   } catch (e) { fel.push("undantag: " + (e && e.stack || e)); }
