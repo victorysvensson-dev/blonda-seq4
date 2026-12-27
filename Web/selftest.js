@@ -5,7 +5,7 @@
   const S = window.__S, E = window.__E, nat = window.__nat, $ = (s) => document.querySelector(s), $$ = (s) => Array.from(document.querySelectorAll(s));
   const ok = [], fel = [], sov = (ms) => new Promise((r) => setTimeout(r, ms));
   const T = (namn, v, info) => { if (v) ok.push(namn); else fel.push(namn + (info != null ? ": " + info : "")); };
-  const meters = async () => (await nat("engine.meters")).m;
+  const meters = async () => (await nat("engine.meters")).m;   // obs: pulsen läser också, så toppar hämtas från S.peaks (utjämnade) och slag från S.hitMask
   const klick = (el) => { el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1 })); el.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 })); el.click(); };
   try {
     await sov(600);
@@ -45,17 +45,17 @@
     T("spelar", m[13] > 0.5); T("pad-slag rapporterade", (mh.h[0] & 7) === 7, "mask " + mh.h[0] + " · laddade " + [...S.loaded.keys()].join(",") + " · has " + (await Promise.all(["kick", "snare", "hat"].map((id) => nat("sample.has", { id })))).map((r) => r.has).join(",") + " · rate " + S.info.rate + " lat " + S.info.latency); T("fasen går", m[14] > 8, m[14]); T("grupp A hörs", m[0] > 0.05, m[0]); T("mastern hörs", m[8] > 0.05 && m[9] > 0.05, m[8] + " " + m[9]);
     T("LUFS mäts", m[11] > -50 && m[11] < 0, m[11]); T("sann topp under taket", m[10] <= Math.pow(10, -1 / 20) + 0.02, m[10]);
     T("positionen visas", /^\d+\.\d$/.test($("#pos").textContent), $("#pos").textContent);
-    T("grupp B tyst", m[1] < 1e-4, m[1]);
+    T("grupp B tyst", pk[1] < 1e-4, pk[1]);
     // ---- gruppens mute, pad-mute, nivå
-    $("#gMute").click(); await sov(500); await meters(); await sov(400); m = await meters();
-    T("grupp mute tystar", m[0] < 1e-3, m[0]); $("#gMute").click(); await sov(300);
+    $("#gMute").click(); await sov(600); S.peaks.fill(0); await sov(500);
+    T("grupp mute tystar", S.peaks[0] < 1e-3, S.peaks[0]); $("#gMute").click(); await sov(300);
     S.pad = 0; window.__ritaAllt(); $("#padMute").click(); await sov(300); T("pad mute i modellen", g.pads[0].mute === true); $("#padMute").click();
     $$("#mode button")[1].click(); T("mode hold", g.pads[0].mode === 1); $$("#mode button")[0].click();
     $$("#choke button")[2].click(); T("choke 2", g.pads[0].choke === 2);
     // ---- fx på gruppen och mastern
     $("#fxAdd").value = "drumbus"; $("#fxAdd").dispatchEvent(new Event("change")); T("drumbus i racket", g.rack.length === 1 && g.rack[0].type === "drumbus" && g.rack[0].p.boom != null, JSON.stringify(g.rack[0] && g.rack[0].p));
     $("#fxAdd").value = "m:eq"; $("#fxAdd").dispatchEvent(new Event("change")); T("eq på mastern", S.P.master.length === 1 && S.P.master[0].type === "eq");
-    await sov(700); m = await meters(); T("ljud genom fx", m[8] > 0.05 && isFinite(m[8]), m[8]);
+    S.peaks.fill(0); await sov(900); T("ljud genom fx", S.peaks[8] > 0.05 && isFinite(S.peaks[8]), S.peaks[8]);
     T("fx-rader ritade", $$("#fxRack .fx").length === 2 && $$("#fxRack .ratt").length >= 10);
     $$("#fxRack .fxh .ikn")[0].click(); T("fx av", g.rack[0].on === false); $$("#fxRack .fxh .ikn")[0].click();
     // ---- mönster, takter, scen

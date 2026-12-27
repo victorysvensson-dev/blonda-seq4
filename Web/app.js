@@ -14,7 +14,7 @@
   // ---------------------------------------------------------------------------------------- tillstånd
   const G = 8, PADS = 16, PATS = 16, NAMES = "ABCDEFGH";
   const ORD = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3], KEYS = "1234QWERASDFZXCV";   // KEYS i samma ordning som ORD (DOM-ordning, pad 13 först): Z = pad 1
-  const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
+  const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), hitMask: new Array(8).fill(0), version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
   const PAD = () => S.P.g[S.g].pads[S.pad], GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur];
   const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false });
   const newPat = () => ({ bars: 1, g: Array.from({ length: PADS }, () => new Array(128).fill(0)) });
@@ -368,10 +368,10 @@
     try {
       const r = await nat("engine.meters");
       if (r && r.m) {
-        S.meters = r.m; for (let i = 0; i < 10; i++) S.peaks[i] = Math.max(r.m[i], S.peaks[i] * 0.985);
+        S.meters = r.m; for (let i = 0; i < 11; i++) S.peaks[i] = Math.max(r.m[i], S.peaks[i] * 0.985);
         const spelade = S.playing; S.playing = r.m[13] > 0.5; S.phase = r.m[14]; S.bpmNu = r.m[15];
         if (spelade !== S.playing) document.body.classList.toggle("spelar", S.playing);
-        (r.h || []).forEach((mask, gi) => { if (mask) for (let p = 0; p < 16; p++) if (mask & (1 << p)) lys(gi, p); });
+        (r.h || []).forEach((mask, gi) => { if (mask) { S.hitMask[gi] |= mask; for (let p = 0; p < 16; p++) if (mask & (1 << p)) lys(gi, p); } });
         const n = PT().bars * 16, st = Math.floor(S.phase) % n; $("#pos").textContent = S.playing ? Math.floor(S.phase / 16) + 1 + "." + (Math.floor(st / 4) % 4 + 1) : "1.1";
         ritaGrid(); ritaMatare();
         $$("#grupper .grp").forEach((b, i) => { const bar = b.querySelector("i b"); if (bar) bar.style.height = (klamp(1 + (20 * Math.log10(Math.max(1e-5, S.peaks[i]))) / 60, 0, 1) * 100).toFixed(0) + "%"; });
