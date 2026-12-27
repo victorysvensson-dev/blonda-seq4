@@ -126,6 +126,9 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
                     DispatchQueue.main.async { if ok { self?.page?.reveal(u) }; reply(["ok": ok, "path": u.path], nil) }
                 }
             }
+        case "engine.json" where lib.selfTest:   // bara självtestet, när inget spelar: projektet som motorn har det
+            if let c = bs4_project_json(e) { reply(["json": String(cString: c)], nil); bs4_free(c) } else { reply(["json": ""], nil) }
+        case "sample.has" where lib.selfTest: reply(["has": bs4_sample_has(e, str("id")) != 0], nil)
         case "project.write" where lib.selfTest:   // bara självtestet: skriv utan dialog
             do { try str("json").data(using: .utf8)!.write(to: URL(fileURLWithPath: str("path")), options: .atomic); reply(["ok": true], nil) } catch { reply(["ok": false, "error": error.localizedDescription], nil) }
         case "render.to" where lib.selfTest:

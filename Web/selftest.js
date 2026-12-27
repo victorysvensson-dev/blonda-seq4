@@ -41,8 +41,8 @@
     // ---- spela
     await meters();   // nollställ topparna
     $("#play").click(); await sov(1400);
-    let m = await meters();
-    T("spelar", m[13] > 0.5); T("fasen går", m[14] > 8, m[14]); T("grupp A hörs", m[0] > 0.05, m[0]); T("mastern hörs", m[8] > 0.05 && m[9] > 0.05, m[8] + " " + m[9]);
+    let mh = await nat("engine.meters"); let m = mh.m;
+    T("spelar", m[13] > 0.5); T("pad-slag rapporterade", (mh.h[0] & 7) === 7, "mask " + mh.h[0] + " · laddade " + [...S.loaded.keys()].join(",") + " · has " + (await Promise.all(["kick", "snare", "hat"].map((id) => nat("sample.has", { id })))).map((r) => r.has).join(",") + " · rate " + S.info.rate + " lat " + S.info.latency); T("fasen går", m[14] > 8, m[14]); T("grupp A hörs", m[0] > 0.05, m[0]); T("mastern hörs", m[8] > 0.05 && m[9] > 0.05, m[8] + " " + m[9]);
     T("LUFS mäts", m[11] > -50 && m[11] < 0, m[11]); T("sann topp under taket", m[10] <= Math.pow(10, -1 / 20) + 0.02, m[10]);
     T("positionen visas", /^\d+\.\d$/.test($("#pos").textContent), $("#pos").textContent);
     T("grupp B tyst", m[1] < 1e-4, m[1]);
@@ -63,7 +63,8 @@
     $("#scener .kn:last-child").click(); T("ny scen", S.P.scenes.length === 2);
     $$("#patVal button")[1].click(); await sov(50); T("mönster 2 valt", g.cur === 1);
     $$("#scener .kn")[0].click(); await sov(50); T("scen 1 ställer mönster 1", g.cur === 0);
-    $("#play").click(); await sov(200); m = await meters(); T("stop", m[13] < 0.5);
+    $("#play").click(); await sov(300); m = await meters(); T("stop", m[13] < 0.5);
+    { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads har ljud", pj && pj.groups[0].pads[0].sid === "kick" && pj.groups[0].pads[2].sid === "hat", ej.json && ej.json.slice(0, 200)); }
     // ---- spara, öppna, rendering
     S.P.name = "seq4 selftest"; const json = window.__toJson(); const path = (S.lib.root.replace(/\/[^/]*$/, "")) + "/seq4 selftest.seq4";
     const w = await nat("project.write", { path, json }); T("skrivet", w && w.ok, w && w.error);
