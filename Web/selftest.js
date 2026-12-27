@@ -94,6 +94,11 @@
     S.peaks.fill(0); const padB = $('#pads .pad[data-pad="0"]'); padB.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 9 })); await sov(500); padB.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 9 })); await sov(100);
     T("BRIS hörs på grupp B", S.peaks[1] > 0.01, S.peaks[1]);
     $("#gPreset").value = "3"; $("#gPreset").dispatchEvent(new Event("change")); T("preset byts", S.P.g[1].preset === 3);
+    // ONE på grupp C: systrarna ur blonda-motor väljs på samma sätt
+    S.g = 2; window.__ritaAllt(); $$("#gSynth button").find((b) => b.dataset.v === "one").click(); await sov(400);
+    T("ONE på grupp C", S.P.g[2].synth === "one" && $$("#gPreset option").length > 3, S.P.g[2].synth + " " + $$("#gPreset option").length);
+    S.peaks.fill(0); const padC = $('#pads .pad[data-pad="3"]'); padC.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 9 })); await sov(500); padC.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 9 })); await sov(100);
+    T("ONE hörs på grupp C", S.peaks[2] > 0.005, S.peaks[2]); $$("#gSynth button")[0].click(); await sov(200);
     $$("#gSynth button")[0].click(); await sov(200); S.g = 0; window.__ritaAllt();
     // chop: kicken på pad 1 delas i 8 lika delar på pad 1–8
     { S.pad = 0; await window.__chop(0, 8); await sov(100); T("chop 8", g.pads[7].sid === "kick" && Math.abs(g.pads[7].start - 0.875) < 1e-6 && g.pads[1].end === 0.25 && g.pads[1].name === "Kick 2", JSON.stringify(g.pads.slice(0, 8).map((p) => [p.sid, p.start, p.end])));

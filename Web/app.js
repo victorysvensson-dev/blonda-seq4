@@ -15,6 +15,7 @@
   const G = 8, PADS = 16, PATS = 16, NAMES = "ABCDEFGH";
   const ORD = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3], KEYS = "1234QWERASDFZXCV";   // KEYS i samma ordning som ORD (DOM-ordning, pad 13 först): Z = pad 1
   const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), hitMask: new Array(8).fill(0), padLage: "pads", repeat: -1, rec: false, version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
+  const SYNTHAR = ["bris", "one", "orgel", "stav", "kor", "sloja"];   // synthgrupper ur blonda-motor (samma id som i motorn)
   const PAD = () => S.P.g[S.g].pads[S.pad], GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur];
   const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false, start: 0, end: 1 });
   const newPat = () => ({ bars: 1, g: Array.from({ length: PADS }, () => new Array(128).fill(0)) });
@@ -34,7 +35,7 @@
     P.name = o.name || "Untitled"; P.bpm = klamp(nm(o.bpm, 120), 20, 300); P.swing = klamp(nm(o.swing, 0), 0, 1);
     (o.groups || []).slice(0, G).forEach((go, gi) => {
       const g = P.g[gi]; g.name = go.name || ""; g.level = klamp(nm(go.level, 1), 0, 2); g.pan = klamp(nm(go.pan, 0), -1, 1); g.mute = !!go.mute; g.solo = !!go.solo; g.cur = klamp(go.cur | 0, 0, PATS - 1); g.rack = Array.isArray(go.rack) ? go.rack : [];
-      g.synth = go.synth === "bris" ? "bris" : ""; g.preset = Math.max(0, go.preset | 0); g.root = klamp(nm(go.root, 48), 0, 112); g.gate = klamp(nm(go.gate, 0.5), 0.05, 4);
+      g.synth = SYNTHAR.includes(go.synth) ? go.synth : ""; g.preset = Math.max(0, go.preset | 0); g.root = klamp(nm(go.root, 48), 0, 112); g.gate = klamp(nm(go.gate, 0.5), 0.05, 4);
       (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute, start: klamp(nm(po.start, 0), 0, 1), end: klamp(nm(po.end, 1), 0, 1) }); });
       (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50), klamp(t[3] | 0, -24, 24)]; } } });
     });

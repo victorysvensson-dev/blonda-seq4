@@ -10,7 +10,7 @@ dubbelkolla innan något lämnas över, och markera tydligt det Victory själv m
   som Swift använder; sampelförrådet och renderingen utan ljudkort ligger i `seq4_c.cpp`.
 - **`External/`** – pinnade kopior, ändras aldrig för hand (`tools/uppdatera-externt.sh`):
   `seq3-core/` = SEQ.3:s DSP-klossar (fx-racket `bfx`, `dsp`, `json`, ljudfiler), `blonda-master/` = MASTER:s pluggar
-  (TAK-limitern, TONE/GLUE/WIDTH på mastern) och mätare (LUFS, sann topp), `blonda-motor/` = BLONDA BRIS (synthgrupper). SEQ.4 lånar bara klossar från SEQ.3, inte dess upplägg: känslan och utseendet
+  (TAK-limitern, TONE/GLUE/WIDTH på mastern) och mätare (LUFS, sann topp), `blonda-motor/` = BRIS, ONE, ORGEL, STAV, KÖR, SLÖJA (synthgrupper). SEQ.4 lånar bara klossar från SEQ.3, inte dess upplägg: känslan och utseendet
   följer BLONDA MASTER och SOUNDS (som Victory är nöjd med).
 - **`Web/`** – hela gränssnittet (html/css/js) i en WKWebView, som SOUNDS. **Sidan äger projektet**; motorn speglar det genom
   bryggan (`nat("engine.cmd" …)`). Stilen är MASTER:s `style.css` (52 px huvud, 40 px rubrikrader, 24 px knappar, små versaler,
@@ -50,8 +50,8 @@ TestFlight när `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` finns som secrets oc
 ## Finns (0.7)
 Grupper × pads (shot/hold/loop, utsnitt start/end med vågform, choke, cut) · mönster 1–8 takter med anslag, nudge och tonhöjd per steg, swing ·
 scener och song-läge · note repeat · REC (pads in i mönstret) · pad-lägen 16 SOUNDS / VELOCITY / KEYS · fx-rack per grupp och
-master (SEQ.3:s bfx) · MASTER-kedjan TONE/GLUE/WIDTH + TAK-limiter · mixer med åtta remsor · BRIS-synthgrupper · egna ljud
+master (SEQ.3:s bfx) · MASTER-kedjan TONE/GLUE/WIDTH + TAK-limiter · mixer med åtta remsor · synthgrupper (BRIS, ONE, ORGEL, STAV, KÖR, SLÖJA ur blonda-motor) · egna ljud
 (SAMPLE från ingången, IMPORT, släpp fil på pad) · CHOP (lika delar / transienter) · rendering till WAV med stems · Mac + iPad/iPhone Duo.
 
 ## Kommande
-AUv3-hosting som egen kanaltyp · fler synthar ur blonda-motor (ONE, ORGEL …) · fler Duo-anpassningar (ytterskärmen).
+AUv3-hosting som egen kanaltyp · fler Duo-anpassningar (ytterskärmen).

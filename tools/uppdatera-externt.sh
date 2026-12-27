@@ -15,5 +15,6 @@ echo "klart – bygg och kör Core/build/seq4test"
 MO="$3"; if [ -d "$MO/motorer/bris" ]; then
   cp "$MO"/include/blonda/motor.h "$MO"/include/blonda/gen_runtime.h "$R/External/blonda-motor/include/blonda/"
   cp "$MO"/motorer/bris/bris.h "$MO"/motorer/bris/bris_gen.h "$MO"/motorer/bris/bris_ljud.h "$MO"/motorer/bris/bris_motor.h "$R/External/blonda-motor/motorer/bris/"
+  for m in one orgel stav kor sloja; do mkdir -p "$R/External/blonda-motor/motorer/$m"; cp "$MO"/motorer/$m/$m.h "$MO"/motorer/$m/${m}_gen.h "$MO"/motorer/$m/${m}_ljud.h "$R/External/blonda-motor/motorer/$m/"; done
   echo "blonda-motor $(git -C "$MO" rev-parse --abbrev-ref HEAD) $(git -C "$MO" rev-parse HEAD) $(date -u +%F)" > "$R/External/blonda-motor/VERSION"
 fi

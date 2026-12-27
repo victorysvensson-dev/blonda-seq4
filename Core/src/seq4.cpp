@@ -1,7 +1,20 @@
 // BLONDA SEQ.4 – motorn. Se seq4.hpp för hur den hänger ihop.
 #include "blonda/seq4.hpp"
 #include "pluggar.h"   // BLONDA MASTER: TAK (limiter) och mätarna
-#include "bris/bris.h"   // BLONDA motor: BRIS (synthpads)
+#include "bris/bris.h"   // BLONDA motor: BRIS (synthpads) och systrarna med samma röstfördelning
+#include "one/one.h"
+#include "orgel/orgel.h"
+#include "stav/stav.h"
+#include "kor/kor.h"
+#include "sloja/sloja.h"
+
+// synthgrupper: id → motor ur blonda-motor. Nya läggs till i slutet (id:t sparas i projektfilen).
+static bool kandSynth(const std::string& id) { return id == "bris" || id == "one" || id == "orgel" || id == "stav" || id == "kor" || id == "sloja"; }
+static blonda::Motor* nyMotor(const std::string& id) {
+    if (id == "bris") return new blonda::bris::Bris(); if (id == "one") return new blonda::one::One(); if (id == "orgel") return new blonda::orgel::Orgel();
+    if (id == "stav") return new blonda::stav::Stav(); if (id == "kor") return new blonda::kor::Kor(); if (id == "sloja") return new blonda::sloja::Sloja();
+    return nullptr;
+}
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -137,7 +150,7 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
         g.name = go["name"].strOr(g.name); g.level = clampf((float)go["level"].numOr(1), 0, 2); g.pan = clampf((float)go["pan"].numOr(0), -1, 1);
         g.mute = go["mute"].numOr(0) > 0; g.solo = go["solo"].numOr(0) > 0; g.cur = std::min(kPatterns - 1, std::max(0, (int)go["cur"].numOr(0)));
         g.rack = rackFromJson(go["rack"]);
-        g.synth = go["synth"].strOr(""); if (g.synth != "bris") g.synth = ""; g.preset = std::max(0, (int)go["preset"].numOr(1)); g.root = std::min(112, std::max(0, (int)go["root"].numOr(48))); g.gate = clampf((float)go["gate"].numOr(.5), .05f, 4);
+        g.synth = go["synth"].strOr(""); if (!kandSynth(g.synth)) g.synth = ""; g.preset = std::max(0, (int)go["preset"].numOr(1)); g.root = std::min(112, std::max(0, (int)go["root"].numOr(48))); g.gate = clampf((float)go["gate"].numOr(.5), .05f, 4);
         const json::Value& pads = go["pads"];
         for (int pi = 0; pi < kPads && pi < (int)pads.size(); ++pi) {
             const json::Value& po = pads[pi]; Pad& d = g.pads[pi]; if (po.type != json::Value::Object) continue;
@@ -570,13 +583,14 @@ void Engine::setRack(int group, const std::vector<FxEntry>& rack) {
 }
 void Engine::setSynth(int group, const std::string& synth, int preset) {
     if (group < 0 || group >= kGroups) return;
-    if (synth != "bris") { m_->pendingSynthClear[group].store(true, std::memory_order_release); if (auto* old = m_->pendingSynth[group].exchange(nullptr, std::memory_order_acq_rel)) delete old; return; }
-    auto* b = new blonda::bris::Bris(); b->prepare(sr_); b->loadPreset(std::max(0, std::min(b->numPresets() - 1, preset)));
+    blonda::Motor* b = nyMotor(synth);
+    if (!b) { m_->pendingSynthClear[group].store(true, std::memory_order_release); if (auto* old = m_->pendingSynth[group].exchange(nullptr, std::memory_order_acq_rel)) delete old; return; }
+    b->prepare(sr_); b->loadPreset(std::max(0, std::min(b->numPresets() - 1, preset)));
     if (auto* old = m_->pendingSynth[group].exchange(b, std::memory_order_acq_rel)) delete old;
 }
 std::vector<std::string> Engine::synthPresets(const std::string& synth) {
-    std::vector<std::string> out; if (synth != "bris") return out;
-    blonda::bris::Bris b; for (int i = 0; i < b.numPresets(); ++i) out.push_back(b.presetName(i)); return out;
+    std::vector<std::string> out; std::unique_ptr<blonda::Motor> b(nyMotor(synth)); if (!b) return out;
+    for (int i = 0; i < b->numPresets(); ++i) out.push_back(b->presetName(i)); return out;
 }
 bool Engine::send(const Cmd& c) { if (c.t == Cmd::Bpm) bpmUi_ = std::min(300.0, std::max(20.0, (double)c.v)); return m_->cmds.push(c); }
 void Engine::keepSample(std::shared_ptr<const SampleData> s) { if (s) { m_->kept.push_back(std::move(s)); m_->keptGen = m_->loadGen; } }

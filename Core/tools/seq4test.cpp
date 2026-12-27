@@ -279,6 +279,17 @@ int main() {
         bs4_group_synth(e, 0, "", 0); play(e, L, R, 4800); bs4_cmd(e, 4, 0, 0, 0, 0, 1, 0); play(e, L, R, 9600); CHECK(rms(L, 100, 9600) < 1e-4f, "utan synth och utan sampel: tyst");
         bs4_destroy(e);
     }
+    // ---- 12b. systrarna ur blonda-motor: ONE, ORGEL, STAV, KÖR, SLÖJA har fabriksljud och låter på en grupp; okänt id = samples
+    for (const char* id : {"one", "orgel", "stav", "kor", "sloja"}) {
+        char* pr = bs4_synth_presets(id); json::Value pv; CHECK(pr && json::parse(pr, pv) && pv.size() > 3, "%s fabriksljud: %zu", id, pr ? pv.size() : 0); bs4_free(pr);
+        std::string js = std::string("{\"bpm\":120,\"groups\":[{\"synth\":\"") + id + "\",\"preset\":1,\"root\":48,\"gate\":2,\"pads\":[],\"patterns\":[{\"bars\":1,\"steps\":{\"0\":[[0,127,0]]}}]}],\"master\":{\"limiter\":false}}";
+        bs4_engine* e = bs4_create(); bs4_prepare(e, SR); CHECK(bs4_load(e, js.c_str()) == 1, "load %s", id);
+        bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 4));
+        CHECK(rms(L, 500, (long long)(STEP * 2)) > .005f, "%s låter: %f", id, rms(L, 500, (long long)(STEP * 2)));
+        char* out = bs4_project_json(e); json::Value v; CHECK(out && json::parse(out, v) && v["groups"][0]["synth"].strOr("") == id, "%s i JSON", id); bs4_free(out);
+        bs4_destroy(e);
+    }
+    { char* pr = bs4_synth_presets("finnsinte"); json::Value pv; CHECK(pr && json::parse(pr, pv) && pv.size() == 0, "okänd synth: inga fabriksljud"); bs4_free(pr); }
     // ---- 13. MASTER-kedjan: tone (EQ) och width ändrar ljudet, glue sänker toppar
     {
         char* dj = bs4_master_defs(); json::Value dv; CHECK(dj && json::parse(dj, dv) && dv.size() == 3 && dv[0]["id"].strOr("") == "ton" && dv[0]["p"].size() == 15, "master defs"); bs4_free(dj);
