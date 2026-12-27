@@ -9,16 +9,19 @@ dubbelkolla innan något lämnas över, och markera tydligt det Victory själv m
   rack och sampel byggs på UI-tråden och lämnas över med atomära pekare (se huvudet i `seq4.hpp`). `seq4_c.h` är C-gränssnittet
   som Swift använder; sampelförrådet och renderingen utan ljudkort ligger i `seq4_c.cpp`.
 - **`External/`** – pinnade kopior, ändras aldrig för hand (`tools/uppdatera-externt.sh`):
-  `seq3-core/` = SEQ.3:s DSP-klossar (fx-racket `bfx`, `dsp`, `json`, ljudfiler) och `blonda-master/` = MASTER:s pluggar
-  (TAK-limitern) och mätare (LUFS, sann topp). SEQ.4 lånar bara klossar från SEQ.3, inte dess upplägg: känslan och utseendet
+  `seq3-core/` = SEQ.3:s DSP-klossar (fx-racket `bfx`, `dsp`, `json`, ljudfiler), `blonda-master/` = MASTER:s pluggar
+  (TAK-limitern, TONE/GLUE/WIDTH på mastern) och mätare (LUFS, sann topp), `blonda-motor/` = BLONDA BRIS (synthgrupper). SEQ.4 lånar bara klossar från SEQ.3, inte dess upplägg: känslan och utseendet
   följer BLONDA MASTER och SOUNDS (som Victory är nöjd med).
 - **`Web/`** – hela gränssnittet (html/css/js) i en WKWebView, som SOUNDS. **Sidan äger projektet**; motorn speglar det genom
   bryggan (`nat("engine.cmd" …)`). Stilen är MASTER:s `style.css` (52 px huvud, 40 px rubrikrader, 24 px knappar, små versaler,
   linjer kant till kant, inga kort, gult som enda accent). Inga emojis; ikoner är egna SVG-streck. Versionen (`VERSION`) visas
   uppe till vänster som prickar.
-- **`App/`** – Mac-appen (Swift/AppKit): `Host.swift` = bryggan och filerna, `Audio.mm` = CoreAudio → `bs4_process`,
-  `Library.swift` = läser BLONDA SOUNDS-biblioteket (`<Typ>/<namn>.wav` + `_Library/sounds/<id>.json`, kits i `_Library/kits/`).
-  SEQ.4 skriver aldrig i biblioteket; SOUNDS äger det. `project.yml` är XcodeGen-specen.
+- **`App/`** – apparna: `Sources/Shared` (bryggan `Host.swift`, `Audio.mm` = CoreAudio → `bs4_process`, `Library.swift` = läser
+  BLONDA SOUNDS-biblioteket `<Typ>/<namn>.wav` + `_Library/sounds/<id>.json` + kits, `Sampler.swift` = egna ljud: inspelning
+  från ingången, import, register i appens egen mapp), `Sources/Mac` (AppKit) och `Sources/iOS` (iPad/iPhone Duo, UIKit).
+  SEQ.4 skriver aldrig i SOUNDS-biblioteket; SOUNDS äger det. `project.yml` är XcodeGen-specen med målen SEQ4 (Mac) och SEQ4iOS.
+- **Kompakt läge** (under 1000 px: iPhone Duo, iPad på höjden): en vy i taget med flikar längst ner (LIBRARY · PLAY · PAD/MIX);
+  PLAY på tvären = pads bredvid stegen ("L"), på höjden = pads över stegen.
 - **Projektfilen** `.seq4` är JSON (format i `seq4.cpp` `toJson`/`fromJson` och `Web/app.js`). Sampel refereras med SOUNDS-id.
 
 ## Regler
@@ -44,6 +47,11 @@ brew install xcodegen && cd App && xcodegen && open SEQ4.xcodeproj   # Mac
 CI (`.github/workflows/bygg.yml`): Linux-tester, Mac-bygge + självtest + skärmbild (grenen `ci-mac`), och uppladdning till
 TestFlight när `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` finns som secrets och appen `se.blonda.seq4` finns i App Store Connect.
 
-## Kommande (i ordning)
-Note repeat och pad-lägen (16 velocities, keyboard) · sampling direkt till pad och chop · arrangemang (scener i följd) ·
-MASTER-kedjan som helhet på mastern · synthpads via blonda-motor (BRIS m.fl.) · AUv3-hosting som egen kanaltyp · iPad/iPhone Duo.
+## Finns (0.7)
+Grupper × pads (shot/hold/loop, utsnitt start/end med vågform, choke, cut) · mönster 1–8 takter med anslag och nudge, swing ·
+scener och song-läge · note repeat · REC (pads in i mönstret) · pad-lägen 16 SOUNDS / VELOCITY / KEYS · fx-rack per grupp och
+master (SEQ.3:s bfx) · MASTER-kedjan TONE/GLUE/WIDTH + TAK-limiter · mixer med åtta remsor · BRIS-synthgrupper · egna ljud
+(SAMPLE från ingången, IMPORT, släpp fil på pad) · CHOP (lika delar / transienter) · rendering till WAV med stems · Mac + iPad/iPhone Duo.
+
+## Kommande
+AUv3-hosting som egen kanaltyp · fler synthar ur blonda-motor (ONE, ORGEL …) · stegens tonhöjd/utsnitt per steg · iPhone Duo-remsan.
