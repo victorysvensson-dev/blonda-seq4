@@ -1,5 +1,6 @@
 // BLONDA SEQ.4 – bryggan mellan sidan (Web/, serverad som seq4://app/) och datorn: motorn, biblioteket, filer.
 // Sidan äger projektet; motorn speglar det (se Core/include/blonda/seq4.hpp).
+import AppKit
 import Foundation
 import WebKit
 import UniformTypeIdentifiers
@@ -130,6 +131,12 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         case "render.to" where lib.selfTest:
             let json = str("json"), path = str("path"), bars = Int32(num("bars", 2)), stems = (o["stems"] as? Bool) ?? false
             work.async { let ok = bs4_render(e, json, path, bars, stems ? 1 : 0) == 1; let sz = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0; DispatchQueue.main.async { reply(["ok": ok, "size": sz], nil) } }
+        case "snapshot" where lib.selfTest:   // bara självtestet: en bild av sidan som webbvyn själv ritar den (skärmbilder i CI visar bara ett svart fönster)
+            let path = str("path")
+            web?.takeSnapshot(with: nil) { img, err in
+                guard let img, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) else { return reply(["ok": false, "error": err?.localizedDescription ?? "no image"], nil) }
+                do { try png.write(to: URL(fileURLWithPath: path)); print("SELFTEST-SNAPSHOT \(path)"); fflush(stdout); reply(["ok": true], nil) } catch { reply(["ok": false, "error": error.localizedDescription], nil) }
+            }
         case "prefs.get": reply(["value": UserDefaults.standard.string(forKey: "p." + str("key")) ?? ""], nil)
         case "prefs.set": UserDefaults.standard.set(str("value"), forKey: "p." + str("key")); reply(nil, nil)
         case "report": onReport?(str("json")); reply(nil, nil)

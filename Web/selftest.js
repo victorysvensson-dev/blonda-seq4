@@ -80,6 +80,7 @@
     T("Z väljer pad 1", S.pad === 0);
     $("#tema").click(); T("ljust tema", document.documentElement.dataset.tema === "ljus"); $("#tema").click();
     T("inga emojis i sidan", !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.body.innerText));
+    const bild = await nat("snapshot", { path: (S.lib.root.replace(/\/[^/]*$/, "")) + "/seq4 selftest.png" }); T("bild av sidan", bild && bild.ok, bild && bild.error);
   } catch (e) { fel.push("undantag: " + (e && e.stack || e)); }
   await nat("report", { json: JSON.stringify({ ok, fel, version: S.version }) });
 })();

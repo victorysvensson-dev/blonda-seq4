@@ -51,7 +51,7 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: BLONDA SEQ.4
-        CFBundleName: SEQ4
+        CFBundleName: BLONDA SEQ.4
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.music

@@ -46,10 +46,10 @@ jobs:
           codesign --force --deep -s - "$APP"
           "$APP/Contents/MacOS/BLONDA SEQ.4" -selftest > ut/stdout.txt 2>&1 & PID=$!
           for i in $(seq 1 240); do grep -q SELFTEST-END ut/stdout.txt && break; kill -0 $PID 2>/dev/null || break; sleep 1; done
-          sleep 1; screencapture -x ut/mac.png || true
+          sleep 1; screencapture -x ut/mac.png || true; B=$(sed -n "s/^SELFTEST-SNAPSHOT //p" ut/stdout.txt | tail -1); [ -n "$B" ] && cp "$B" ut/sida.png || true
           if kill -0 $PID 2>/dev/null; then sample $PID 3 -file ut/hang.txt >/dev/null 2>&1 || true; fi
           kill $PID 2>/dev/null || true
-          sed -n '/SELFTEST-BEGIN/,/SELFTEST-END/p' ut/stdout.txt | sed '1d;$d' > ut/selftest.json; cat ut/selftest.json; [ -s ut/selftest.json ] || tail -40 ut/stdout.txt
+          sed -n '/SELFTEST-BEGIN/,/SELFTEST-END/p' ut/stdout.txt | sed '1d;$d' | grep -v '^SELFTEST-SNAPSHOT' > ut/selftest.json; cat ut/selftest.json; [ -s ut/selftest.json ] || tail -40 ut/stdout.txt
           python3 -c "import json,sys;r=json.load(open('ut/selftest.json'));print(len(r['ok']),'ok',len(r['fel']),'fel');sys.exit(1 if r['fel'] or len(r['ok'])<40 else 0)"
       - name: Resultatet till grenen ci-mac
         if: always()
