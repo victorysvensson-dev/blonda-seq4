@@ -214,7 +214,7 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 @media (max-width: 700px) {
   header { gap: 10px; padding: 0 10px; }
   .logo { font-size: 12px; letter-spacing: .5em; }
-  #ver { width: 120px; }
+  #ver { width: 140px; }
   #transport { gap: 10px; margin-left: 0; }
   #transport .rund, #tid { display: none; }
   #arbete { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 44%) minmax(0, 1fr); }
