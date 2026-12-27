@@ -5,6 +5,7 @@ options:
   bundleIdPrefix: se.blonda
   deploymentTarget:
     macOS: "14.0"
+    iOS: "17.5"
   createIntermediateGroups: true
 settings:
   base:
@@ -16,7 +17,8 @@ targets:
     type: application
     platform: macOS
     sources:
-      - path: Sources
+      - path: Sources/Shared
+      - path: Sources/Mac
       - path: Assets.xcassets
       - path: ../Web
         type: folder
@@ -78,10 +80,74 @@ targets:
         PRODUCT_NAME: BLONDA SEQ.4
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
-        SWIFT_OBJC_BRIDGING_HEADER: Sources/SEQ4-Bridging-Header.h
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Shared/SEQ4-Bridging-Header.h
         HEADER_SEARCH_PATHS: ["$(PROJECT_DIR)/../Core/include", "$(PROJECT_DIR)/../External/seq3-core/include", "$(PROJECT_DIR)/../External/blonda-master/core"]
         OTHER_LDFLAGS: -lc++
         ENABLE_HARDENED_RUNTIME: YES
         COMBINE_HIDPI_IMAGES: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GCC_OPTIMIZATION_LEVEL: "3"
+
+  # iPad och iPhone (Duo): samma sida, samma motor
+  SEQ4iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/Shared
+      - path: Sources/iOS
+      - path: Assets.xcassets
+      - path: ../Web
+        type: folder
+        buildPhase: resources
+      - path: ../Core/src
+        compilerFlags: ["-O3", "-Wno-unused-parameter", "-Wno-shorten-64-to-32"]
+      - path: ../External/seq3-core/src
+        compilerFlags: ["-O3", "-Wno-unused-parameter", "-Wno-shorten-64-to-32"]
+      - path: ../VERSION
+        buildPhase: resources
+    dependencies:
+      - sdk: AVFoundation.framework
+      - sdk: CoreMIDI.framework
+      - sdk: WebKit.framework
+    info:
+      path: Info-iOS.plist
+      properties:
+        CFBundleDisplayName: SEQ.4
+        CFBundleName: BLONDA SEQ.4
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        ITSAppUsesNonExemptEncryption: false
+        UIBackgroundModes: [audio]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UILaunchScreen: { UIColorName: Launch }
+        UIRequiresFullScreen: false
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: BLONDA SEQ.4 project
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [se.blonda.seq4.project]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: se.blonda.seq4.project
+            UTTypeDescription: BLONDA SEQ.4 project
+            UTTypeConformsTo: [public.json]
+            UTTypeTagSpecification:
+              public.filename-extension: [seq4]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: se.blonda.seq4
+        PRODUCT_NAME: BLONDA SEQ.4
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        PROVISIONING_PROFILE_SPECIFIER: $(PROFIL_APP)
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Shared/SEQ4-Bridging-Header.h
+        HEADER_SEARCH_PATHS: ["$(PROJECT_DIR)/../Core/include", "$(PROJECT_DIR)/../External/seq3-core/include", "$(PROJECT_DIR)/../External/blonda-master/core"]
+        OTHER_LDFLAGS: -lc++
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GCC_OPTIMIZATION_LEVEL: "3"

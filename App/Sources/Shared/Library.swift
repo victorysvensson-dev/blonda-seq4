@@ -15,15 +15,25 @@ final class Library {
     private var scoped = false
     let selfTest = ProcessInfo.processInfo.arguments.contains("-selftest")
 
+    #if os(macOS)
+    private static let bookmarkOptions: URL.BookmarkCreationOptions = [.withSecurityScope], resolveOptions: URL.BookmarkResolutionOptions = [.withSecurityScope]
+    #else
+    private static let bookmarkOptions: URL.BookmarkCreationOptions = [], resolveOptions: URL.BookmarkResolutionOptions = []
+    #endif
     init() {
+        #if os(macOS)
         root = fm.urls(for: .musicDirectory, in: .userDomainMask)[0].resolvingSymlinksInPath().appendingPathComponent("BLONDA SOUNDS", isDirectory: true)
+        #else
+        // iPad/iPhone: ingen standardmapp går att nå (SOUNDS egen mapp är låst för andra appar); man väljer sin mapp i iCloud Drive en gång
+        root = fm.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("BLONDA SOUNDS", isDirectory: true)
+        #endif
         if selfTest { root = fm.temporaryDirectory.appendingPathComponent("seq4 selftest library", isDirectory: true); try? fm.removeItem(at: root); SelfTestLibrary.make(in: root) }
         else if let d = UserDefaults.standard.data(forKey: Library.key) {
             var stale = false
-            if let u = try? URL(resolvingBookmarkData: d, options: [.withSecurityScope], relativeTo: nil, bookmarkDataIsStale: &stale) { root = u; scoped = u.startAccessingSecurityScopedResource(); if stale { remember(u) } }
+            if let u = try? URL(resolvingBookmarkData: d, options: Library.resolveOptions, relativeTo: nil, bookmarkDataIsStale: &stale) { root = u; scoped = u.startAccessingSecurityScopedResource(); if stale { remember(u) } }
         }
     }
-    private func remember(_ u: URL) { if let d = try? u.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil) { UserDefaults.standard.set(d, forKey: Library.key) } }
+    private func remember(_ u: URL) { if let d = try? u.bookmarkData(options: Library.bookmarkOptions, includingResourceValuesForKeys: nil, relativeTo: nil) { UserDefaults.standard.set(d, forKey: Library.key) } }
     var exists: Bool { fm.fileExists(atPath: root.appendingPathComponent("_Library/sounds").path) }
 
     /// byter mapp (den valda, eller "BLONDA SOUNDS" i den om biblioteket ligger där)

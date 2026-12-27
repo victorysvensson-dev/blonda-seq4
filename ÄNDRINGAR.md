@@ -7,3 +7,4 @@ stems. 113 motortester + trådtest (ASan/TSan). Mac-appen: sidan i MASTER/SOUNDS
 tangenter ZXCV/ASDF/QWER/1234, MIDI in (toner 36–51), projekt (.seq4) spara/öppna, export, ångra, mörkt och ljust tema, självtest.
 2026-12-27 · 0.1.1 · Tangenterna som på ett tangentbord: ZXCV = pads 1–4, 1234 = pads 13–16. Ångra fungerar direkt efter nytt/öppnat projekt. Självtestet sparar under projektets namn.
 2026-12-27 · 0.1.2 · Stegrutnätet och versionsprickarna ritas som DOM/SVG i stället för canvas (canvas blev tomt i WebKit utan GPU). Layouten ryms i 1024 px. Tempo- och swingrattarna överlappar inte längre sina värden.
+2026-12-27 · 0.2.0 · iPad och iPhone Duo: samma sida och motor i en iOS-app (mål SEQ4iOS), kompakt läge med flikar längst ner, PLAY-vyn med pads bredvid stegen på tvären och pads över stegen på höjden; biblioteket väljs i Filer (iCloud Drive). CI testar i iPad- och iPhone Duo-simulatorn och laddar upp till TestFlight.

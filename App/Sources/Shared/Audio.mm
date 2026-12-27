@@ -1,6 +1,7 @@
 // BLONDA SEQ.4 – ljudbryggan (se Audio.h)
 #import "Audio.h"
 #import <AVFoundation/AVFoundation.h>
+#import <TargetConditionals.h>
 
 @implementation BLONDAAudio {
     AVAudioEngine* _av;
@@ -21,6 +22,12 @@
 
 - (NSString*)start {
     if (_running) return nil;
+#if TARGET_OS_IPHONE
+    AVAudioSession* ses = [AVAudioSession sharedInstance]; NSError* se = nil;
+    [ses setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:&se];
+    [ses setPreferredSampleRate:48000 error:nil]; [ses setPreferredIOBufferDuration:0.005 error:nil];
+    [ses setActive:YES error:&se];
+#endif
     _av = [[AVAudioEngine alloc] init];
     AVAudioFormat* out = [_av.outputNode outputFormatForBus:0];
     _sr = out.sampleRate > 1000 ? out.sampleRate : 48000;

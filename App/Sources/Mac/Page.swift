@@ -2,7 +2,8 @@
 import AppKit
 import WebKit
 
-final class Page: NSViewController, WKUIDelegate {
+final class Page: NSViewController, WKUIDelegate, Platform {
+    let name = "mac"
     let host = Host()
     private(set) var web: WKWebView!
     override func loadView() {

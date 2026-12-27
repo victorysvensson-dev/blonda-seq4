@@ -345,9 +345,13 @@
   // ---------------------------------------------------------------------------------------- transport, mätare
   const ratBpm = ratt({ namn: "BPM", min: 40, max: 240, std: 120, txt: (v) => v.toFixed(1) }, () => S.P ? S.P.bpm : 120, (v) => { S.P.bpm = Math.round(v * 10) / 10; E.bpm(S.P.bpm); skickaRack(S.g); skickaRack(-1); $("#bpmTxt").textContent = S.P.bpm.toFixed(0); });
   const ratSwing = ratt({ namn: "SWING", min: 0, max: 1, std: 0, txt: (v) => (50 + v * 25).toFixed(0) + " %" }, () => S.P ? S.P.swing : 0, (v) => { S.P.swing = v; E.swing(v); });
-  $("#rBpm").replaceWith(ratBpm); $("#rSwing").replaceWith(ratSwing);
+  $("#rBpm").replaceWith(ratBpm); $("#rSwing").replaceWith(ratSwing); ratSwing.id = "rSwingWrap";
   function spela(on) { S.playing = on; document.body.classList.toggle("spelar", on); if (on) E.play(); else { E.stop(); S.phase = 0; } ritaGrid(); }
-  $("#play").onclick = () => spela(!S.playing);
+  $("#play").onclick = () => spela(!S.playing); $("#play2").onclick = () => spela(!S.playing);
+  // flikarna (kompakt läge): en vy i taget
+  function sattFlik(f) { document.documentElement.dataset.flik = f; $$("#flikar button[data-flik]").forEach((b) => b.classList.toggle("on", b.dataset.flik === f)); if (f === "mitt") ritaGrid(); }
+  $$("#flikar button[data-flik]").forEach((b) => (b.onclick = () => sattFlik(b.dataset.flik)));
+  window.__sattFlik = sattFlik;
   function ritaMatare() {
     const c = $("#matare"), [g, w, h] = duk(c); g.clearRect(0, 0, w, h);
     const ink = farg("--ink"), a = farg("--a"), svag = farg("--svag"), mute = farg("--mute"), m = S.meters;
@@ -372,7 +376,7 @@
         const spelade = S.playing; S.playing = r.m[13] > 0.5; S.phase = r.m[14]; S.bpmNu = r.m[15];
         if (spelade !== S.playing) document.body.classList.toggle("spelar", S.playing);
         (r.h || []).forEach((mask, gi) => { if (mask) { S.hitMask[gi] |= mask; for (let p = 0; p < 16; p++) if (mask & (1 << p)) lys(gi, p); } });
-        const n = PT().bars * 16, st = Math.floor(S.phase) % n; $("#pos").textContent = S.playing ? Math.floor(S.phase / 16) + 1 + "." + (Math.floor(st / 4) % 4 + 1) : "1.1";
+        const n = PT().bars * 16, st = Math.floor(S.phase) % n; $("#pos").textContent = $("#fpos").textContent = S.playing ? Math.floor(S.phase / 16) + 1 + "." + (Math.floor(st / 4) % 4 + 1) : "1.1";
         ritaGrid(); ritaMatare();
         $$("#grupper .grp").forEach((b, i) => { const bar = b.querySelector("i b"); if (bar) bar.style.height = (klamp(1 + (20 * Math.log10(Math.max(1e-5, S.peaks[i]))) / 60, 0, 1) * 100).toFixed(0) + "%"; });
         window.__pulser++;

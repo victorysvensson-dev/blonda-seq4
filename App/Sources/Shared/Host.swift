@@ -1,13 +1,26 @@
 // BLONDA SEQ.4 – bryggan mellan sidan (Web/, serverad som seq4://app/) och datorn: motorn, biblioteket, filer.
 // Sidan äger projektet; motorn speglar det (se Core/include/blonda/seq4.hpp).
-import AppKit
 import Foundation
 import WebKit
 import UniformTypeIdentifiers
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+
+/// Det som skiljer Mac och iPad/iPhone åt, bakom samma sida.
+protocol Platform: AnyObject {
+    var name: String { get }
+    func pickFolder(message: String, done: @escaping (URL?) -> Void)
+    func openFile(types: [String], done: @escaping (URL?) -> Void)
+    func saveFile(name: String, types: [String], done: @escaping (URL?) -> Void)   // Mac: var; iPad: en kopia delas ut efteråt
+    func reveal(_ u: URL)
+}
 
 final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
     static let scheme = "seq4"
-    weak var page: Page?
+    weak var page: Platform?
     weak var web: WKWebView?
     let audio = BLONDAAudio()
     let lib = Library.shared
@@ -64,7 +77,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         switch cmd {
         case "info":
             let v = (try? String(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("VERSION"))) ?? "0.0.0"
-            reply(["version": v.trimmingCharacters(in: .whitespacesAndNewlines), "selftest": lib.selfTest, "latency": Int(bs4_latency(e)), "rate": audio.sampleRate, "platform": "mac"], nil)
+            reply(["version": v.trimmingCharacters(in: .whitespacesAndNewlines), "selftest": lib.selfTest, "latency": Int(bs4_latency(e)), "rate": audio.sampleRate, "platform": page?.name ?? "mac"], nil)
         case "audio.start":
             let err = audio.start(); reply(["ok": err == nil, "error": err ?? "", "rate": audio.sampleRate], nil)
         case "fx.defaults": if let c = bs4_fx_defaults() { reply(["json": String(cString: c)], nil); bs4_free(c) } else { reply(nil, "no defaults") }
@@ -137,7 +150,12 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         case "snapshot" where lib.selfTest:   // bara självtestet: en bild av sidan som webbvyn själv ritar den (skärmbilder i CI visar bara ett svart fönster)
             let path = str("path")
             web?.takeSnapshot(with: nil) { img, err in
-                guard let img, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) else { return reply(["ok": false, "error": err?.localizedDescription ?? "no image"], nil) }
+                #if os(macOS)
+                let png = img.flatMap { $0.tiffRepresentation }.flatMap { NSBitmapImageRep(data: $0) }?.representation(using: .png, properties: [:])
+                #else
+                let png = img?.pngData()
+                #endif
+                guard let png else { return reply(["ok": false, "error": err?.localizedDescription ?? "no image"], nil) }
                 do { try png.write(to: URL(fileURLWithPath: path)); print("SELFTEST-SNAPSHOT \(path)"); fflush(stdout); reply(["ok": true], nil) } catch { reply(["ok": false, "error": error.localizedDescription], nil) }
             }
         case "prefs.get": reply(["value": UserDefaults.standard.string(forKey: "p." + str("key")) ?? ""], nil)
