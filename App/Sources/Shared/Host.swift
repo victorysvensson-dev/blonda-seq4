@@ -104,6 +104,14 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
                     reply(["ok": true, "frames": d.L.count, "rate": d.rate, "stereo": d.R != nil], nil)
                 }
             }
+        case "sample.wave":   // vågformen som toppar (n värden 0..1) för padens bild
+            let id = str("id"), n = max(32, min(2000, Int(num("n", 400))))
+            work.async { [weak self] in
+                guard let self, let d = self.lib.decode(id: id) else { return DispatchQueue.main.async { reply(["ok": false], nil) } }
+                var out = [Float](repeating: 0, count: n); let len = d.L.count
+                if len > 0 { for i in 0..<n { let a = i * len / n, b = max(a + 1, (i + 1) * len / n); var pk: Float = 0; for j in a..<min(b, len) { pk = max(pk, abs(d.L[j])); if let r = d.R { pk = max(pk, abs(r[j])) } }; out[i] = pk } }
+                DispatchQueue.main.async { reply(["ok": true, "peaks": out, "dur": Double(len) / d.rate], nil) }
+            }
         case "sample.drop": bs4_sample_clear(e, str("id")); reply(nil, nil)
         // egna ljud: ta in en fil (väljare), släppt fil (bytes från sidan), spela in från ingången
         case "own.import":

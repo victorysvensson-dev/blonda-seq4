@@ -93,7 +93,7 @@ json::Value toJson(const Project& p) {
             po.at("sid") = Value::string_(d.sid); po.at("name") = Value::string_(d.name);
             po.at("level") = Value::number(d.level); po.at("pan") = Value::number(d.pan); po.at("tune") = Value::number(d.tune); po.at("decay") = Value::number(d.decay);
             po.at("attack") = Value::number(d.attack); po.at("tone") = Value::number(d.tone); po.at("mode") = Value::number(d.mode); po.at("choke") = Value::number(d.choke);
-            po.at("cut").type = Value::Bool; po.at("cut").b = d.cut; po.at("mute").type = Value::Bool; po.at("mute").b = d.mute;
+            po.at("cut").type = Value::Bool; po.at("cut").b = d.cut; po.at("mute").type = Value::Bool; po.at("mute").b = d.mute; po.at("start") = Value::number(d.start); po.at("end") = Value::number(d.end);
             pads.arr.push_back(po);
         }
         go.at("pads") = pads;
@@ -139,6 +139,7 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
             d.decay = clampf((float)po["decay"].numOr(1), 0, 1); d.attack = clampf((float)po["attack"].numOr(0), 0, 1); d.tone = clampf((float)po["tone"].numOr(0), -1, 1);
             d.mode = std::min(2, std::max(0, (int)po["mode"].numOr(0))); d.choke = std::min(4, std::max(0, (int)po["choke"].numOr(0)));
             d.cut = po["cut"].type == json::Value::Bool ? po["cut"].b : true; d.mute = po["mute"].numOr(0) > 0;
+            d.start = clampf((float)po["start"].numOr(0), 0, 1); d.end = clampf((float)po["end"].numOr(1), 0, 1);
             d.s = nullptr;
             if (!d.sid.empty() && sample) { auto sp = sample(d.sid); if (sp) { d.s = sp.get(); p.keep.push_back(sp); } }
         }
@@ -175,11 +176,13 @@ struct Voice {
     double pos = 0, rate = 1;
     float lv = 1, vel = 1, gl = .7f, gr = .7f;     // nivå (padens nivå × anslag), anslagets faktor, pan-vinster
     double attFrames = 0, endPos = 0;     // attack i utframes; var (i sampelframes) nedtoningen börjar (0 = ingen)
+    double regStart = 0, regEnd = 0;      // utsnittet i sampelframes (regEnd = där ljudet slutar)
     float env = 1, rel = 1, relCoef = 1;  // nedtoningens faktor per frame (1 = ingen)
     bool releasing = false, killing = false; float killCoef = 1;
     long long age = 0;
     float tone = 0, lpc = 0, hpc = 0, zl[2] = {0, 0}, zh[2] = {0, 0};   // tonfilter: enpoliga LP/HP, koefficienter
     long long frame = 0;                  // frames spelade (för attacken)
+    int delay = 0;                        // frames kvar tills ljudet börjar (slaget ligger senare i blocket)
 };
 
 struct ScheduledHit { bool on = false; int g = 0, p = 0; float vel = 1; long long at = 0; };
@@ -254,16 +257,18 @@ struct Engine::Impl {
         Voice& x = *v; x = Voice();
         x.on = true; x.s = d.s; x.g = g; x.p = p; x.choke = d.choke; x.mode = d.mode; x.age = age++;
         x.rate = std::pow(2.0, (d.tune + semis) / 12.0) * d.s->rate / sr;
-        x.pos = -offset * x.rate;   // negativ = börjar senare i blocket (räknas upp till 0 utan ljud)
+        const bool hela = d.end <= d.start + 1e-4f;
+        x.regStart = hela ? 0 : (double)d.start * d.s->frames; x.regEnd = hela ? d.s->frames : std::min<double>(d.s->frames, (double)d.end * d.s->frames);
+        x.pos = x.regStart; x.delay = offset;   // slaget ligger `offset` frames in i blocket
         x.vel = vel * vel * .85f + .15f;   // anslagskurva: 1 = fullt, 0 hörs ändå
         x.lv = d.level * x.vel;
         const float a = (d.pan + 1) * .25f * (float)kPiD; x.gl = std::cos(a) * 1.4142f; x.gr = std::sin(a) * 1.4142f;   // mitten = 1, kanten +3 dB
         x.attFrames = d.attack * d.attack * 2.0 * sr;
         x.tone = d.tone; toneCoefs(x);
         if (d.mode == 0 && d.decay < .999f) {
-            const double len = std::max(sr * .01 * x.rate, d.decay * d.decay * (double)d.s->frames);   // i sampelframes
+            const double len = std::max(sr * .01 * x.rate, d.decay * d.decay * (x.regEnd - x.regStart));   // i sampelframes, inom utsnittet
             const double tail = std::max(sr * .005 * x.rate, len * .3);
-            x.endPos = len - tail; x.relCoef = (float)std::exp(-5.0 * x.rate / tail);
+            x.endPos = x.regStart + len - tail; x.relCoef = (float)std::exp(-5.0 * x.rate / tail);
         }
         hits[g].fetch_or(1u << p, std::memory_order_relaxed);
     }
@@ -271,9 +276,10 @@ struct Engine::Impl {
     void renderVoice(Voice& v, int n) {
         float* L = gb[v.g][0]; float* R = gb[v.g][1];
         const SampleData* s = v.s; const int fr = s->frames; const float* sl = s->L.data(); const float* srr = s->R.empty() ? sl : s->R.data();
+        const double re = v.regEnd > 0 ? v.regEnd : fr;
         for (int i = 0; i < n; ++i) {
-            if (v.pos < 0) { v.pos += v.rate; continue; }
-            if (v.pos >= fr) { if (v.mode == 2 && !v.releasing && !v.killing) v.pos -= fr; else { v.on = false; return; } }
+            if (v.delay > 0) { --v.delay; continue; }
+            if (v.pos >= re) { if (v.mode == 2 && !v.releasing && !v.killing) v.pos -= (re - v.regStart); else { v.on = false; return; } }
             float l = hermiteAt(sl, fr, v.pos), r = hermiteAt(srr, fr, v.pos);
             // envelope
             float e = v.env;
@@ -289,7 +295,7 @@ struct Engine::Impl {
             v.pos += v.rate; ++v.frame;
             if (v.env < 1e-4f) { v.on = false; return; }
             // slutet på ett ljud utan nedtoning: de sista 64 framen tonas så att det inte knäpper
-            if (v.mode != 2 && v.pos > fr - 64 * v.rate && v.endPos <= 0 && !v.releasing && !v.killing) { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / 64.0); }
+            if (v.mode != 2 && v.pos > re - 64 * v.rate && v.endPos <= 0 && !v.releasing && !v.killing) { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / 64.0); }
         }
     }
 
@@ -345,6 +351,7 @@ struct Engine::Impl {
             case PkLevel: d.level = clampf(c.v, 0, 2); break; case PkPan: d.pan = clampf(c.v, -1, 1); break; case PkTune: d.tune = clampf(c.v, -24, 24); break;
             case PkDecay: d.decay = clampf(c.v, 0, 1); break; case PkAttack: d.attack = clampf(c.v, 0, 1); break; case PkTone: d.tone = clampf(c.v, -1, 1); break;
             case PkMode: d.mode = (int)clampf(c.v, 0, 2); break; case PkChoke: d.choke = (int)clampf(c.v, 0, 4); break; case PkCut: d.cut = c.v > 0; break; case PkMute: d.mute = c.v > 0; break;
+            case PkStart: d.start = clampf(c.v, 0, 1); break; case PkEnd: d.end = clampf(c.v, 0, 1); break;
             }
             // levande röster följer med (nivå, pan, ton), som i SEQ.3: en ratt ska höras på det som redan låter
             for (auto& v : voices) if (v.on && v.g == c.g && v.p == c.p) {

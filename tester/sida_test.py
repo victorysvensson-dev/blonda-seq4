@@ -23,7 +23,8 @@ def main():
             assert pg.locator("#pads .pad").count() == 16, "16 pads"
             assert pg.locator("#grupper .grp").count() == 8, "8 grupper"
             assert pg.locator("#patVal button").count() == 16, "16 mönster"
-            assert pg.locator("#padRattar .ratt").count() == 6, "sex padrattar"
+            assert pg.locator("#padRattar .ratt").count() == 8, "åtta padrattar"
+            assert pg.locator("#mix .strip").count() == 8, "åtta mixerremsor"
             # klicka runt: grupper, pads, mönster, takter, steg i rutnätet, fx, tema, scen
             for i in range(8): pg.locator("#grupper .grp").nth(i).click()
             pg.locator("#grupper .grp").nth(0).click()

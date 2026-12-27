@@ -170,6 +170,30 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 .fx .rattar .ratt { flex: 0 0 20%; }
 #grpRattar .ratt, #masterRattar .ratt { flex: 0 0 25%; }
 #matare { width: 100%; height: 86px; border-bottom: 1px solid var(--line); }
+/* vågformen med utsnittet (start/end) */
+#vag { position: relative; height: 72px; border-bottom: 1px solid var(--line); touch-action: none; cursor: col-resize; }
+#vag svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#vag .vf { fill: var(--ink); opacity: .55; }
+#vag .ut { fill: var(--bg); opacity: .72; }
+#vag .hl { stroke: var(--a); stroke-width: 2; }
+#vagTom { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); font-size: 8.5px; letter-spacing: .14em; text-align: center; padding: 0 16px; }
+#vag.har #vagTom { display: none; }
+/* mixern: åtta remsor */
+#mix { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.strip { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 2px 8px; border-right: 1px solid var(--line); min-width: 0; }
+.strip:last-child { border-right: 0; }
+.strip .n { font-size: 9px; letter-spacing: .14em; font-weight: 500; color: var(--mute); }
+.strip.on .n { color: var(--ink); }
+.strip .ratt { flex: none; width: 100%; max-width: none; gap: 2px; }
+.strip .ratt svg { width: 24px; height: 24px; }
+.strip .ratt .rv { font-size: 7.5px; } .strip .ratt .rn { display: none; }
+.strip .ms { display: flex; gap: 2px; }
+.strip .ms button { width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 7px; font-size: 7px; letter-spacing: 0; color: var(--mute); display: grid; place-items: center; }
+.strip .ms button.m.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.strip .ms button.s.on { background: var(--a); color: var(--a-ink); border-color: var(--a); }
+.strip .mt { width: 4px; height: 44px; background: var(--svag); position: relative; }
+.strip .mt b { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--ink); }
+.strip.on .mt b { background: var(--a); }
 
 /* ---------------------------------------------------------------- meny, besked */
 #popup { position: fixed; z-index: 20; background: var(--bg); border: 1px solid var(--ink); min-width: 200px; max-height: 80vh; overflow-y: auto; }

@@ -35,6 +35,7 @@ struct Pad {
     const SampleData* s = nullptr;   // ägs av projektets `keep` eller motorns sampelförråd; ljudtråden läser bara pekaren
     std::string name, sid;           // sid = ljudets id i SOUNDS-biblioteket
     float level = 1, pan = 0, tune = 0, decay = 1, attack = 0, tone = 0;   // level 0..2, pan −1..1, tune halvtoner ±24, decay 0..1 (1 = hela ljudet), attack s 0..1, tone −1..1 (LP/HP)
+    float start = 0, end = 1;   // utsnittet av ljudet (0..1 av längden); end <= start = hela
     int mode = 0;      // 0 one shot, 1 hold (släpps med paden), 2 loop
     int choke = 0;     // 0 = ingen, 1–4 = chokegrupp inom gruppen
     bool cut = true;   // nytt slag på samma pad tystar det förra
@@ -74,7 +75,7 @@ struct Cmd {
     double at = 0;                   // Hit: motorns tid i frames då slaget ska ske (0 = nu)
     const void* ptr = nullptr;       // PadSample: SampleData* (UI-tråden håller det vid liv, se Engine::keepSample)
 };
-enum PadKey { PkLevel, PkPan, PkTune, PkDecay, PkAttack, PkTone, PkMode, PkChoke, PkCut, PkMute };
+enum PadKey { PkLevel, PkPan, PkTune, PkDecay, PkAttack, PkTone, PkMode, PkChoke, PkCut, PkMute, PkStart, PkEnd };
 enum GroupKey { GkLevel, GkPan, GkMute, GkSolo };
 enum MasterKey { MkLevel, MkLimiter, MkCeiling, MkIn };
 

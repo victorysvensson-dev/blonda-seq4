@@ -7,7 +7,7 @@
   const klamp = (v, a, b) => Math.min(b, Math.max(a, v)), nm = (v, d) => (v == null || isNaN(+v) ? d : +v);
   const H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.seq4;
   // bryggan: i en vanlig webbläsare (sidtestet i CI) svarar en låtsasbrygga så att sidan går att rita och klicka i
-  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }), "own.record": () => ({ ok: false, error: "no input in the browser" }) };
+  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }), "own.record": () => ({ ok: false, error: "no input in the browser" }), "sample.wave": () => ({ ok: true, peaks: Array.from({ length: 300 }, (_, i) => Math.abs(Math.sin(i / 9)) * Math.exp(-i / 120)), dur: 1 }) };
   const nat = (cmd, o) => H ? H.postMessage(Object.assign({ cmd }, o || {})) : Promise.resolve(fake[cmd] ? fake[cmd](o || {}) : null);
   window.__nat = nat;
 
@@ -16,7 +16,7 @@
   const ORD = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3], KEYS = "1234QWERASDFZXCV";   // KEYS i samma ordning som ORD (DOM-ordning, pad 13 först): Z = pad 1
   const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), hitMask: new Array(8).fill(0), padLage: "pads", repeat: -1, rec: false, version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
   const PAD = () => S.P.g[S.g].pads[S.pad], GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur];
-  const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false });
+  const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false, start: 0, end: 1 });
   const newPat = () => ({ bars: 1, g: Array.from({ length: PADS }, () => new Array(128).fill(0)) });
   const newGroup = (i) => ({ name: "", pads: Array.from({ length: PADS }, newPad), pat: Array.from({ length: PATS }, newPat), cur: 0, level: 1, pan: 0, mute: false, solo: false, rack: [] });
   const newProject = () => ({ name: "Untitled", bpm: 120, swing: 0, g: Array.from({ length: G }, (_, i) => newGroup(i)), scenes: [{ name: "1", pat: new Array(G).fill(0) }], song: [], songOn: false, master: [], masterLevel: 1, limiter: true, ceiling: -1, limIn: 0 });
@@ -25,7 +25,7 @@
   function toJson(P) {
     return JSON.stringify({ v: 1, name: P.name, bpm: P.bpm, swing: P.swing,
       groups: P.g.map((g) => ({ name: g.name, level: g.level, pan: g.pan, mute: g.mute, solo: g.solo, cur: g.cur, rack: g.rack,
-        pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute })),
+        pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute, start: p.start, end: p.end })),
         patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) r.push([s, row[s][0], row[s][1] || 0]); if (r.length) steps[pi] = r; }); return { bars: pt.bars, steps }; }) })),
       scenes: P.scenes, song: P.song, songOn: P.songOn, master: { rack: P.master, level: P.masterLevel, limiter: P.limiter, ceiling: P.ceiling, in: P.limIn } });
   }
@@ -34,7 +34,7 @@
     P.name = o.name || "Untitled"; P.bpm = klamp(nm(o.bpm, 120), 20, 300); P.swing = klamp(nm(o.swing, 0), 0, 1);
     (o.groups || []).slice(0, G).forEach((go, gi) => {
       const g = P.g[gi]; g.name = go.name || ""; g.level = klamp(nm(go.level, 1), 0, 2); g.pan = klamp(nm(go.pan, 0), -1, 1); g.mute = !!go.mute; g.solo = !!go.solo; g.cur = klamp(go.cur | 0, 0, PATS - 1); g.rack = Array.isArray(go.rack) ? go.rack : [];
-      (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute }); });
+      (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute, start: klamp(nm(po.start, 0), 0, 1), end: klamp(nm(po.end, 1), 0, 1) }); });
       (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50)]; } } });
     });
     if (Array.isArray(o.scenes) && o.scenes.length) P.scenes = o.scenes.map((s, i) => ({ name: s.name || String(i + 1), pat: Array.from({ length: G }, (_, k) => klamp((s.pat || [])[k] | 0, 0, PATS - 1)) }));
@@ -57,7 +57,7 @@
     pad: (g, p, id) => nat("engine.pad", { g, p, id }),
     load: async () => { await loadSamples(S.P); const r = await nat("engine.load", { json: toJson(S.P) }); if (!r || !r.ok) toast("The engine could not load the project"); },
   };
-  const PK = { level: 0, pan: 1, tune: 2, decay: 3, attack: 4, tone: 5, mode: 6, choke: 7, cut: 8, mute: 9 }, GK = { level: 0, pan: 1, mute: 2, solo: 3 }, MK = { level: 0, limiter: 1, ceiling: 2, in: 3 };
+  const PK = { level: 0, pan: 1, tune: 2, decay: 3, attack: 4, tone: 5, mode: 6, choke: 7, cut: 8, mute: 9, start: 10, end: 11 }, GK = { level: 0, pan: 1, mute: 2, solo: 3 }, MK = { level: 0, limiter: 1, ceiling: 2, in: 3 };
   async function loadSamples(P) {
     const ids = new Set(); P.g.forEach((g) => g.pads.forEach((p) => { if (p.sid) ids.add(p.sid); }));
     await Promise.all([...ids].map(loadSample));
@@ -319,19 +319,58 @@
     const p = PAD(), g = GR();
     $("#padTitel").textContent = "PAD " + (S.pad + 1) + (p.name ? " \u00b7 " + p.name.toUpperCase() : ""); $("#padLjud").textContent = p.sid ? "" : "EMPTY";
     const W = $("#padRattar"); W.innerHTML = ""; panel.pad = [];
-    const defs = [["level", { namn: "LEVEL", ...lvl }], ["pan", { namn: "PAN", ...pan }], ["tune", { namn: "TUNE", min: -24, max: 24, std: 0, enhet: "st" }], ["decay", { namn: "DECAY", min: 0, max: 1, std: 1, enhet: "%" }], ["attack", { namn: "ATTACK", min: 0, max: 1, std: 0, enhet: "%" }], ["tone", { namn: "TONE", min: -1, max: 1, std: 0, txt: (v) => (Math.abs(v) < 0.005 ? "FLAT" : (v < 0 ? "LP " : "HP ") + Math.abs(v * 100).toFixed(0)) }]];
-    defs.forEach(([k, d]) => { const r = ratt(d, () => PAD()[k], (v) => { PAD()[k] = v; E.padParam(S.g, S.pad, PK[k], v); }); panel.pad.push(r); W.appendChild(r); });
+    const defs = [["level", { namn: "LEVEL", ...lvl }], ["pan", { namn: "PAN", ...pan }], ["tune", { namn: "TUNE", min: -24, max: 24, std: 0, enhet: "st" }], ["decay", { namn: "DECAY", min: 0, max: 1, std: 1, enhet: "%" }], ["attack", { namn: "ATTACK", min: 0, max: 1, std: 0, enhet: "%" }], ["tone", { namn: "TONE", min: -1, max: 1, std: 0, txt: (v) => (Math.abs(v) < 0.005 ? "FLAT" : (v < 0 ? "LP " : "HP ") + Math.abs(v * 100).toFixed(0)) }],
+      ["start", { namn: "START", min: 0, max: 1, std: 0, enhet: "%" }], ["end", { namn: "END", min: 0, max: 1, std: 1, enhet: "%" }]];
+    defs.forEach(([k, d]) => { const r = ratt(d, () => PAD()[k], (v) => { PAD()[k] = v; E.padParam(S.g, S.pad, PK[k], v); ritaVag(); }); panel.pad.push(r); W.appendChild(r); });
+    ritaVag(true);
     ritaVal();
     $("#grpTitel").textContent = "GROUP " + NAMES[S.g] + (g.name ? " \u00b7 " + g.name.toUpperCase() : "");
     const GW = $("#grpRattar"); GW.innerHTML = "";
     [["level", { namn: "LEVEL", ...lvl }], ["pan", { namn: "PAN", ...pan }]].forEach(([k, d]) => GW.appendChild(ratt(d, () => GR()[k], (v) => { GR()[k] = v; E.groupParam(S.g, GK[k], v); })));
     $("#gMute").classList.toggle("on", g.mute); $("#gSolo").classList.toggle("on", g.solo);
-    ritaFx();
+    ritaMix(); ritaFx();
     const MW = $("#masterRattar"); MW.innerHTML = "";
     MW.appendChild(ratt({ namn: "LEVEL", ...lvl }, () => S.P.masterLevel, (v) => { S.P.masterLevel = v; E.master(MK.level, v); }));
     MW.appendChild(ratt({ namn: "LIM IN", min: 0, max: 18, std: 0, enhet: "dB" }, () => S.P.limIn, (v) => { S.P.limIn = v; E.master(MK.in, v); }));
     MW.appendChild(ratt({ namn: "CEILING", min: -3, max: 0, std: -1, enhet: "dB" }, () => S.P.ceiling, (v) => { S.P.ceiling = v; E.master(MK.ceiling, v); }));
     $("#limOn").classList.toggle("on", S.P.limiter);
+  }
+  // vågformen: hämtas en gång per ljud; start/end dras i bilden (närmaste kant) eller med rattarna
+  const vagC = new Map();
+  async function ritaVag(ny) {
+    const p = PAD(), V = $("#vag"), svg = $("#vagS");
+    if (!p.sid) { V.classList.remove("har"); svg.innerHTML = ""; return; }
+    V.classList.add("har");
+    let pk = vagC.get(p.sid);
+    if (!pk) { const r = await nat("sample.wave", { id: p.sid, n: 300 }); if (!r || !r.ok || PAD().sid !== p.sid) return; pk = r.peaks; vagC.set(p.sid, pk); if (vagC.size > 64) vagC.delete(vagC.keys().next().value); }
+    const n = pk.length, W = 300, H = 72; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    let d = "M0 36 "; for (let i = 0; i < n; i++) d += `L${(i * W / n).toFixed(1)} ${(36 - pk[i] * 34).toFixed(1)} `; for (let i = n - 1; i >= 0; i--) d += `L${(i * W / n).toFixed(1)} ${(36 + pk[i] * 34).toFixed(1)} `; d += "Z";
+    const a = p.start * W, b = (p.end <= p.start + 1e-4 ? 1 : p.end) * W;
+    svg.innerHTML = `<path class="vf" d="${d}"/><rect class="ut" x="0" y="0" width="${a.toFixed(1)}" height="${H}"/><rect class="ut" x="${b.toFixed(1)}" y="0" width="${(W - b).toFixed(1)}" height="${H}"/><line class="hl" x1="${a.toFixed(1)}" y1="0" x2="${a.toFixed(1)}" y2="${H}"/><line class="hl" x1="${b.toFixed(1)}" y1="0" x2="${b.toFixed(1)}" y2="${H}"/>`;
+    void ny;
+  }
+  {
+    const V = $("#vag"); let vilken = null;
+    const pos = (e) => { const r = V.getBoundingClientRect(); return klamp((e.clientX - r.left) / r.width, 0, 1); };
+    V.onpointerdown = (e) => { const p = PAD(); if (!p.sid) return; e.preventDefault(); try { V.setPointerCapture(e.pointerId); } catch (x) {} const x = pos(e), en = p.end <= p.start + 1e-4 ? 1 : p.end; vilken = Math.abs(x - p.start) <= Math.abs(x - en) ? "start" : "end"; V.onpointermove(e); };
+    V.onpointermove = (e) => { if (!vilken) return; const p = PAD(), x = pos(e); if (vilken === "start") p.start = Math.min(x, (p.end || 1) - 0.005); else p.end = Math.max(x, p.start + 0.005); E.padParam(S.g, S.pad, PK[vilken], p[vilken]); panel.pad.forEach((r) => r.rita()); ritaVag(); };
+    V.onpointerup = (e) => { if (!vilken) return; vilken = null; try { V.releasePointerCapture(e.pointerId); } catch (x) {} changed(true); E.hit(S.g, S.pad, 1); };
+    V.ondblclick = () => { const p = PAD(); p.start = 0; p.end = 1; E.padParam(S.g, S.pad, PK.start, 0); E.padParam(S.g, S.pad, PK.end, 1); panel.pad.forEach((r) => r.rita()); ritaVag(); changed(true); };
+  }
+  // mixern: åtta remsor med nivå, pan, mute/solo och mätare
+  function ritaMix() {
+    const W = $("#mix"); W.innerHTML = "";
+    S.P.g.forEach((g, i) => {
+      const st = el("div", "strip" + (i === S.g ? " on" : "")); st.appendChild(el("div", "n", NAMES[i]));
+      st.appendChild(ratt({ namn: "LEVEL", ...lvl }, () => S.P.g[i].level, (v) => { S.P.g[i].level = v; E.groupParam(i, GK.level, v); }));
+      st.appendChild(ratt({ namn: "PAN", ...pan }, () => S.P.g[i].pan, (v) => { S.P.g[i].pan = v; E.groupParam(i, GK.pan, v); }));
+      const ms = el("div", "ms"), m = el("button", "m" + (g.mute ? " on" : ""), "M"), so = el("button", "s" + (g.solo ? " on" : ""), "S");
+      m.onclick = () => { g.mute = !g.mute; E.groupParam(i, GK.mute, g.mute); changed(true); ritaGrupper(); ritaPanel(); }; so.onclick = () => { g.solo = !g.solo; E.groupParam(i, GK.solo, g.solo); changed(true); ritaGrupper(); ritaPanel(); };
+      ms.appendChild(m); ms.appendChild(so); st.appendChild(ms);
+      const mt = el("div", "mt"); mt.appendChild(el("b")); st.appendChild(mt);
+      st.querySelector(".n").onclick = () => { S.g = i; ritaAllt(); };
+      W.appendChild(st);
+    });
   }
   function ritaVal() { const p = PAD(); $$("#mode button").forEach((b) => b.classList.toggle("on", +b.dataset.v === p.mode)); $$("#choke button").forEach((b) => b.classList.toggle("on", +b.dataset.v === p.choke)); $("#cut").classList.toggle("on", p.cut); $("#padMute").classList.toggle("on", p.mute); }
   $$("#mode button").forEach((b) => (b.onclick = () => sattPad("mode", +b.dataset.v)));
@@ -430,7 +469,9 @@
         (r.h || []).forEach((mask, gi) => { if (mask) { S.hitMask[gi] |= mask; for (let p = 0; p < 16; p++) if (mask & (1 << p)) lys(gi, p); } });
         const n = PT().bars * 16, st = Math.floor(S.phase) % n; $("#pos").textContent = $("#fpos").textContent = S.playing ? Math.floor(S.phase / 16) + 1 + "." + (Math.floor(st / 4) % 4 + 1) : "1.1";
         ritaGrid(); ritaMatare();
-        $$("#grupper .grp").forEach((b, i) => { const bar = b.querySelector("i b"); if (bar) bar.style.height = (klamp(1 + (20 * Math.log10(Math.max(1e-5, S.peaks[i]))) / 60, 0, 1) * 100).toFixed(0) + "%"; });
+        const hs = S.peaks.map((v) => (klamp(1 + (20 * Math.log10(Math.max(1e-5, v))) / 60, 0, 1) * 100).toFixed(0) + "%");
+        $$("#grupper .grp").forEach((b, i) => { const bar = b.querySelector("i b"); if (bar) bar.style.height = hs[i]; });
+        $$("#mix .strip .mt b").forEach((b, i) => { b.style.height = hs[i]; });
         window.__pulser++;
       }
       if (S.rec) { const ev = await nat("engine.events"); if (ev && ev.n > 0) { for (let i = 0; i < ev.n; i++) { const [g, p, pat, st, vel] = ev.ev.slice(i * 5, i * 5 + 5); S.P.g[g].pat[pat].g[p][st] = [vel, 0]; } changed(); if (S.playing) { ritaGrid(); ritaRader(); ritaPatRad(); } } }

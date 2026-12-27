@@ -231,6 +231,18 @@ int main() {
         CHECK(o.size() == 2 && o[0] == LAT + (long long)(STEP * 8) && o[1] == LAT + (long long)(STEP * 24), "song av: %zu slag, %lld", o.size(), o.size() ? o[0] : -1);
         bs4_destroy(e);
     }
+    // ---- 11. utsnitt (start/end) på en pad
+    {
+        bs4_engine* e = make(basic(padJson("t", "\"start\":0.5,\"end\":0.75").c_str()));   // tonen är 2 s: utsnitt 1,0–1,5 s
+        bs4_cmd(e, 4, 0, 2, 0, 0, 1, 0); play(e, L, R, (long long)(SR * 1.0)); 
+        CHECK(rms(L, 1000, 20000) > .2f, "utsnittet låter: %f", rms(L, 1000, 20000));
+        CHECK(rms(L, 26000, 48000) < 1e-3f, "utsnittet slutar efter 0,5 s: %f", rms(L, 26000, 48000));
+        // ändra live: start 0, end 0 (= hela) → hela 2 s
+        bs4_cmd(e, 9, 0, 2, 0, PkStart, 0, 0); bs4_cmd(e, 9, 0, 2, 0, PkEnd, 0, 0); bs4_cmd(e, 15, 0, 0, 0, 0, 0, 0); play(e, L, R, 600);
+        bs4_cmd(e, 4, 0, 2, 0, 0, 1, 0); play(e, L, R, (long long)(SR * 1.5)); CHECK(rms(L, 60000, 72000) > .2f, "hela ljudet låter vid 1,3 s: %f", rms(L, 60000, 72000));
+        char* js = bs4_project_json(e); json::Value v; CHECK(js && json::parse(js, v) && v["groups"][0]["pads"][2].has("start"), "start/end i JSON"); bs4_free(js);
+        bs4_destroy(e);
+    }
     std::printf("%d ok, %d fel\n", oks, fails);
     return fails ? 1 : 0;
 }
