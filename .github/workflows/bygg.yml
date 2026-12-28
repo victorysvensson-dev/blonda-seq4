@@ -259,7 +259,7 @@ jobs:
           BUILD=$(date -u +%Y%m%d%H%M); echo "BUILD=$BUILD" >> "$GITHUB_ENV"; brew install xcodegen; cd App && xcodegen
           PA=$(python3 -c "import json;print(json.load(open('$RUNNER_TEMP/sign/ids.json'))['profiler'][0]['namn'])")
           xcodebuild -project SEQ4.xcodeproj -scheme SEQ4iOS -configuration Release -destination 'generic/platform=iOS' -archivePath ../tf.xcarchive \
-            DEVELOPMENT_TEAM=$TEAM CODE_SIGN_IDENTITY="Apple Distribution" "PROFIL_APP=$PA" "OTHER_CODE_SIGN_FLAGS=--keychain $RUNNER_TEMP/ci.keychain-db" \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=$TEAM CODE_SIGN_IDENTITY="Apple Distribution" "PROFIL_APP=$PA" "OTHER_CODE_SIGN_FLAGS=--keychain $RUNNER_TEMP/ci.keychain-db" \
             CURRENT_PROJECT_VERSION=$BUILD MARKETING_VERSION=$(cat ../VERSION) archive > ../archive.log 2>&1 || { grep -E "error:" ../archive.log | sort -u | head; tail -20 ../archive.log; exit 1; }
       - name: Ladda upp till TestFlight
         if: steps.nyckel.outputs.finns == '1'
