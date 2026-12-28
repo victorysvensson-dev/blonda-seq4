@@ -18,3 +18,4 @@ tangenter ZXCV/ASDF/QWER/1234, MIDI in (toner 36–51), projekt (.seq4) spara/ö
 2026-12-27 · 0.9.0 · Smal skärm (hopfälld iPhone Duo): rutnätet visar en takt i taget med BAR-val som följer spelhuvudet; trängre rader, inget spill bakom flikarna.
 2026-12-27 · 0.10.0 · Fler synthar ur blonda-motor på grupperna: ONE, ORGEL, STAV, KÖR och SLÖJA bredvid BRIS (samma röstfördelning, fabriksljud per motor). 174 motortester.
 2026-12-27 · 0.10.1 · Rutnätets drag följer pekar-id i stället för pointer capture (självtestet i WebKit).
+2026-12-28 · 0.10.2 · Hopfälld iPhone Duo: pads/rutnät delar höjden med fr-enheter (WebKit räknade % fel så rutnätet hamnade bakom flikarna), versionen trycks inte ihop i huvudet, självtestet räknar bara den visade takten.

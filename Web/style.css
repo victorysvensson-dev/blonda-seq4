@@ -20,7 +20,7 @@ svg, canvas { display: block; }
 /* ---------------------------------------------------------------- huvud */
 header { display: flex; align-items: center; gap: 22px; padding: 0 20px; border-bottom: 1px solid var(--line); }
 .logo { font-size: 14px; letter-spacing: .62em; font-weight: 500; }
-#ver { height: 20px; width: 170px; color: var(--ink); }
+#ver { height: 20px; width: 170px; flex: none; color: var(--ink); }
 #transport { display: flex; align-items: center; gap: 16px; margin-left: 10px; }
 .rund { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--ink); display: grid; place-items: center; flex: none; }
 .rund .st { display: none; }
@@ -247,10 +247,13 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
   #gridRader .nm { font-size: 9px; }
   header { gap: 10px; padding: 0 10px; }
   .logo { font-size: 12px; letter-spacing: .5em; }
-  #ver { width: 140px; }
-  #transport { gap: 10px; margin-left: 0; }
+  #ver { width: 120px; }
+  #transport { gap: 8px; margin-left: 0; }
+  #rBpm .ratt .lt, #rBpm .enhet { display: none; }
+  #meny { padding: 0 10px; }
   #transport .rund, #tid { display: none; }
-  #arbete { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 44%) minmax(0, 1fr); }
+  #arbete { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 4fr) minmax(0, 5fr); }   /* fr, inte %: WebKit räknar % fel i obestämd höjd */
+  .pad { padding: 6px 6px 4px 8px; } .pad .nm { font-size: 9.5px; }
   #pads { border-right: 0; border-bottom: 1px solid var(--line); }
   #grupper .grp .nm, #grupper .grp i { display: none; }
   .grp { gap: 4px; font-size: 10px; letter-spacing: .1em; }

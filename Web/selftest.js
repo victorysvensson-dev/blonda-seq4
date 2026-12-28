@@ -120,7 +120,7 @@
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true })); await sov(500);
     T("ångra tar bort steget", S.P.g[0].pat[0].g[0].filter(Boolean).length === n0, S.P.g[0].pat[0].g[0].filter(Boolean).length + " mot " + n0);
     // ---- tonhöjd per steg: cmd-drag i rutnätet ger +7, syns i cellen och överlever JSON
-    { const GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur]; S.g = 0; GR().cur = 0; window.__ritaAllt(); const cel = $$("#gridRuta .gc").find((c) => c.classList.contains("on")); const ix = $$("#gridRuta .gc").indexOf(cel), n = PT().bars * 16, r = Math.floor(ix / n), st = ix % n;
+    { const GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur]; S.g = 0; GR().cur = 0; window.__ritaAllt(); const cel = $$("#gridRuta .gc").find((c) => c.classList.contains("on")); const gi = window.__gridInfo(), ix = $$("#gridRuta .gc").indexOf(cel), r = Math.floor(ix / gi.n), st = gi.off + ix % gi.n;
       const rc = cel.getBoundingClientRect(), x = rc.left + rc.width / 2, y = rc.top + rc.height / 2, ruta = $("#gridRuta");
       ruta.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerId: 7, metaKey: true, bubbles: true }));
       ruta.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y - 42, pointerId: 7, bubbles: true }));
@@ -137,7 +137,7 @@
     const p0 = window.__pulser; await sov(300); T("pulsen lever", window.__pulser > p0, window.__pulser - p0);
     // (getImageData går inte i WebKit utan GPU, så ritningen kontrolleras på storleken: dukarna följer sina rutor och rutnätet är brett nog att steg syns)
     const gr = $("#gridRuta").getBoundingClientRect();
-    T("stegen ritade i rutnätet", $$("#gridRuta .gc.on").length === S.P.g[0].pat[0].g.reduce((a, row) => a + row.filter(Boolean).length, 0), $$("#gridRuta .gc.on").length);
+    { const gi = window.__gridInfo(); T("stegen ritade i rutnätet", $$("#gridRuta .gc.on").length === S.P.g[0].pat[0].g.reduce((a, row) => a + row.slice(gi.off, gi.off + gi.n).filter(Boolean).length, 0), $$("#gridRuta .gc.on").length); }
     T("rutnätet brett nog för stegen", gr.width / (S.P.g[0].pat[0].bars * 16) >= 5, gr.width);
     T("versionen ritad", $$("#ver circle").length > 100 && $("#ver").getBoundingClientRect().width >= 100);
     T("inga emojis i sidan", !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.body.innerText));
