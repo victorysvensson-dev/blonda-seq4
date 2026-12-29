@@ -77,7 +77,9 @@
   // ---------------------------------------------------------------------------------------- ändringar, ångra
   let undoT = 0, lastSnap = "";
   function snapshot() { const j = toJson(S.P); if (j === lastSnap) return; S.undo.push(lastSnap || j); if (S.undo.length > 60) S.undo.shift(); S.redo = []; lastSnap = j; }
-  function changed(now) { S.dirty = true; $("#titel").classList.add("andrad"); clearTimeout(undoT); if (now) snapshot(); else undoT = setTimeout(snapshot, 400); }
+  function changed(now) { S.dirty = true; $("#titel").classList.add("andrad"); clearTimeout(undoT); if (now) snapshot(); else undoT = setTimeout(snapshot, 400); clearTimeout(autoT); autoT = setTimeout(autospara, 1500); }
+  // autospar till appens egen mapp (inte projektfilen): återställs vid nästa start om appen stängdes med osparade ändringar
+  let autoT = 0; function autospara() { if (!S.dirty || S.info.selftest) return; nat("project.autosave", { json: toJson(S.P), path: S.path, name: S.P.name }); }
   async function restore(j) { if (!j) return; S.P = fromJson(j); lastSnap = j; S.g = klamp(S.g, 0, G - 1); await E.load(); ritaAllt(); }
   async function undo() { clearTimeout(undoT); snapshot(); const j = S.undo.pop(); if (!j || j === lastSnap) { if (S.undo.length) { S.redo.push(lastSnap); await restore(S.undo.pop()); } return; } S.redo.push(lastSnap); await restore(j); }
   async function redo() { const j = S.redo.pop(); if (!j) return; S.undo.push(lastSnap); await restore(j); }
@@ -574,7 +576,8 @@
   // ---------------------------------------------------------------------------------------- projekt: nytt, öppna, spara, export
   async function nytt() { if (S.dirty && !confirm("Discard the changes to \u201c" + S.P.name + "\u201d?")) return; S.P = newProject(); S.path = ""; S.g = 0; S.pad = 0; S.scen = -1; S.dirty = false; S.undo = []; S.redo = []; lastSnap = toJson(S.P); $("#titel").classList.remove("andrad"); spela(false); await E.load(); ritaAllt(); }
   async function oppna(r) { if (!r || !r.ok) return; try { S.P = fromJson(r.json); } catch (e) { return toast("Could not read the project: " + e.message); } S.path = r.path || ""; S.P.name = r.name || S.P.name; S.g = 0; S.pad = 0; S.scen = -1; S.dirty = false; S.undo = []; S.redo = []; lastSnap = toJson(S.P); $("#titel").classList.remove("andrad"); spela(false); await E.load(); ritaAllt(); nat("prefs.set", { key: "last", value: S.path }); }
-  async function spara(som) { const r = await nat("project.save", { json: toJson(S.P), name: S.P.name, as: !!som || !S.path }); if (r && r.ok) { S.path = r.path; if (r.name && r.name !== S.P.name) { S.P.name = r.name; } S.dirty = false; $("#titel").classList.remove("andrad"); ritaTitel(); toast("Saved"); nat("prefs.set", { key: "last", value: S.path }); } }
+  window.addEventListener("pagehide", autospara);
+  async function spara(som) { const r = await nat("project.save", { json: toJson(S.P), name: S.P.name, as: !!som || !S.path }); if (r && r.ok) { S.path = r.path; if (r.name && r.name !== S.P.name) { S.P.name = r.name; } S.dirty = false; $("#titel").classList.remove("andrad"); ritaTitel(); toast("Saved"); nat("prefs.set", { key: "last", value: S.path }); clearTimeout(autoT); nat("project.autosave.clear"); } }
   async function exportera(stems) { const bars = Math.max(...S.P.g.map((g) => g.pat[g.cur].bars)); const n = prompt("Bars to export (the patterns playing now, looped):", String(bars * 4)); if (!n) return; toast("Rendering\u2026"); const r = await nat("render", { json: toJson(S.P), bars: klamp(+n || 4, 1, 256), stems: !!stems, name: S.P.name }); toast(r && r.ok ? "Exported " + r.path : "Export failed"); }
   window.seq4Menu = (v) => ({ new: nytt, open: async () => oppna(await nat("project.open")), save: () => spara(false), saveas: () => spara(true), export: () => exportera(false), library: valjMapp, undo, redo })[v]?.();
   window.seq4Open = async (path) => oppna(await nat("project.read", { path }));
@@ -623,6 +626,7 @@
     await E.load(); lastSnap = toJson(S.P);
     const last = (await nat("prefs.get", { key: "last" })) || {};
     if (last.value && !info.selftest) { const r = await nat("project.read", { path: last.value }); if (r && r.ok) await oppna(r); }
+    if (!info.selftest) { const a = await nat("project.autosave.read"); if (a && a.ok && a.json) { await oppna({ ok: true, json: a.json, path: a.path, name: a.name }); S.dirty = true; $("#titel").classList.add("andrad"); ritaTitel(); toast("Restored unsaved changes"); } }
     if (info.selftest) { const s = document.createElement("script"); s.src = "selftest.js"; document.body.appendChild(s); }
     document.documentElement.classList.add("klar");
   })();

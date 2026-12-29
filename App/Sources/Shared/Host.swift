@@ -173,6 +173,14 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
             if let u = currentFile, !asNew { write(u) }
             else { page?.saveFile(name: (str("name").isEmpty ? "Untitled" : str("name")) + ".seq4", types: ["seq4"]) { u in if let u { write(u) } else { reply(["ok": false], nil) } } }
         case "project.recent": reply(["path": UserDefaults.standard.string(forKey: "recent") ?? ""], nil)
+        // Autospar: sidan skickar projektet efter varje ändring; det ligger i appens egen mapp (inte i projektfilen) och återställs vid nästa start
+        // om appen stängdes med osparade ändringar (iOS dödar appar i bakgrunden). Sparas projektet riktigt tas autosparet bort.
+        case "project.autosave":
+            let u = autosaveURL(); let d: [String: Any] = ["json": str("json"), "path": str("path"), "name": str("name"), "time": Date().timeIntervalSince1970]
+            if let b = try? JSONSerialization.data(withJSONObject: d) { try? b.write(to: u, options: .atomic) }; reply(["ok": true], nil)
+        case "project.autosave.read":
+            if let b = try? Data(contentsOf: autosaveURL()), let d = try? JSONSerialization.jsonObject(with: b) as? [String: Any] { reply(["ok": true, "json": d["json"] ?? "", "path": d["path"] ?? "", "name": d["name"] ?? ""], nil) } else { reply(["ok": false], nil) }
+        case "project.autosave.clear": try? FileManager.default.removeItem(at: autosaveURL()); reply(["ok": true], nil)
         case "render":
             let json = str("json"), bars = Int32(num("bars", 4)), stems = (o["stems"] as? Bool) ?? false
             page?.saveFile(name: (str("name").isEmpty ? "Untitled" : str("name")) + ".wav", types: ["wav"]) { [weak self] u in
@@ -209,4 +217,8 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         }
     }
     private func recent(_ u: URL) { UserDefaults.standard.set(u.path, forKey: "recent") }
+    private func autosaveURL() -> URL {
+        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("BLONDA SEQ.4", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true); return d.appendingPathComponent("autosave.json")
+    }
 }
