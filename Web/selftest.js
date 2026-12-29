@@ -123,6 +123,14 @@
       T("låtens tidslinje ritas", $$("#arrTid .del").length === S.P.song.length && $("#arrTid .ny"));
       const rader = $$("#lista .lj"); if (rader.length > 1) { rader[0].click(); await sov(50); S.libFokus = true; document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })); await sov(100); T("pil ner bläddrar i biblioteket", S.sel === rader[1].dataset.id && rader[1].classList.contains("on") && rader[1].classList.contains("spelar"), S.sel); nat("sample.preview.stop"); S.libFokus = false; }
       window.__vvZoom(0.5, 0.5); T("vågformen zoomar", $("#vag").classList.contains("zoomad") || !GR().pads[S.pad].sid); $("#vagFit").click(); }
+    // sample-editorn: REVERSE ger ett nytt eget ljud på paden vars toppar är de gamla baklänges; TRUNCATE med utsnitt 25–75 % ger ungefär halva längden
+    { const GR = () => S.P.g[S.g]; S.g = 0; const pi = GR().pads.findIndex((p) => p.sid); if (pi >= 0) { S.pad = pi; window.__ritaAllt(); const p = GR().pads[pi], sid0 = p.sid;
+        const w0 = await nat("sample.wave", { id: sid0, n: 64 }); $('#editRad [data-op="reverse"]').click(); for (let i = 0; i < 60 && p.sid === sid0; i++) await sov(100);
+        T("REVERSE ger nytt ljud på paden", p.sid !== sid0 && p.sid.startsWith("local:"), p.sid);
+        const w1 = await nat("sample.wave", { id: p.sid, n: 64 }); let d = 0; for (let i = 0; i < 64; i++) d += Math.abs(w0.peaks[i] - w1.peaks[63 - i]); T("det nya ljudet är baklänges", w1.ok && d < 1.5, d.toFixed(3));
+        p.start = 0.25; p.end = 0.75; const sid1 = p.sid; $('#editRad [data-op="truncate"]').click(); for (let i = 0; i < 60 && p.sid === sid1; i++) await sov(100);
+        const w2 = await nat("sample.wave", { id: p.sid, n: 8 }); T("TRUNCATE ger halva längden", p.sid !== sid1 && w2.ok && Math.abs(w2.dur / w1.dur - 0.5) < 0.05 && p.start === 0 && p.end === 1, w2.dur + " / " + w1.dur);
+        await nat("own.remove", { id: p.sid }); await nat("own.remove", { id: sid1 }); p.sid = sid0; p.start = 0; p.end = 1; await E.pad(S.g, pi, sid0); await window.__laddaLib(); } }
     // autospar: skrivs, läses tillbaka, tas bort (värden genom bryggan; själva utlösningen är avstängd i självtestet)
     { await nat("project.autosave", { json: "{\"x\":1}", path: "/tmp/p.seq4", name: "P" }); const a = await nat("project.autosave.read"); T("autospar läses tillbaka", a && a.ok && a.json === "{\"x\":1}" && a.name === "P", JSON.stringify(a));
       await nat("project.autosave.clear"); const b = await nat("project.autosave.read"); T("autospar borttaget", b && !b.ok); }

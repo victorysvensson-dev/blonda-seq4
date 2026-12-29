@@ -90,6 +90,31 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
             }
         case "lib.reveal": page?.reveal(lib.root); reply(nil, nil)
         // förlyssning (som SOUNDS: klick i listan spelar ljudet) – går utanför motorn, direkt till utgången
+        // sample-editorn: en operation på ljudet (hela eller utsnittet start..end 0..1) → nytt eget ljud i SEQ.4-mappen (SOUNDS-biblioteket rörs aldrig)
+        case "sample.process":
+            let id = str("id"), op = str("op"), a = max(0.0, min(1.0, num("start", 0))), b0 = num("end", 1), namn = str("name")
+            work.async { [weak self] in
+                guard let self, let d = self.lib.decode(id: id) else { return DispatchQueue.main.async { reply(["ok": false, "error": "could not read the sound"], nil) } }
+                var L = d.L, R = d.R; let n = L.count; let b = b0 <= a + 1e-4 ? 1.0 : min(1.0, b0)
+                let i0 = max(0, min(n - 1, Int(Double(n) * a))), i1 = max(i0 + 1, min(n, Int(Double(n) * b)))
+                func each(_ f: (inout [Float]) -> Void) { f(&L); if R != nil { f(&R!) } }
+                switch op {
+                case "truncate": each { $0 = Array($0[i0..<i1]) }
+                case "normalize": var pk: Float = 0; for v in L { pk = max(pk, abs(v)) }; if let r = R { for v in r { pk = max(pk, abs(v)) } }; if pk > 0 { let k = 0.966 / pk; each { for i in 0..<$0.count { $0[i] *= k } } }
+                case "reverse": each { $0.reverse() }
+                case "fadein": each { for i in i0..<i1 { $0[i] *= Float(i - i0) / Float(max(1, i1 - i0)) } }
+                case "fadeout": each { for i in i0..<i1 { $0[i] *= 1 - Float(i - i0) / Float(max(1, i1 - i0)) } }
+                case "silence": each { for i in i0..<i1 { $0[i] = 0 } }
+                default: break
+                }
+                // 32-bitars flyttals-WAV
+                let ch = R == nil ? 1 : 2, frames = L.count, dataBytes = frames * ch * 4
+                var w = Data(); func u32(_ v: UInt32) { var x = v.littleEndian; w.append(Data(bytes: &x, count: 4)) }; func u16(_ v: UInt16) { var x = v.littleEndian; w.append(Data(bytes: &x, count: 2)) }
+                w.append("RIFF".data(using: .ascii)!); u32(UInt32(36 + dataBytes)); w.append("WAVE".data(using: .ascii)!); w.append("fmt ".data(using: .ascii)!); u32(16); u16(3); u16(UInt16(ch)); u32(UInt32(d.rate)); u32(UInt32(d.rate) * UInt32(ch) * 4); u16(UInt16(ch * 4)); u16(32); w.append("data".data(using: .ascii)!); u32(UInt32(dataBytes))
+                var inter = [Float](repeating: 0, count: frames * ch); for i in 0..<frames { inter[i * ch] = L[i]; if ch == 2 { inter[i * ch + 1] = R![i] } }
+                inter.withUnsafeBufferPointer { w.append(Data(buffer: $0)) }
+                DispatchQueue.main.async { if let o = Sampler.shared.importData(w, name: namn.isEmpty ? "Edit" : namn) { reply(["ok": true, "sound": o], nil) } else { reply(["ok": false, "error": "could not save"], nil) } }
+            }
         case "sample.preview":
             preview?.stop(); preview = nil
             if let u = lib.url(id: str("id")), let p = try? AVAudioPlayer(contentsOf: u) { preview = p; p.volume = 0.8; p.play(); reply(["ok": true, "dur": p.duration], nil) } else { reply(["ok": false], nil) }

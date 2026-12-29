@@ -69,9 +69,10 @@ def main():
             rr = pg.locator("#rollRuta").bounding_box(); n = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].bars * 16"); rh = (rr["height"] - 16) / 25; cw = rr["width"] / n
             pg.mouse.click(rr["x"] + cw * 2.5, rr["y"] + 16 + rh * (12 - 7) + rh / 2)   # steg 3, +7
             st = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[5][2]"); assert st and st[2] == 7, "roll: ton +7 på steg 3: %r" % (st,)
-            blk = pg.locator("#rollRuta .rnot").first; bb = blk.bounding_box(); pg.mouse.move(bb["x"] + bb["width"] - 3, bb["y"] + bb["height"] / 2); pg.mouse.down(); pg.mouse.move(bb["x"] + bb["width"] - 3 + cw * 3, bb["y"] + bb["height"] / 2, steps=4); pg.mouse.up()
+            rekt = lambda: pg.evaluate("(() => { const r = document.querySelector('#rollRuta .rnot').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()")
+            bb = rekt(); pg.mouse.move(bb["x"] + bb["width"] - 3, bb["y"] + bb["height"] / 2); pg.mouse.down(); pg.mouse.move(bb["x"] + bb["width"] - 3 + cw * 3, bb["y"] + bb["height"] / 2, steps=4); pg.mouse.up()
             st = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[5][2]"); assert st[5] == 4, "roll: längd 4: %r" % (st,)
-            blk = pg.locator("#rollRuta .rnot").first; bb = blk.bounding_box(); pg.mouse.click(bb["x"] + 6, bb["y"] + bb["height"] / 2); pg.mouse.click(bb["x"] + 6, bb["y"] + bb["height"] / 2); assert not pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[5][2]"), "roll: dubbelklick tar bort"
+            bb = rekt(); pg.mouse.click(bb["x"] + 6, bb["y"] + bb["height"] / 2); pg.mouse.click(bb["x"] + 6, bb["y"] + bb["height"] / 2); assert not pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[5][2]"), "roll: dubbelklick tar bort"
             pg.locator("#vy button").nth(0).click()
             pg.locator("#tema").click(); assert pg.evaluate("document.documentElement.dataset.tema") == "ljus", "ljust tema"
             pg.locator("#tema").click()

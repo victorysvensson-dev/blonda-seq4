@@ -253,6 +253,7 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #vag .vf { fill: var(--ink); opacity: .55; }
 #vag .ut { fill: var(--bg); opacity: .72; }
 #vag .vvb { fill: var(--line); } #vag .vvh { fill: var(--ink); }
+#editRad { flex-wrap: wrap; gap: 4px 4px; } #editRad .kn { padding: 0 7px; font-size: 8px; }
 #vagFit { position: absolute; right: 8px; top: 8px; display: none; height: 18px; padding: 0 7px; font-size: 8px; }
 #vag.zoomad #vagFit { display: inline-flex; }
 #vag .hl { stroke: var(--a); stroke-width: 2; }
