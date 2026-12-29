@@ -63,7 +63,7 @@ int main() {
         const float v100 = .5f * ((100.f / 127) * (100.f / 127) * .85f + .15f);
         CHECK(std::fabs(peak(L, LAT + (long long)(STEP * 4), LAT + (long long)(STEP * 4) + 10) - (1.f + v100)) < .02f, "nivå på steg 4: %.3f", peak(L, LAT + (long long)(STEP * 4), LAT + (long long)(STEP * 4) + 10));
         CHECK(finite(L) && finite(R), "finite");
-        float m[16]; uint32_t h[8]; bs4_meters(e, m, h);
+        float m[18]; uint32_t h[8]; bs4_meters(e, m, h);
         CHECK(m[13] == 1.f, "spelar"); CHECK(std::fabs(m[14] - (32.f - LAT / (float)STEP)) < 1e-3f, "fasen 32 steg minus fördröjningen (det som hörs): %f", m[14]); CHECK(h[0] == 3u, "pad-slag mask %u", h[0]); CHECK(m[8] > .9f, "master topp %f", m[8]);
         bs4_destroy(e);
     }
@@ -146,7 +146,7 @@ int main() {
         bs4_cmd(e, 10, 1, 0, 0, GkSolo, 0, 0); bs4_cmd(e, 14, 0, 0, 0, MkLevel, .25f, 0); hit(4800); CHECK(std::fabs(rms(L, 2000, 4800) / ref - .25f) < .03f, "master .25: %f", rms(L, 2000, 4800) / ref);
         bs4_cmd(e, 14, 0, 0, 0, MkLevel, 2, 0); bs4_cmd(e, 14, 0, 0, 0, MkLimiter, 1, 0); bs4_cmd(e, 14, 0, 0, 0, MkCeiling, -1, 0); bs4_cmd(e, 9, 0, 2, 0, PkLevel, 2, 0); hit(SR);
         CHECK(peak(L, 4800, 48000) <= std::pow(10.f, -1.f / 20) + .01f && peak(L, 4800, 48000) > .5f, "limitern håller −1 dBTP: %f", peak(L, 4800, 48000));
-        float m[16]; bs4_meters(e, m, nullptr); CHECK(m[11] > -30 && m[11] < 0, "LUFS kort %f", m[11]);
+        float m[18]; bs4_meters(e, m, nullptr); CHECK(m[11] > -30 && m[11] < 0, "LUFS kort %f", m[11]);
         bs4_destroy(e);
     }
     // ---- 7. fx-rack: en effekt ändrar ljudet, uppdaterade rattar utan nya objekt, master-rack
@@ -265,7 +265,7 @@ int main() {
         CHECK(rms(L, (long long)(STEP * 4), (long long)(STEP * 7)) < rms(L, 500, (long long)STEP) * .5f, "gate 1 steg: tystare efter release: %f mot %f", rms(L, (long long)(STEP * 4), (long long)(STEP * 7)), rms(L, 500, (long long)STEP));
         CHECK(rms(L, (long long)(STEP * 8) + 500, (long long)(STEP * 9)) > .01f, "tonen på steg 8 (pad 8 = root + 7) låter");
         CHECK(finite(L) && finite(R), "finite");
-        float m[16]; uint32_t h[8]; bs4_meters(e, m, h); CHECK((h[0] & 0x81) == 0x81, "pad-slag från synthen: %u", h[0]);
+        float m[18]; uint32_t h[8]; bs4_meters(e, m, h); CHECK((h[0] & 0x81) == 0x81, "pad-slag från synthen: %u", h[0]);
         bs4_cmd(e, 1, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)SR);
         // live-ton: hålls tills release
         bs4_cmd(e, 4, 0, 3, 0, 0, 1, 0); play(e, L, R, (long long)(SR * .8)); const float held = rms(L, 30000, 38000);

@@ -103,7 +103,7 @@ int bs4_cmd(bs4_engine* e, int type, int g, int p, int i, int k, float v, double
     Cmd c; c.t = (Cmd::Type)type; c.g = (int16_t)g; c.p = (int16_t)p; c.i = (int16_t)i; c.k = (int16_t)k; c.v = v; c.at = at;
     return e->eng.send(c) ? 1 : 0;
 }
-void bs4_meters(bs4_engine* e, float* out16, uint32_t* hits8) { float m[kMeters]; uint32_t h[kGroups]; e->eng.meters(m, h); if (out16) std::memcpy(out16, m, sizeof m); if (hits8) std::memcpy(hits8, h, sizeof h); }
+void bs4_meters(bs4_engine* e, float* out18, uint32_t* hits8) { float m[kMeters]; uint32_t h[kGroups]; e->eng.meters(m, h); if (out18) std::memcpy(out18, m, sizeof m); if (hits8) std::memcpy(hits8, h, sizeof h); }
 double bs4_time(bs4_engine* e) { return e->eng.time(); }
 int bs4_events(bs4_engine* e, float* out, int max) { if (!out || max < 1) return 0; std::vector<Event> ev((size_t)max); const int n = e->eng.events(ev.data(), max); for (int i = 0; i < n; ++i) { out[i * 6] = ev[i].g; out[i * 6 + 1] = ev[i].p; out[i * 6 + 2] = ev[i].pat; out[i * 6 + 3] = ev[i].step; out[i * 6 + 4] = ev[i].v; out[i * 6 + 5] = ev[i].note; } return n; }
 int bs4_latency(bs4_engine* e) { return e->eng.latency(); }

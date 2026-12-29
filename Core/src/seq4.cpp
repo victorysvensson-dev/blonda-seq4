@@ -234,7 +234,7 @@ struct Engine::Impl {
     ScheduledHit sched[64];
     struct Rep { bool on = false; float vel = 1; int div = 4; long long next = 0; } rep[kGroups][kPads];   // note repeat: div = 16-delar × 4 per slag (0 = triol: 1/16T)
     bool recording = false;
-    int songIx = -1; int songBars = 0;   // song-läget: aktuell post och takter kvar i den
+    int songIx = -1; int songBars = 0; int curScene = -1;   // curScene: senast tillämpade scenen (−1 när ett mönster valts för hand)   // song-läget: aktuell post och takter kvar i den
     Ring<Event, 256> events;
     bool playing = false;
     double phaseBase = 0; long long songFrame = 0; double stepFramesNow = 0; uint32_t playSeed = 0, playCount = 0;   // playSeed: nytt frö per Play för stegens chans (renderingen får frö 0 → samma varje gång)   // fasen = phaseBase + songFrame / stepFrames; vid tempobyte flyttas det spelade in i phaseBase
@@ -250,7 +250,7 @@ struct Engine::Impl {
     std::atomic<float> peak[kGroups + 3];   // grupper, master L, R, sann topp
     std::atomic<uint32_t> hits[kGroups];
     std::atomic<float> lufsS{-70}, lufsM{-70};
-    std::atomic<float> phaseOut{0}, bpmOut{120};
+    std::atomic<float> phaseOut{0}, bpmOut{120}; std::atomic<int> songOut{-1}, sceneOut{-1};
     std::atomic<bool> playOut{false};
 
     explicit Impl(Engine* e) : self(e) { for (int i = 0; i < kGroups; ++i) { pendPat[i] = -1; gLevel[i] = 1; gPanL[i] = gPanR[i] = .7071f; peak[i] = 0; hits[i] = 0; } for (int i = kGroups; i < kGroups + 3; ++i) peak[i] = 0; }
@@ -387,7 +387,7 @@ struct Engine::Impl {
         case Cmd::StepNudge: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].nudge = (int8_t)clampf(c.v, -50, 50); break;
         case Cmd::ClearPattern: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) { for (int p = 0; p < kPads; ++p) for (int s = 0; s < kMaxSteps; ++s) g->pat[c.i].st[p][s] = Step(); } break;
         case Cmd::PatternBars: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) g->pat[c.i].bars = std::min(kMaxBars, std::max(1, (int)c.v)); break;
-        case Cmd::Pattern: if (G(c.g) && c.i >= 0 && c.i < kPatterns) { if (playing) pendPat[c.g] = c.i; else proj->g[c.g].cur = c.i; } break;
+        case Cmd::Pattern: if (G(c.g) && c.i >= 0 && c.i < kPatterns) { if (playing) pendPat[c.g] = c.i; else proj->g[c.g].cur = c.i; curScene = -1; } break;
         case Cmd::Scene: if (c.i >= 0 && c.i < (int)proj->scenes.size()) { if (playing) pendScene = c.i; else { pendScene = c.i; applyScene(); } } break;
         case Cmd::PadParam: if (Group* g = G(c.g)) if (c.p >= 0 && c.p < kPads) {
             Pad& d = g->pads[c.p];
@@ -439,7 +439,7 @@ struct Engine::Impl {
     void applyScene() {
         if (pendScene < 0 || !proj || pendScene >= (int)proj->scenes.size()) { pendScene = -1; return; }
         for (int i = 0; i < kGroups; ++i) { proj->g[i].cur = proj->scenes[pendScene].pat[i]; pendPat[i] = -1; }
-        pendScene = -1;
+        curScene = pendScene; pendScene = -1;
     }
 
     // ---------------------------------------------------------------- sequencern: stegen i blocket
@@ -554,7 +554,7 @@ struct Engine::Impl {
         }
         const float tp = (float)mat.tpMax; mat.nollaMax(); if (tp > peak[kGroups + 2].load(std::memory_order_relaxed)) peak[kGroups + 2].store(tp, std::memory_order_relaxed);
         lufsS.store((float)mat.ls.kortvarig(), std::memory_order_relaxed); lufsM.store((float)mat.ls.momentan(), std::memory_order_relaxed);
-        phaseOut.store((float)std::max(0.0, phaseBase + (stepFramesNow > 0 ? songFrame / stepFramesNow : 0.0)), std::memory_order_relaxed); playOut.store(playing, std::memory_order_relaxed); bpmOut.store(proj ? (float)proj->bpm : 120.f, std::memory_order_relaxed);
+        phaseOut.store((float)std::max(0.0, phaseBase + (stepFramesNow > 0 ? songFrame / stepFramesNow : 0.0)), std::memory_order_relaxed); playOut.store(playing, std::memory_order_relaxed); songOut.store(playing ? songIx : -1, std::memory_order_relaxed); sceneOut.store(curScene, std::memory_order_relaxed); bpmOut.store(proj ? (float)proj->bpm : 120.f, std::memory_order_relaxed);
         self->frames_.store(now + n, std::memory_order_relaxed);
     }
 };
@@ -614,6 +614,7 @@ void Engine::collect() {
 void Engine::meters(float out[kMeters], uint32_t padHits[kGroups]) {
     for (int i = 0; i < kGroups + 3; ++i) out[i] = m_->peak[i].exchange(0.f, std::memory_order_relaxed);
     out[11] = m_->lufsS.load(std::memory_order_relaxed); out[12] = m_->lufsM.load(std::memory_order_relaxed);
+    out[16] = (float)m_->songOut.load(std::memory_order_relaxed); out[17] = (float)m_->sceneOut.load(std::memory_order_relaxed);
     out[13] = m_->playOut.load(std::memory_order_relaxed) ? 1.f : 0.f; out[14] = m_->phaseOut.load(std::memory_order_relaxed); out[15] = m_->bpmOut.load(std::memory_order_relaxed);
     if (padHits) for (int i = 0; i < kGroups; ++i) padHits[i] = m_->hits[i].exchange(0u, std::memory_order_relaxed);
 }

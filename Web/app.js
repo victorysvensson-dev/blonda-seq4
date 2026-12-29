@@ -7,14 +7,14 @@
   const klamp = (v, a, b) => Math.min(b, Math.max(a, v)), nm = (v, d) => (v == null || isNaN(+v) ? d : +v);
   const H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.seq4;
   // bryggan: i en vanlig webbläsare (sidtestet i CI) svarar en låtsasbrygga så att sidan går att rita och klicka i
-  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }), "own.record": () => ({ ok: false, error: "no input in the browser" }), "synth.presets": () => ({ json: JSON.stringify(["init", "Poly Magic", "Brass", "Pad"]) }), "master.defs": () => ({ json: JSON.stringify([{ id: "ton", name: "EQ", what: "tone", p: [{ id: "hp", name: "LOW CUT", min: 10, max: 300, std: 10, unit: "Hz", log: 1 }] }, { id: "tryck", name: "COMPRESSOR", what: "glue", p: [{ id: "thr", name: "THRESHOLD", min: -40, max: 0, std: -12, unit: "dB", log: 0 }] }, { id: "bredd", name: "WIDTH", what: "stereo", p: [{ id: "br", name: "WIDTH", min: 0, max: 200, std: 100, unit: "%", log: 0 }] }]) }), "sample.onsets": () => ({ ok: true, onsets: [0, .25, .5, .75] }), "sample.wave": () => ({ ok: true, peaks: Array.from({ length: 300 }, (_, i) => Math.abs(Math.sin(i / 9)) * Math.exp(-i / 120)), dur: 1 }) };
+  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }), "own.record": () => ({ ok: false, error: "no input in the browser" }), "synth.presets": () => ({ json: JSON.stringify(["init", "Poly Magic", "Brass", "Pad"]) }), "master.defs": () => ({ json: JSON.stringify([{ id: "ton", name: "EQ", what: "tone", p: [{ id: "hp", name: "LOW CUT", min: 10, max: 300, std: 10, unit: "Hz", log: 1 }] }, { id: "tryck", name: "COMPRESSOR", what: "glue", p: [{ id: "thr", name: "THRESHOLD", min: -40, max: 0, std: -12, unit: "dB", log: 0 }] }, { id: "bredd", name: "WIDTH", what: "stereo", p: [{ id: "br", name: "WIDTH", min: 0, max: 200, std: 100, unit: "%", log: 0 }] }]) }), "sample.onsets": () => ({ ok: true, onsets: [0, .25, .5, .75] }), "sample.preview": () => ({ ok: true, dur: 1 }), "sample.preview.stop": () => ({ ok: true }), "sample.wave": () => ({ ok: true, peaks: Array.from({ length: 300 }, (_, i) => Math.abs(Math.sin(i / 9)) * Math.exp(-i / 120)), dur: 1 }) };
   const nat = (cmd, o) => H ? H.postMessage(Object.assign({ cmd }, o || {})) : Promise.resolve(fake[cmd] ? fake[cmd](o || {}) : null);
   window.__nat = nat;
 
   // ---------------------------------------------------------------------------------------- tillstånd
   const G = 8, PADS = 16, PATS = 16, NAMES = "ABCDEFGH";
   const ORD = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3], KEYS = "1234QWERASDFZXCV";   // KEYS i samma ordning som ORD (DOM-ordning, pad 13 först): Z = pad 1
-  const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), hitMask: new Array(8).fill(0), padLage: "pads", steg: null, repeat: -1, rec: false, version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
+  const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), hitMask: new Array(8).fill(0), padLage: "pads", steg: null, songIx: -1, repeat: -1, rec: false, version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
   const SYNTHAR = ["bris", "one", "orgel", "stav", "kor", "sloja"];   // synthgrupper ur blonda-motor (samma id som i motorn)
   const PAD = () => S.P.g[S.g].pads[S.pad], GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur];
   const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false, start: 0, end: 1 });
@@ -178,13 +178,15 @@
       const b = el("button", "lj" + (m.local === false ? " moln" : "") + (S.sel === m.id ? " on" : "")); b.dataset.id = m.id;
       b.appendChild(el("span", "n", m.name || m.id));
       b.appendChild(el("span", "i", [m.type, m.key, m.bpm ? Math.round(m.bpm) + " BPM" : ""].filter(Boolean).join(" \u00b7 ").toUpperCase()));
-      b.onclick = () => tilldela(m); b.draggable = true; b.ondragstart = (e) => { e.dataTransfer.setData("text/seq4-sound", m.id); e.dataTransfer.effectAllowed = "copy"; };
+      // som SOUNDS: klick = välj och lyssna (klick igen = tyst), dubbelklick eller pilknappen = till vald pad; dra till en pad går också
+      b.onclick = (e) => { if (e.target.closest(".till")) return; if (S.sel === m.id && S.lyssnar) { S.lyssnar = false; nat("sample.preview.stop"); b.classList.remove("spelar"); return; } S.sel = m.id; S.lyssnar = true; $$("#lista .lj").forEach((x) => x.classList.toggle("on", x.dataset.id === m.id)); $$("#lista .lj.spelar").forEach((x) => x.classList.remove("spelar")); b.classList.add("spelar"); nat("sample.preview", { id: m.id }).then((r) => { if (r && r.dur) setTimeout(() => { if (S.sel === m.id) { S.lyssnar = false; b.classList.remove("spelar"); } }, Math.min(r.dur, 30) * 1000); }); };
+      b.ondblclick = () => tilldela(m); const till = el("button", "till", "\u2192 PAD"); till.title = "Load into the selected pad"; till.onclick = (e) => { e.stopPropagation(); tilldela(m); }; b.appendChild(till); b.draggable = true; b.ondragstart = (e) => { e.dataTransfer.setData("text/seq4-sound", m.id); e.dataTransfer.effectAllowed = "copy"; };
       if (m.id.startsWith("local:")) b.oncontextmenu = (e) => { e.preventDefault(); meny(e, [["RENAME", () => namnge("Sound", m.name, async (n) => { await nat("own.rename", { id: m.id, name: n }); S.P.g.forEach((g) => g.pads.forEach((p) => { if (p.sid === m.id) p.name = n; })); await laddaLib(); ritaPads(); ritaRader(); })], ["DELETE", async () => { if (!confirm("Delete \u201c" + m.name + "\u201d? Pads using it go silent.")) return; await nat("own.remove", { id: m.id }); S.P.g.forEach((g) => g.pads.forEach((p) => { if (p.sid === m.id) { p.sid = ""; p.name = ""; } })); S.loaded.delete(m.id); await laddaLib(); ritaPads(); ritaRader(); ritaPanel(); }], ["SHOW FOLDER", () => nat("own.reveal")]]); };
       L.appendChild(b);
     });
   }
   async function tilldela(m, g = S.g, p = S.pad) {
-    S.sel = m.id; $$("#lista .lj").forEach((b) => b.classList.toggle("on", b.dataset.id === m.id));
+    S.sel = m.id; S.lyssnar = false; nat("sample.preview.stop"); $$("#lista .lj").forEach((b) => { b.classList.toggle("on", b.dataset.id === m.id); b.classList.remove("spelar"); });
     const ok = await loadSample(m.id);
     if (!ok) { toast("Could not read \u201c" + (m.name || m.id) + "\u201d. If it is in iCloud it is being downloaded; try again in a moment."); laddaLib(); return; }
     const pad = S.P.g[g].pads[p]; pad.sid = m.id; pad.name = m.name || m.id;
@@ -279,7 +281,7 @@
     const add = el("button", "kn", "+"); add.title = "New scene from the patterns playing now"; add.onclick = () => { S.P.scenes.push({ name: String(S.P.scenes.length + 1), pat: S.P.g.map((g) => g.cur) }); changed(true); E.load(); ritaPatRad(); }; Sc.appendChild(add);
   }
   function valjPattern(i) { const g = GR(); g.cur = i; S.scen = -1; E.pattern(S.g, i); changed(true); ritaPatRad(); ritaRader(); ritaGrid(); }
-  function startaScen(i) { S.scen = i; S.P.scenes[i].pat.forEach((p, gi) => { S.P.g[gi].cur = p; }); E.scene(i); changed(true); ritaPatRad(); ritaRader(); ritaGrid(); }
+  function startaScen(i) { S.scen = i; S.P.scenes[i].pat.forEach((p, gi) => { S.P.g[gi].cur = p; }); E.scene(i); changed(true); ritaPatRad(); ritaRader(); ritaGrid(); ritaArr(); }
   function ritaRader() {
     const R = $("#gridRader"); R.innerHTML = "";
     GR().pads.forEach((p, i) => { const har = PT().g[i].some(Boolean); const b = el("button", (i === S.pad ? "on" : "") + (har ? " har" : "")); b.appendChild(el("span", "nr", String(i + 1))); b.appendChild(el("span", "", p.name || "\u2013")); b.onclick = () => { S.pad = i; slaPad(i, 1); ritaPadVal(); }; R.appendChild(b); });
@@ -318,7 +320,21 @@
     }
     const kol = S.playing ? Math.floor(S.phase) % nAlla - off : -1;
     if (kol !== gridDom.kol) { gridDom.kol = kol; gridDom.huvud.style.display = kol < 0 || kol >= n ? "none" : "block"; gridDom.huvud.style.left = (kol * 100 / n) + "%"; }
+    ritaLane();
     grid.cw = R.clientWidth / n; grid.rh = (R.clientHeight - 16) / PADS; R.classList.toggle("lag", grid.rh < 20);
+  }
+  // anslagsfältet: staplar för vald pads tända steg i den visade takten; drag (även över flera steg) sätter anslaget efter höjden
+  function ritaLane() {
+    const L = $("#lane"), pt = PT(), n = gridDom.n || 16, off = gridDom.off || 0, row = pt.g[S.pad] || [];
+    $("#lanePad").textContent = (S.pad + 1) + " \u00b7 " + (GR().pads[S.pad].name || "\u2014");
+    if (L.childElementCount !== n) { L.innerHTML = ""; L.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`; for (let i = 0; i < n; i++) { const c = el("div", "lc"); c.appendChild(el("i")); L.appendChild(c); } }
+    for (let i = 0; i < n; i++) { const g = off + i, c = L.children[i], v = row[g]; c.className = "lc" + (g % 16 === 0 ? " takt" : g % 4 === 0 ? " fj" : "") + (v ? "" : " tom") + (S.steg && S.steg.r === S.pad && S.steg.s === g ? " ljus" : ""); c.firstChild.style.display = v ? "block" : "none"; if (v) c.firstChild.style.setProperty("--v", (v[0] / 127).toFixed(3)); }
+  }
+  { const L = $("#lane"); let pid = null;
+    const satt = (e) => { const r = L.getBoundingClientRect(), n = gridDom.n || 16, i = klamp(Math.floor((e.clientX - r.left) / r.width * n), 0, n - 1), g = (gridDom.off || 0) + i, st = PT().g[S.pad][g]; if (!st) return; st[0] = klamp(Math.round((1 - (e.clientY - r.top - 4) / (r.height - 8)) * 127), 1, 127); E.stepVel(S.g, S.pad, GR().cur, g, st[0]); S.steg = { r: S.pad, s: g }; };
+    L.onpointerdown = (e) => { e.preventDefault(); try { L.setPointerCapture(e.pointerId); } catch (x) {} pid = e.pointerId; satt(e); ritaGrid(); ritaSteg(); };
+    L.onpointermove = (e) => { if (pid !== e.pointerId) return; satt(e); ritaGrid(); ritaSteg(); };
+    L.onpointerup = L.onpointercancel = (e) => { if (pid !== e.pointerId) return; pid = null; changed(true); };
   }
   function gridPos(e) { const r = $("#gridRuta").getBoundingClientRect(); return { s: klamp(gridDom.off + Math.floor((e.clientX - r.left) / grid.cw), 0, PT().bars * 16 - 1), r: klamp(Math.floor((e.clientY - r.top - 16) / grid.rh), 0, PADS - 1), x: e.clientX }; }
   function sattSteg(r, s, on, vel) { const pt = PT(), i = GR().cur; if (on) { pt.g[r][s] = [vel || 100, 0]; E.stepOn(S.g, r, i, s, true); E.stepVel(S.g, r, i, s, vel || 100); } else { pt.g[r][s] = 0; E.stepOn(S.g, r, i, s, false); } changed(); }
@@ -329,15 +345,19 @@
       if (e.altKey && st) { grid.drar = { nudge: true, r, s, x0: x, n0: st[1] || 0, pid: e.pointerId }; return; }
       if ((e.metaKey || e.ctrlKey) && st) { grid.drar = { note: true, r, s, y0: e.clientY, t0: st[2] | 0, pid: e.pointerId }; return; }
       if (e.shiftKey && st) { const v = st[0] >= 127 ? 100 : st[0] >= 100 ? 80 : st[0] >= 80 ? 60 : 127; st[0] = v; E.stepVel(S.g, r, GR().cur, s, v); changed(); ritaGrid(); return; }
-      const on = !st; sattSteg(r, s, on); grid.drar = { on, r, sist: s, pid: e.pointerId }; S.steg = on ? { r, s } : null; if (r !== S.pad) { S.pad = r; ritaPadVal(); } ritaGrid(); ritaRader(); ritaPatRad(); ritaSteg();
+      // tänt steg: håll och dra upp/ner = anslag (Maschine-känsla), dra i sidled = måla av, släpp utan att dra = släck. Släckt steg: tänds direkt och drag målar.
+      if (st) { grid.drar = { vant: true, r, s, sist: s, pid: e.pointerId, x0: e.clientX, y0: e.clientY, v0: st[0] }; S.steg = { r, s }; if (r !== S.pad) { S.pad = r; ritaPadVal(); } ritaGrid(); ritaSteg(); return; }
+      sattSteg(r, s, true); grid.drar = { on: true, r, sist: s, pid: e.pointerId }; S.steg = { r, s }; if (r !== S.pad) { S.pad = r; ritaPadVal(); } ritaGrid(); ritaRader(); ritaPatRad(); ritaSteg();
     };
     c.onpointermove = (e) => {
       if (!grid.drar || grid.drar.pid !== e.pointerId) return; const { s, r, x } = gridPos(e), d = grid.drar;
+      if (d.vant) { const dx = e.clientX - d.x0, dy = e.clientY - d.y0; if (Math.abs(dy) > 4 && Math.abs(dy) >= Math.abs(dx)) { d.vant = false; d.vel = true; } else if (Math.abs(dx) > 6) { d.vant = false; d.on = false; } else return; }
+      if (d.vel) { const pt = PT(), st = pt.g[d.r][d.s]; if (!st) return; st[0] = klamp(Math.round(d.v0 + (d.y0 - e.clientY) * 1.2), 1, 127); E.stepVel(S.g, d.r, GR().cur, d.s, st[0]); changed(); ritaGrid(); ritaSteg(); return; }
       if (d.note) { const pt = PT(), st = pt.g[d.r][d.s]; if (!st) return; st[2] = klamp(Math.round(d.t0 + (d.y0 - e.clientY) / 6), -24, 24); E.stepNote(S.g, d.r, GR().cur, d.s, st[2]); changed(); ritaGrid(); return; }
       if (d.nudge) { const pt = PT(), st = pt.g[d.r][d.s]; if (!st) return; st[1] = klamp(Math.round(d.n0 + ((x - d.x0) / grid.cw) * 100), -50, 50); E.stepNudge(S.g, d.r, GR().cur, d.s, st[1]); changed(); ritaGrid(); return; }
       if (r !== d.r || s === d.sist) return; d.sist = s; if (!!PT().g[r][s] !== d.on) { sattSteg(r, s, d.on); ritaGrid(); }
     };
-    c.onpointerup = (e) => { grid.drar = null; try { c.releasePointerCapture(e.pointerId); } catch (x) {} changed(true); ritaRader(); ritaPatRad(); };
+    c.onpointerup = (e) => { const d = grid.drar; grid.drar = null; try { c.releasePointerCapture(e.pointerId); } catch (x) {} if (d && d.vant) { sattSteg(d.r, d.s, false); S.steg = null; ritaGrid(); ritaSteg(); } changed(true); ritaRader(); ritaPatRad(); };
   }
   $$("#bars button").forEach((b) => (b.onclick = () => { PT().bars = +b.dataset.b; E.bars(S.g, GR().cur, PT().bars); changed(true); ritaPatRad(); ritaGrid(); }));
   $("#patClear").onclick = () => { const pt = PT(); pt.g = Array.from({ length: PADS }, () => new Array(128).fill(0)); E.clear(S.g, GR().cur); changed(true); ritaGrid(); ritaRader(); ritaPatRad(); };
@@ -373,27 +393,49 @@
     $("#limOn").classList.toggle("on", S.P.limiter);
     ritaMChain();
   }
-  // vågformen: hämtas en gång per ljud; start/end dras i bilden (närmaste kant) eller med rattarna
-  const vagC = new Map();
-  async function ritaVag(ny) {
+  // vågformen: toppar hämtas en gång per ljud (2000 punkter); vyn S.vv (0..1 av ljudet) zoomas med hjul/trackpad eller nyp med två fingrar,
+  // panoreras med drag (när inzoomad) eller sidledes rullning; start/end dras i närmaste kant; dubbelklick nollställer utsnittet; FIT-knappen vyn.
+  const vagC = new Map(); S.vv = { a: 0, b: 1 }; let vvSid = "";
+  const vvSpan = () => S.vv.b - S.vv.a;
+  function vvZoom(k, at) { const c = S.vv.a + at * vvSpan(), sp = klamp(vvSpan() * k, 0.004, 1); let a = c - at * sp; a = klamp(a, 0, 1 - sp); S.vv = { a, b: a + sp }; ritaVag(); }
+  function vvPan(d) { const sp = vvSpan(); let a = klamp(S.vv.a + d, 0, 1 - sp); S.vv = { a, b: a + sp }; ritaVag(); }
+  async function ritaVag() {
     const p = PAD(), V = $("#vag"), svg = $("#vagS");
     if (!p.sid) { V.classList.remove("har"); svg.innerHTML = ""; return; }
-    V.classList.add("har");
+    V.classList.add("har"); if (vvSid !== p.sid) { vvSid = p.sid; S.vv = { a: 0, b: 1 }; }
     let pk = vagC.get(p.sid);
-    if (!pk) { const r = await nat("sample.wave", { id: p.sid, n: 300 }); if (!r || !r.ok || PAD().sid !== p.sid) return; pk = r.peaks; vagC.set(p.sid, pk); if (vagC.size > 64) vagC.delete(vagC.keys().next().value); }
-    const n = pk.length, W = 300, H = 72; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    let d = "M0 36 "; for (let i = 0; i < n; i++) d += `L${(i * W / n).toFixed(1)} ${(36 - pk[i] * 34).toFixed(1)} `; for (let i = n - 1; i >= 0; i--) d += `L${(i * W / n).toFixed(1)} ${(36 + pk[i] * 34).toFixed(1)} `; d += "Z";
-    const a = p.start * W, b = (p.end <= p.start + 1e-4 ? 1 : p.end) * W;
-    svg.innerHTML = `<path class="vf" d="${d}"/><rect class="ut" x="0" y="0" width="${a.toFixed(1)}" height="${H}"/><rect class="ut" x="${b.toFixed(1)}" y="0" width="${(W - b).toFixed(1)}" height="${H}"/><line class="hl" x1="${a.toFixed(1)}" y1="0" x2="${a.toFixed(1)}" y2="${H}"/><line class="hl" x1="${b.toFixed(1)}" y1="0" x2="${b.toFixed(1)}" y2="${H}"/>`;
-    void ny;
+    if (!pk) { const r = await nat("sample.wave", { id: p.sid, n: 2000 }); if (!r || !r.ok || PAD().sid !== p.sid) return; pk = r.peaks; vagC.set(p.sid, pk); if (vagC.size > 64) vagC.delete(vagC.keys().next().value); }
+    const W = 300, H = 72, n = pk.length, a0 = S.vv.a, sp = vvSpan(); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    // synliga toppar: max över varje kolumns del av ljudet
+    const kol = new Float32Array(W); for (let x = 0; x < W; x++) { const i0 = Math.floor((a0 + x / W * sp) * n), i1 = Math.max(i0 + 1, Math.floor((a0 + (x + 1) / W * sp) * n)); let m = 0; for (let i = i0; i < i1 && i < n; i++) if (pk[i] > m) m = pk[i]; kol[x] = m; }
+    let d = "M0 36 "; for (let x = 0; x < W; x++) d += `L${x} ${(36 - kol[x] * 34).toFixed(1)} `; for (let x = W - 1; x >= 0; x--) d += `L${x} ${(36 + kol[x] * 34).toFixed(1)} `; d += "Z";
+    const tx = (u) => ((u - a0) / sp * W), a = tx(p.start), b = tx(p.end <= p.start + 1e-4 ? 1 : p.end);
+    let h = `<path class="vf" d="${d}"/><rect class="ut" x="${Math.min(0, a).toFixed(1)}" y="0" width="${Math.max(0, a).toFixed(1)}" height="${H}"/><rect class="ut" x="${b.toFixed(1)}" y="0" width="${Math.max(0, W - b).toFixed(1)}" height="${H}"/><line class="hl" x1="${a.toFixed(1)}" y1="0" x2="${a.toFixed(1)}" y2="${H}"/><line class="hl" x1="${b.toFixed(1)}" y1="0" x2="${b.toFixed(1)}" y2="${H}"/>`;
+    if (sp < 0.999) h += `<rect class="vvb" x="0" y="${H - 4}" width="${W}" height="4"/><rect class="vvh" x="${(a0 * W).toFixed(1)}" y="${H - 4}" width="${Math.max(3, sp * W).toFixed(1)}" height="4"/>`;
+    svg.innerHTML = h; V.classList.toggle("zoomad", sp < 0.999);
   }
   {
-    const V = $("#vag"); let vilken = null;
-    const pos = (e) => { const r = V.getBoundingClientRect(); return klamp((e.clientX - r.left) / r.width, 0, 1); };
-    V.onpointerdown = (e) => { const p = PAD(); if (!p.sid) return; e.preventDefault(); try { V.setPointerCapture(e.pointerId); } catch (x) {} const x = pos(e), en = p.end <= p.start + 1e-4 ? 1 : p.end; vilken = Math.abs(x - p.start) <= Math.abs(x - en) ? "start" : "end"; V.onpointermove(e); };
-    V.onpointermove = (e) => { if (!vilken) return; const p = PAD(), x = pos(e); if (vilken === "start") p.start = Math.min(x, (p.end || 1) - 0.005); else p.end = Math.max(x, p.start + 0.005); E.padParam(S.g, S.pad, PK[vilken], p[vilken]); panel.pad.forEach((r) => r.rita()); ritaVag(); };
-    V.onpointerup = (e) => { if (!vilken) return; vilken = null; try { V.releasePointerCapture(e.pointerId); } catch (x) {} changed(true); E.hit(S.g, S.pad, 1); };
+    const V = $("#vag"); let vilken = null; const fing = new Map();
+    const fx = (e) => { const r = V.getBoundingClientRect(); return klamp((e.clientX - r.left) / r.width, 0, 1); }, pos = (e) => klamp(S.vv.a + fx(e) * vvSpan(), 0, 1);
+    V.onpointerdown = (e) => {
+      const p = PAD(); if (!p.sid) return; e.preventDefault(); try { V.setPointerCapture(e.pointerId); } catch (x) {} fing.set(e.pointerId, fx(e));
+      if (fing.size === 2) { vilken = "nyp"; return; }
+      const x = pos(e), en = p.end <= p.start + 1e-4 ? 1 : p.end, tol = (e.pointerType === "touch" ? 24 : 12) / V.clientWidth * vvSpan();
+      const da = Math.abs(x - p.start), db = Math.abs(x - en);
+      vilken = Math.min(da, db) <= tol || vvSpan() > 0.999 ? (da <= db ? "start" : "end") : "pan";   // inzoomad: drag mellan kanterna panorerar
+      if (vilken !== "pan") V.onpointermove(e);
+    };
+    V.onpointermove = (e) => {
+      if (!vilken || !fing.has(e.pointerId)) return; const old = fing.get(e.pointerId), nw = fx(e); fing.set(e.pointerId, nw);
+      if (vilken === "nyp") { const o = [...fing.entries()].find(([i]) => i !== e.pointerId); if (o) { const d0 = Math.abs(old - o[1]), d1 = Math.abs(nw - o[1]); vvPan(-(nw - old) / 2 * vvSpan()); if (d0 > 0.01 && d1 > 0.01) vvZoom(d0 / d1, (nw + o[1]) / 2); } return; }
+      if (vilken === "pan") return vvPan(-(nw - old) * vvSpan());
+      const p = PAD(), x = pos(e); if (vilken === "start") p.start = Math.min(x, (p.end || 1) - 0.005); else p.end = Math.max(x, p.start + 0.005); E.padParam(S.g, S.pad, PK[vilken], p[vilken]); panel.pad.forEach((r) => r.rita()); ritaVag();
+    };
+    V.onpointerup = V.onpointercancel = (e) => { const v = vilken; fing.delete(e.pointerId); try { V.releasePointerCapture(e.pointerId); } catch (x) {} if (v === "nyp") { if (!fing.size) vilken = null; return; } vilken = null; if (v === "start" || v === "end") { changed(true); E.hit(S.g, S.pad, 1); } };
+    V.addEventListener("wheel", (e) => { if (!PAD().sid) return; e.preventDefault(); if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) vvPan(e.deltaX / V.clientWidth * vvSpan()); else vvZoom(Math.exp(klamp(e.deltaY, -60, 60) * (e.ctrlKey ? 0.012 : 0.005)), fx(e)); }, { passive: false });
     V.ondblclick = () => { const p = PAD(); p.start = 0; p.end = 1; E.padParam(S.g, S.pad, PK.start, 0); E.padParam(S.g, S.pad, PK.end, 1); panel.pad.forEach((r) => r.rita()); ritaVag(); changed(true); };
+    $("#vagFit").onclick = () => { S.vv = { a: 0, b: 1 }; ritaVag(); };
+    window.__vvZoom = vvZoom;   // självtestet
   }
   // mixern: åtta remsor med nivå, pan, mute/solo och mätare
   function ritaMix() {
@@ -517,6 +559,29 @@
     const add = el("button", "kn", "+"); add.title = "Add the current scene, 4 bars"; add.onclick = () => { S.P.song.push({ scene: Math.max(0, S.scen | 0), bars: 4 }); skickaSong(); changed(true); ritaSong(); }; W.appendChild(add);
     $("#songOn").classList.toggle("on", S.P.songOn);
   }
+  // ARRANGE: scenmatris (rader = grupper, kolumner = scener; klick i cell stegar mönstret 1..16, shift-klick bakåt) och låtens tidslinje (1 takt = 14 px)
+  function ritaArr() {
+    const M = $("#arrMat"), sc = S.P.scenes, n = sc.length; M.innerHTML = ""; M.style.gridTemplateColumns = `64px repeat(${n}, minmax(44px, 1fr)) 36px`;
+    M.appendChild(el("div", "c g", ""));
+    sc.forEach((s, i) => { const h = el("div", "c h" + (S.scen === i ? " on" : ""), s.name); h.onclick = () => startaScen(i); h.oncontextmenu = (e) => { e.preventDefault(); meny(e, [["RENAME", () => namnge("Scene", s.name, (nn) => { s.name = nn; changed(true); ritaPatRad(); ritaArr(); })], ["DUPLICATE", () => { S.P.scenes.splice(i + 1, 0, { name: s.name + "'", pat: s.pat.slice() }); changed(true); E.load(); ritaPatRad(); ritaArr(); }], ["DELETE", () => { if (n > 1) { S.P.scenes.splice(i, 1); if (S.scen === i) S.scen = -1; S.P.song = S.P.song.filter((d) => d.scene !== i).map((d) => ({ scene: d.scene > i ? d.scene - 1 : d.scene, bars: d.bars })); skickaSong(); changed(true); E.load(); ritaPatRad(); ritaArr(); ritaSong(); } }]]); }; M.appendChild(h); });
+    const plus = el("div", "c h plus", "+"); plus.title = "New scene from the patterns playing now"; plus.onclick = () => { S.P.scenes.push({ name: String(n + 1), pat: S.P.g.map((g) => g.cur) }); changed(true); E.load(); ritaPatRad(); ritaArr(); }; M.appendChild(plus);
+    S.P.g.forEach((g, gi) => {
+      M.appendChild(el("div", "c g", NAMES[gi]));
+      sc.forEach((s, i) => { const pi = s.pat[gi] | 0, har = g.pat[pi].g.some((row) => row.some(Boolean)); const c = el("div", "c p" + (har ? " har" : "") + (S.scen === i && g.cur === pi ? " nu" : ""), String(pi + 1)); c.title = "Click: next pattern \u00b7 shift-click: previous";
+        c.onclick = (e) => { s.pat[gi] = (pi + (e.shiftKey ? PATS - 1 : 1)) % PATS; if (S.scen === i) { g.cur = s.pat[gi]; E.pattern(gi, g.cur); ritaPatRad(); ritaRader(); ritaGrid(); } changed(true); E.load(); ritaArr(); };
+        M.appendChild(c); });
+      M.appendChild(el("div", "c", ""));
+    });
+    const T = $("#arrTid"); T.innerHTML = ""; const PX = 14; let x = 0; const tot = S.P.song.reduce((a, d) => a + d.bars, 0);
+    S.P.song.forEach((d, i) => { const w = Math.max(28, d.bars * PX), b = el("div", "del" + (S.songIx === i ? " nu" : "")); b.style.left = x + "px"; b.style.width = w + "px";
+      b.appendChild(el("span", "", (S.P.scenes[d.scene] || { name: "?" }).name)); b.appendChild(el("span", "b", d.bars + " BAR" + (d.bars > 1 ? "S" : ""))); const h = el("div", "h"); b.appendChild(h);
+      b.onclick = (e) => { if (e.target === h) return; startaScen(d.scene); }; b.oncontextmenu = (e) => { e.preventDefault(); meny(e, [["BARS\u2026", () => { const nn = prompt("Bars:", String(d.bars)); if (nn == null) return; d.bars = klamp(+nn || 1, 1, 64); E.songSet(i, d.scene, d.bars); changed(true); ritaSong(); ritaArr(); }], ["MOVE LEFT", () => { if (i > 0) { S.P.song.splice(i - 1, 0, S.P.song.splice(i, 1)[0]); skickaSong(); changed(true); ritaSong(); ritaArr(); } }], ["MOVE RIGHT", () => { if (i < S.P.song.length - 1) { S.P.song.splice(i + 1, 0, S.P.song.splice(i, 1)[0]); skickaSong(); changed(true); ritaSong(); ritaArr(); } }], ["REMOVE", () => { S.P.song.splice(i, 1); skickaSong(); changed(true); ritaSong(); ritaArr(); }]]); };
+      h.onpointerdown = (e) => { e.stopPropagation(); e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch (x) {} const x0 = e.clientX, b0 = d.bars; h.onpointermove = (ev) => { const nb = klamp(b0 + Math.round((ev.clientX - x0) / PX), 1, 64); if (nb !== d.bars) { d.bars = nb; E.songSet(i, d.scene, d.bars); b.style.width = Math.max(28, nb * PX) + "px"; b.children[1].textContent = nb + " BAR" + (nb > 1 ? "S" : ""); } }; h.onpointerup = () => { h.onpointermove = h.onpointerup = null; changed(true); ritaSong(); ritaArr(); }; };
+      T.appendChild(b); x += w + 4; });
+    const ny = el("div", "ny", "+"); ny.style.left = x + "px"; ny.title = "Add the current scene, 4 bars"; ny.onclick = () => { S.P.song.push({ scene: Math.max(0, S.scen | 0), bars: 4 }); skickaSong(); changed(true); ritaSong(); ritaArr(); }; T.appendChild(ny);
+    let bx = 0; S.P.song.forEach((d) => { const l = el("div", "lin", String(Math.round(bx / PX) + 1)); l.style.left = bx + "px"; T.appendChild(l); bx += Math.max(28, d.bars * PX) + 4; });
+    $("#arrInfo").textContent = S.P.song.length ? S.P.song.length + " PARTS \u00b7 " + tot + " BARS" + (S.P.songOn ? " \u00b7 PLAYING SONG" : "") : "no parts yet \u00b7 press + to add the current scene";
+  }
   function skickaSong() { S.P.song.forEach((e, i) => E.songSet(i, e.scene, e.bars)); E.songLen(S.P.song.length); }
   $("#songOn").onclick = () => { S.P.songOn = !S.P.songOn; if (S.P.songOn && !S.P.song.length) { S.P.song.push({ scene: Math.max(0, S.scen | 0), bars: 4 }); skickaSong(); } E.songOn(S.P.songOn); changed(true); ritaSong(); };
   // flikarna (kompakt läge): en vy i taget
@@ -546,6 +611,8 @@
         S.meters = r.m; for (let i = 0; i < 11; i++) S.peaks[i] = Math.max(r.m[i], S.peaks[i] * 0.985);
         const spelade = S.playing; S.playing = r.m[13] > 0.5; S.phase = r.m[14]; S.bpmNu = r.m[15];
         if (spelade !== S.playing) document.body.classList.toggle("spelar", S.playing);
+        // låtens del och scen från motorn: när song-läget går vidare följer sidan med (scen, mönster per grupp, ARRANGE)
+        const six = r.m[16] | 0, scn = r.m[17] | 0; if (six !== S.songIx || (S.P.songOn && scn !== S.scen && scn >= 0)) { S.songIx = six; if (scn >= 0 && S.P.scenes[scn] && S.P.songOn) { S.scen = scn; S.P.scenes[scn].pat.forEach((p, gi) => { S.P.g[gi].cur = p; }); ritaPatRad(); ritaRader(); ritaGrid(); } ritaSong(); ritaArr(); }
         (r.h || []).forEach((mask, gi) => { if (mask) { S.hitMask[gi] |= mask; for (let p = 0; p < 16; p++) if (mask & (1 << p)) lys(gi, p); } });
         const n = PT().bars * 16, st = Math.floor(S.phase) % n; $("#pos").textContent = $("#fpos").textContent = S.playing ? Math.floor(S.phase / 16) + 1 + "." + (Math.floor(st / 4) % 4 + 1) : "1.1";
         ritaGrid(); ritaMatare();
@@ -568,6 +635,9 @@
     // genvägar som fungerar överallt (även iPad med tangentbord, där det inte finns någon meny): cmd-S/O/N, piltangenter, Enter, Delete, Esc
     if (e.metaKey || e.ctrlKey) { const k = e.key.toLowerCase(); if (k === "s") { e.preventDefault(); spara(e.shiftKey); } else if (k === "o") { e.preventDefault(); window.seq4Menu().open(); } else if (k === "n") { e.preventDefault(); nytt(); } return; }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); valjPattern(klamp(GR().cur + (e.key === "ArrowRight" ? 1 : -1), 0, PATS - 1)); return; }
+    // pil upp/ner i biblioteket (när listan senast klickats): bläddra och lyssna; Enter där = till vald pad. Annars byter pilarna grupp.
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && S.libFokus) { e.preventDefault(); const rader = $$("#lista .lj"); if (!rader.length) return; let i = rader.findIndex((b) => b.dataset.id === S.sel); i = klamp(i + (e.key === "ArrowDown" ? 1 : -1), 0, rader.length - 1); S.lyssnar = false; rader[i].click(); rader[i].scrollIntoView({ block: "nearest" }); return; }
+    if (e.key === "Enter" && S.libFokus && S.sel) { e.preventDefault(); const m = S.lib.sounds.find((x) => x.id === S.sel); if (m) tilldela(m); return; }
     if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); S.g = klamp(S.g + (e.key === "ArrowDown" ? 1 : -1), 0, G - 1); ritaAllt(); return; }
     if (e.key === "Enter") { e.preventDefault(); $("#rec").click(); return; }
     if ((e.key === "Backspace" || e.key === "Delete") && S.steg && stegNu()) { e.preventDefault(); sattSteg(S.steg.r, S.steg.s, false); S.steg = null; ritaGrid(); ritaSteg(); ritaRader(); ritaPatRad(); return; }
@@ -619,8 +689,9 @@
   $$("#libTab button").forEach((b) => (b.onclick = () => { S.tab = b.dataset.t; $$("#libTab button").forEach((x) => x.classList.toggle("on", x === b)); ritaLista(); }));
   $("#q").oninput = () => { S.q = $("#q").value; ritaLista(); }; $("#typ").onchange = () => { S.typ = $("#typ").value; ritaLista(); };
 
+  document.addEventListener("pointerdown", (e) => { S.libFokus = !!e.target.closest("#lib"); }, true);
   document.addEventListener("dragover", (e) => e.preventDefault()); document.addEventListener("drop", (e) => e.preventDefault());
-  function ritaAllt() { ritaTitel(); ritaGrupper(); ritaPads(); ritaPatRad(); ritaSong(); ritaRader(); ritaGrid(); ritaPanel(); ritaSteg(); ratBpm.rita(); ratSwing.rita(); $("#bpmTxt").textContent = S.P.bpm.toFixed(0); }
+  function ritaAllt() { ritaTitel(); ritaGrupper(); ritaPads(); ritaPatRad(); ritaSong(); ritaRader(); ritaGrid(); ritaPanel(); ritaSteg(); ritaArr(); ratBpm.rita(); ratSwing.rita(); $("#bpmTxt").textContent = S.P.bpm.toFixed(0); }
   window.__S = S; window.__E = E; window.__laddaLib = laddaLib; window.__tilldela = tilldela; window.__chop = chop; window.__toJson = () => toJson(S.P); window.__ritaAllt = ritaAllt;
 
   // ---------------------------------------------------------------------------------------- start

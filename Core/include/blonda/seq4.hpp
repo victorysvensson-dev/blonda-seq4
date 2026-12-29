@@ -25,7 +25,7 @@ constexpr int kGroups = 8, kPads = 16, kPatterns = 16, kMaxBars = 8, kStepsPerBa
 constexpr int kVoices = 64, kBlock = 128, kRack = 8;
 // mätarna: [0..7] gruppernas topp, [8] master topp L, [9] master topp R, [10] master sann topp (max sedan läsning),
 // [11] LUFS kort, [12] LUFS momentan, [13] spelar (0/1), [14] fasen i steg (16-delar sedan start), [15] tempot som spelas
-constexpr int kMeters = 16;
+constexpr int kMeters = 18;   // 0..10 toppar, 11–12 LUFS, 13 spelar, 14 fas, 15 bpm, 16 låtens del (−1 = ingen), 17 scen som spelar (−1 = ingen)
 
 struct SampleData { std::vector<float> L, R; int frames = 0; double rate = 48000; std::string id; };
 

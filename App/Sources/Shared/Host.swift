@@ -2,6 +2,7 @@
 // Sidan äger projektet; motorn speglar det (se Core/include/blonda/seq4.hpp).
 import Foundation
 import WebKit
+import AVFoundation
 import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
@@ -88,6 +89,11 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
                 if let u { reply(["ok": self.lib.use(folder: u), "root": self.lib.root.path], nil) } else { reply(["ok": false], nil) }
             }
         case "lib.reveal": page?.reveal(lib.root); reply(nil, nil)
+        // förlyssning (som SOUNDS: klick i listan spelar ljudet) – går utanför motorn, direkt till utgången
+        case "sample.preview":
+            preview?.stop(); preview = nil
+            if let u = lib.url(id: str("id")), let p = try? AVAudioPlayer(contentsOf: u) { preview = p; p.volume = 0.8; p.play(); reply(["ok": true, "dur": p.duration], nil) } else { reply(["ok": false], nil) }
+        case "sample.preview.stop": preview?.stop(); preview = nil; reply(["ok": true], nil)
         case "sample.load":
             let id = str("id"); let key = id + ":" + str("v")
             if loaded.contains(key) && bs4_sample_has(e, id) != 0 { return reply(["ok": true, "cached": true], nil) }
@@ -153,7 +159,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         case "engine.events":
             var ev = [Float](repeating: 0, count: 6 * 64); let n = bs4_events(e, &ev, 64); reply(["n": n, "ev": Array(ev.prefix(Int(n) * 6))], nil)
         case "engine.meters":
-            var m = [Float](repeating: 0, count: 16), h = [UInt32](repeating: 0, count: 8)
+            var m = [Float](repeating: 0, count: 18), h = [UInt32](repeating: 0, count: 8)
             bs4_meters(e, &m, &h); reply(["m": m, "h": h, "t": bs4_time(e)], nil)
         case "project.open":
             page?.openFile(types: ["seq4", "json"]) { [weak self] u in
@@ -216,6 +222,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         default: reply(nil, "unknown command " + cmd)
         }
     }
+    private var preview: AVAudioPlayer?
     private func recent(_ u: URL) { UserDefaults.standard.set(u.path, forKey: "recent") }
     private func autosaveURL() -> URL {
         let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("BLONDA SEQ.4", isDirectory: true)

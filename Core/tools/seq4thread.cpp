@@ -40,7 +40,7 @@ int main() {
             if (i % 17 == 0) bs4_sample_set(e, "s3", L.data(), nullptr, 4800, 48000);
             bs4_cmd(e, 2, 0, 0, 0, 0, (float)(80 + i), 0); bs4_cmd(e, 11, i % 8, 0, i % 16, 0, 0, 0);
         }
-        float m[16]; uint32_t h[8]; bs4_meters(e, m, h); bs4_collect(e);
+        float m[18]; uint32_t h[8]; bs4_meters(e, m, h); bs4_collect(e);
         std::this_thread::sleep_for(std::chrono::milliseconds(5)); ++seed;
     }
     run = false; audio.join(); bs4_collect(e); bs4_destroy(e);
