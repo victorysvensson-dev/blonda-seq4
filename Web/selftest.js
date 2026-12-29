@@ -28,9 +28,9 @@
     T("kitets pads", g.pads[0].sid === "kick" && g.pads[1].sid === "snare" && g.pads[2].sid === "hat" && g.pads[3].sid === "clap" && !g.pads[4].sid, g.pads.map((p) => p.sid).join(","));
     T("padnamn på padsen", $$("#pads .pad").some((b) => b.textContent.includes("Kick")));
     $$("#libTab button")[0].click();
-    // ---- ett ljud till pad 5 genom att klicka i listan
-    S.pad = 4; $$("#lista .lj").find((b) => b.textContent.includes("Clap")).click(); await sov(400);
-    T("klick i listan ger paden ljudet", g.pads[4].sid === "clap" && g.pads[4].name === "Clap");
+    // ---- klick i listan = välj och lyssna (paden rörs inte); "→ PAD" ger pad 5 ljudet
+    S.pad = 4; { const rad = $$("#lista .lj").find((b) => b.textContent.includes("Clap")); rad.click(); await sov(200); T("klick i listan lyssnar bara", S.sel === "clap" && rad.classList.contains("spelar") && g.pads[4].sid !== "clap"); rad.querySelector(".till").click(); await sov(400); }
+    T("pilknappen ger paden ljudet", g.pads[4].sid === "clap" && g.pads[4].name === "Clap");
     // ---- steg
     const pt = g.pat[0];
     for (const s of [0, 4, 8, 12]) { pt.g[0][s] = [127, 0]; E.stepOn(0, 0, 0, s, true); E.stepVel(0, 0, 0, s, 127); }
