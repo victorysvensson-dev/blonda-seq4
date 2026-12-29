@@ -311,7 +311,7 @@
       const c = gridDom.celler[r * n + st], v = pt.g[r][off + st], i = c.firstChild;
       if (!v) { if (c.classList.contains("on")) { c.classList.remove("on", "vald", "sel", "chans"); i.style.cssText = ""; c.lastChild.textContent = ""; c.children[1].textContent = ""; } continue; }
       c.classList.add("on"); c.classList.toggle("vald", r === S.pad);
-      const vel = v[0] / 127, ch = v[3] == null ? 100 : v[3], roll = v[4] || 1; i.style.cssText = `--s:${(0.12 + 0.88 * vel).toFixed(2)};--n:${((v[1] || 0) * 0.5).toFixed(1)};--r:${roll};--c:${(0.35 + 0.65 * ch / 100).toFixed(2)}`; c.classList.toggle("chans", ch < 100);
+      const vel = v[0] / 127, ch = v[3] == null ? 100 : v[3], roll = v[4] || 1; i.style.cssText = `--s:${(0.45 + 0.55 * vel).toFixed(2)};--n:${((v[1] || 0) * 0.5).toFixed(1)};--r:${roll};--c:${(0.35 + 0.65 * ch / 100).toFixed(2)}`; c.classList.toggle("chans", ch < 100);
       const nt = v[2] | 0, ntx = nt ? (nt > 0 ? "+" : "\u2212") + Math.abs(nt) : ""; if (c.children[1].textContent !== ntx) c.children[1].textContent = ntx;
       const btx = ch < 100 && roll > 1 ? ch + "%\u00b7" + roll : ch < 100 ? ch + "%" : roll > 1 ? "\u00d7" + roll : ""; if (c.lastChild.textContent !== btx) c.lastChild.textContent = btx;
       c.classList.toggle("sel", !!S.steg && S.steg.r === r && S.steg.s === off + st);

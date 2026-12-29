@@ -13,7 +13,7 @@ dubbelkolla innan något lämnas över, och markera tydligt det Victory själv m
   (TAK-limitern, TONE/GLUE/WIDTH på mastern) och mätare (LUFS, sann topp), `blonda-motor/` = BRIS, ONE, ORGEL, STAV, KÖR, SLÖJA (synthgrupper). SEQ.4 lånar bara klossar från SEQ.3, inte dess upplägg: känslan och utseendet
   följer BLONDA MASTER och SOUNDS (som Victory är nöjd med).
 - **`Web/`** – hela gränssnittet (html/css/js) i en WKWebView, som SOUNDS. **Sidan äger projektet**; motorn speglar det genom
-  bryggan (`nat("engine.cmd" …)`). Stilen är MASTER:s `style.css` (52 px huvud, 40 px rubrikrader, 24 px knappar, små versaler,
+  bryggan (`nat("engine.cmd" …)`). Stilen är MASTER:s `style.css` men något tätare (46 px huvud, 34 px rubrikrader, 22 px knappar, små versaler,
   linjer kant till kant, inga kort, gult som enda accent). Inga emojis; ikoner är egna SVG-streck. Versionen (`VERSION`) visas
   uppe till vänster som prickar.
 - **`App/`** – apparna: `Sources/Shared` (bryggan `Host.swift`, `Audio.mm` = CoreAudio → `bs4_process`, `Library.swift` = läser

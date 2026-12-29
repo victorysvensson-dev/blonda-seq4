@@ -1,5 +1,6 @@
 /* BLONDA SEQ.4 – gränssnittet. Samma grund som BLONDA MASTER och SOUNDS: neutral botten, gult som enda accent,
-   inga kort, bara linjer kant till kant; 52 px huvud, 40 px rubrikrader, 24 px knappar, små versaler. */
+   inga kort, bara linjer kant till kant; tätare än MASTER på Mac: 46 px huvud, 34 px rubrikrader, 22 px knappar, små versaler.
+   Bred skärm: pads 120 × 96 px, stegrutnät med 23 px rader (Maschine-tätt). */
 @font-face { font-family: "BLONDA Mono"; src: url(fonts/blonda-mono.woff2) format("woff2"); font-weight: 100 700; font-display: block; }
 
 :root {
@@ -15,14 +16,14 @@ select, input { font: inherit; color: inherit; background: var(--bg); border: 1p
 svg, canvas { display: block; }
 .ic { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 
-#app { position: fixed; inset: 0; display: grid; grid-template-rows: 52px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); font-size: 10.5px; letter-spacing: var(--track); }
+#app { position: fixed; inset: 0; display: grid; grid-template-rows: 46px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); font-size: 10px; letter-spacing: var(--track); }
 
 /* ---------------------------------------------------------------- huvud */
-header { display: flex; align-items: center; gap: 22px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+header { display: flex; align-items: center; gap: 18px; padding: 0 16px; border-bottom: 1px solid var(--line); }
 .logo { font-size: 14px; letter-spacing: .62em; font-weight: 500; }
 #ver { height: 20px; width: 170px; flex: none; color: var(--ink); }
 #transport { display: flex; align-items: center; gap: 16px; margin-left: 10px; }
-.rund { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--ink); display: grid; place-items: center; flex: none; }
+.rund { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--ink); display: grid; place-items: center; flex: none; }
 .rund .st { display: none; }
 .rund .pl, .rund .st { fill: currentColor; stroke: none; }
 .spelar .rund { background: var(--a); border-color: var(--a); color: var(--a-ink); }
@@ -32,7 +33,7 @@ header { display: flex; align-items: center; gap: 22px; padding: 0 20px; border-
 #tid i { font-style: normal; color: var(--mute); font-size: 10.5px; margin-left: 8px; }
 .ratt-rad { display: flex; gap: 10px; align-items: center; }
 .ratt-rad .ratt { flex: 0 0 auto; flex-direction: row; gap: 7px; max-width: none; }
-.ratt-rad .ratt svg { width: 26px; height: 26px; }
+.ratt-rad .ratt svg { width: 24px; height: 24px; }
 .ratt-rad .ratt .rv { min-width: 44px; }
 .hright { margin-left: auto; display: flex; align-items: center; gap: 14px; }
 #titel { color: var(--mute); font-size: 9.5px; letter-spacing: .14em; white-space: nowrap; }
@@ -42,22 +43,22 @@ header { display: flex; align-items: center; gap: 22px; padding: 0 20px; border-
 :root[data-tema="mork"] #tema .sol { display: none; }
 :root[data-tema="mork"] #tema .mane { display: block; }
 
-.kn { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border: 1px solid var(--line); border-radius: 12px; font-size: 9.5px; letter-spacing: .2em; font-weight: 500; white-space: nowrap; }
+.kn { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border: 1px solid var(--line); border-radius: 11px; font-size: 9px; letter-spacing: .2em; font-weight: 500; white-space: nowrap; }
 .kn:hover { border-color: var(--ink); }
 .kn.fyll { background: var(--a); color: var(--a-ink); border-color: var(--a); }
 .kn.vx.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .kn:disabled { opacity: .35; cursor: default; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; height: 24px; padding: 1px; flex: none; }
-.seg button { padding: 0 9px; border-radius: 11px; font-size: 9.5px; letter-spacing: .16em; font-weight: 500; color: var(--mute); white-space: nowrap; min-width: 24px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 11px; height: 22px; padding: 1px; flex: none; }
+.seg button { padding: 0 8px; border-radius: 10px; font-size: 9px; letter-spacing: .16em; font-weight: 500; color: var(--mute); white-space: nowrap; min-width: 24px; }
 .seg button.on { background: var(--ink); color: var(--bg); }
 .seg button.har { box-shadow: inset 0 -2px 0 var(--a); }
 .seg button.on.har { box-shadow: none; }
 .lt { color: var(--mute); font-weight: 400; font-size: 8.5px; letter-spacing: .2em; }
-.rub { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--line); font-weight: 500; flex: none; }
+.rub { display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 14px; border-bottom: 1px solid var(--line); font-weight: 500; flex: none; }
 .fj { flex: 1; }
 
 /* ---------------------------------------------------------------- huvudytan */
-main { display: grid; grid-template-columns: 240px minmax(0, 1fr) 288px; min-height: 0; }
+main { display: grid; grid-template-columns: 220px minmax(0, 1fr) 272px; min-height: 0; }
 main > section { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
 
 #lib { border-right: 1px solid var(--line); }
@@ -78,7 +79,7 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #libRoot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 #tomLib { padding: 24px 16px; color: var(--mute); font-size: 9.5px; line-height: 1.8; }
 
-#mitt { display: grid; grid-template-rows: 40px auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+#mitt { display: grid; grid-template-rows: 34px auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
 #grupper { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
 .grp { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; border-right: 1px solid var(--line); font-size: 11px; letter-spacing: .22em; font-weight: 500; color: var(--mute); }
 .grp:last-child { border-right: 0; }
@@ -107,9 +108,10 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #scener .kn.on { background: var(--a); color: var(--a-ink); border-color: var(--a); }
 #scener .kn.ko { border-color: var(--ink); border-style: dashed; }
 
-#arbete { display: grid; grid-template-columns: minmax(220px, 32%) minmax(0, 1fr); min-height: 0; }
-#pads { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); border-right: 1px solid var(--line); min-height: 0; touch-action: none; }
-.pad { position: relative; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; padding: 10px 10px 8px 12px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 0; background: var(--bg); transition: background .08s; }
+/* bred skärm (Mac): padsen är fasta 120 × 96 px (storleken Victory gillar) och stegrutnätet har 23 px rader som Maschine; resten av höjden lämnas tom */
+#arbete { display: grid; grid-template-columns: 480px minmax(0, 1fr); grid-template-rows: 384px; align-content: start; min-height: 0; overflow: auto; }
+#pads { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 0; touch-action: none; }
+.pad { position: relative; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; padding: 8px 8px 6px 10px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 0; background: var(--bg); transition: background .08s; }
 .pad:nth-child(4n) { border-right: 0; }
 .pad:nth-child(n+13) { border-bottom: 0; }
 .pad:hover { background: var(--yta); }
@@ -124,11 +126,11 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 .pad.mute .nm { text-decoration: line-through; }
 .pad.mal { background: var(--a); color: var(--a-ink); }
 
-#grid { display: grid; grid-template-columns: 92px minmax(0, 1fr); min-height: 0; }
+#grid { display: grid; grid-template-columns: 112px minmax(0, 1fr); min-height: 0; border-bottom: 1px solid var(--line); }
 #gridRader { display: grid; grid-template-rows: repeat(16, 1fr); border-right: 1px solid var(--line); padding-top: 16px; box-sizing: border-box; }
-#gridRader button { text-align: left; padding: 0 6px 0 10px; border-bottom: 1px solid var(--line); font-size: 8.5px; letter-spacing: .08em; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+#gridRader button { text-align: left; padding: 0 6px 0 8px; border-bottom: 1px solid var(--line); font-size: 9px; letter-spacing: .08em; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 #gridRader button:last-child { border-bottom: 0; }
-#gridRader button .nr { flex: none; color: var(--mute); opacity: .6; width: 14px; }
+#gridRader button .nr { flex: none; color: var(--mute); width: 18px; text-align: right; margin-right: 2px; }
 #gridRader button.on { color: var(--ink); background: var(--yta); }
 #gridRader button.har { color: var(--ink); }
 #gridRuta { position: relative; min-width: 0; min-height: 0; touch-action: none; cursor: crosshair; overflow: hidden; }
@@ -141,19 +143,20 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 .gy { position: absolute; left: 0; right: 0; top: 16px; bottom: 0; display: grid; grid-template-rows: repeat(16, 1fr); }
 .gc { position: relative; border-bottom: 1px solid var(--line); border-left: 1px solid transparent; min-width: 0; }
 .gc.q { background: var(--svag); }
+.gc.on { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .gc.fj { border-left-color: color-mix(in srgb, var(--line) 70%, transparent); }
 .gc.takt { border-left-color: var(--line); }
-.gc i { display: none; position: absolute; left: calc(3px + var(--n, 0) * 1%); right: 3px; bottom: 3px; height: calc((100% - 6px) * var(--s, .8)); opacity: var(--c, 1); background: var(--ink);
+.gc i { display: none; position: absolute; left: calc(2px + var(--n, 0) * 1%); right: 2px; bottom: 2px; height: calc((100% - 4px) * var(--s, .8)); opacity: var(--c, 1); background: var(--ink);
   --d: calc(100% / var(--r, 1)); background: repeating-linear-gradient(to right, var(--ink) 0, var(--ink) calc(var(--d) - 2px), transparent calc(var(--d) - 2px), transparent var(--d)); }
 .gc.on i { display: block; }
 .gc.vald i { --ink: var(--a); }
 .gc i::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--ink); }
 .gc.chans i { background: repeating-linear-gradient(135deg, var(--ink) 0, var(--ink) 2px, transparent 2px, transparent 5px); opacity: 1; }
-.gc u { position: absolute; left: 3px; top: 1px; font-size: 8px; letter-spacing: 0; text-decoration: none; color: var(--ink); pointer-events: none; }
+.gc u { position: absolute; left: 3px; top: 0; font-size: 8px; line-height: 9px; letter-spacing: 0; text-decoration: none; color: var(--ink); pointer-events: none; }
 .gc.vald u { color: var(--a); }
 .gc.sel { outline: 1px solid var(--a); outline-offset: -1px; }
 .rattar.av { opacity: .35; pointer-events: none; }
-.gc b { position: absolute; right: 3px; bottom: 3px; font-size: 8px; line-height: 10px; font-weight: 400; letter-spacing: 0; color: var(--ink); background: var(--bg); padding: 0 2px; pointer-events: none; }
+.gc b { position: absolute; right: 2px; top: 0; font-size: 8px; line-height: 9px; font-weight: 400; letter-spacing: 0; color: var(--ink); background: var(--bg); padding: 0 2px; pointer-events: none; }
 .gc.on b { color: var(--mute); }
 .gc.q b { background: var(--svag); }
 /* låga rader (hopfälld Duo): bara blocken, ingen text, tunnare marginaler */
@@ -167,7 +170,7 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #sida > * { flex: none; }
 .rattar { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding: 10px 6px 10px; gap: 6px 0; }
 .ratt { flex: 0 0 16.66%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.ratt svg { width: 34px; height: 34px; overflow: visible; cursor: ns-resize; touch-action: none; }
+.ratt svg { width: 30px; height: 30px; overflow: visible; cursor: ns-resize; touch-action: none; }
 .ratt .sp { fill: none; stroke: var(--line); stroke-width: 2.2; stroke-linecap: round; }
 .ratt .vr { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; }
 .ratt .vs { stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
@@ -240,8 +243,9 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
   main > #lib, main > #mitt, main > #sida { display: none; border: 0; }
   :root[data-flik="lib"] main > #lib, :root[data-flik="sida"] main > #sida { display: flex; }
   :root[data-flik="mitt"] main > #mitt, :root:not([data-flik]) main > #mitt { display: grid; }
-  #arbete { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  #grid { grid-template-columns: 76px minmax(0, 1fr); }
+  #arbete { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; overflow: hidden; }
+  #pads { border-bottom: 0; }
+  #grid { grid-template-columns: 76px minmax(0, 1fr); border-bottom: 0; }
   .kn, .seg { min-height: 30px; height: 30px; }
   .seg { border-radius: 15px; } .seg button { border-radius: 14px; }
   #patRad, #padRad { padding: 6px 12px; gap: 6px 8px; }
