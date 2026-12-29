@@ -134,7 +134,7 @@
       ruta.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y - 42, pointerId: 7, bubbles: true }));
       ruta.dispatchEvent(new PointerEvent("pointerup", { clientX: x, clientY: y - 42, pointerId: 7, bubbles: true })); await sov(100);
       const v = PT().g[r][st]; T("tonhöjd per steg i modellen", v && v[2] === 7, JSON.stringify(v));
-      T("tonhöjden syns i cellen", cel.lastChild.textContent === "+7", cel.lastChild.textContent);
+      T("tonhöjden syns i cellen", cel.children[1].textContent === "+7", cel.children[1].textContent);
       const jj = JSON.parse(window.__toJson()); T("tonhöjden i JSON", jj.groups[0].patterns[0].steps[r].some((t) => t[0] === st && t[3] === 7));
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true })); await sov(300); }
     // STEP-raden: tryck på ett steg → rattarna gäller det; CHANCE 0 via ratten tystar steget i motorn (mäts: pad-träffar på gruppen upphör)

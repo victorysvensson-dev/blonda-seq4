@@ -23,3 +23,4 @@ tangenter ZXCV/ASDF/QWER/1234, MIDI in (toner 36–51), projekt (.seq4) spara/ö
 2026-12-29 · 0.11.1 · Autospar: osparade ändringar skrivs till appens egen mapp 1,5 s efter varje ändring och återställs vid nästa start (iOS stänger appar i bakgrunden); tas bort vid Save/New.
 2026-12-29 · 0.11.2 · Genvägar överallt (även iPad med tangentbord): cmd-S/shift-S/O/N, pil höger/vänster = mönster, pil upp/ner = grupp, Enter = REC, Delete = ta bort valt steg, Esc = tysta allt.
 2026-12-29 · 0.11.3 · Självtestet för STEP-raden visar rätt takt på smal skärm (iPhone).
+2026-12-29 · 0.12.0 · Nytt stegrutnät: linjal med taktslag (1.1, 1.2 …), steg som block i stället för prickar — höjd = anslag, förskjutning = nudge, delat = roll, snedstreckat = chans; ton uppe till vänster (+7), chans/roll som liten etikett. Låga rader (Duo hopfälld) visar bara blocken.

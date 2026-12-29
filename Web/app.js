@@ -303,21 +303,24 @@
     if (gridDom.n !== n || !gridDom.huvud || !R.contains(gridDom.huvud)) {
       R.innerHTML = ""; gridDom.celler = []; gridDom.n = n; gridDom.kol = -1;
       const yta = el("div", "gy"); yta.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
-      for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) { const c = el("div", "gc" + ((st >> 2) & 1 ? " q" : "") + (st % 16 === 0 && st ? " takt" : st % 4 === 0 && st ? " fj" : "")); c.appendChild(el("i")); c.appendChild(el("b")); yta.appendChild(c); gridDom.celler.push(c); }
+      for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) { const c = el("div", "gc" + ((st >> 2) & 1 ? " q" : "") + (st % 16 === 0 && st ? " takt" : st % 4 === 0 && st ? " fj" : "")); c.appendChild(el("i")); c.appendChild(el("u")); c.appendChild(el("b")); yta.appendChild(c); gridDom.celler.push(c); }
+      const lin = el("div", "gl"); lin.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`; for (let st = 0; st < n; st++) { const g = off + st; lin.appendChild(el("span", g % 16 === 0 ? "takt" : g % 4 === 0 ? "fj" : "", g % 4 === 0 ? (Math.floor(g / 16) + 1) + "." + (Math.floor(g / 4) % 4 + 1) : "")); } R.appendChild(lin);
       R.appendChild(yta); gridDom.huvud = el("div", "gh"); gridDom.huvud.style.width = (100 / n) + "%"; R.appendChild(gridDom.huvud);
     }
     for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) {
       const c = gridDom.celler[r * n + st], v = pt.g[r][off + st], i = c.firstChild;
-      if (!v) { if (c.classList.contains("on")) { c.classList.remove("on", "vald", "sel"); i.style.cssText = ""; c.lastChild.textContent = ""; } continue; }
+      if (!v) { if (c.classList.contains("on")) { c.classList.remove("on", "vald", "sel", "chans"); i.style.cssText = ""; c.lastChild.textContent = ""; c.children[1].textContent = ""; } continue; }
       c.classList.add("on"); c.classList.toggle("vald", r === S.pad);
-      const vel = v[0] / 127; i.style.cssText = `--s:${(0.3 + 0.5 * vel).toFixed(2)};--n:${(v[1] || 0)}%`; const nt = v[2] | 0, ntx = (nt ? (nt > 0 ? "+" : "\u2212") + Math.abs(nt) : "") + ((v[4] || 1) > 1 ? " \u00d7" + v[4] : "") + (v[3] != null && v[3] < 100 ? " " + v[3] + "%" : ""); if (c.lastChild.textContent !== ntx) c.lastChild.textContent = ntx;
+      const vel = v[0] / 127, ch = v[3] == null ? 100 : v[3], roll = v[4] || 1; i.style.cssText = `--s:${(0.12 + 0.88 * vel).toFixed(2)};--n:${((v[1] || 0) * 0.5).toFixed(1)};--r:${roll};--c:${(0.35 + 0.65 * ch / 100).toFixed(2)}`; c.classList.toggle("chans", ch < 100);
+      const nt = v[2] | 0, ntx = nt ? (nt > 0 ? "+" : "\u2212") + Math.abs(nt) : ""; if (c.children[1].textContent !== ntx) c.children[1].textContent = ntx;
+      const btx = ch < 100 && roll > 1 ? ch + "%\u00b7" + roll : ch < 100 ? ch + "%" : roll > 1 ? "\u00d7" + roll : ""; if (c.lastChild.textContent !== btx) c.lastChild.textContent = btx;
       c.classList.toggle("sel", !!S.steg && S.steg.r === r && S.steg.s === off + st);
     }
     const kol = S.playing ? Math.floor(S.phase) % nAlla - off : -1;
     if (kol !== gridDom.kol) { gridDom.kol = kol; gridDom.huvud.style.display = kol < 0 || kol >= n ? "none" : "block"; gridDom.huvud.style.left = (kol * 100 / n) + "%"; }
-    grid.cw = R.clientWidth / n; grid.rh = R.clientHeight / PADS;
+    grid.cw = R.clientWidth / n; grid.rh = (R.clientHeight - 16) / PADS; R.classList.toggle("lag", grid.rh < 20);
   }
-  function gridPos(e) { const r = $("#gridRuta").getBoundingClientRect(); return { s: klamp(gridDom.off + Math.floor((e.clientX - r.left) / grid.cw), 0, PT().bars * 16 - 1), r: klamp(Math.floor((e.clientY - r.top) / grid.rh), 0, PADS - 1), x: e.clientX }; }
+  function gridPos(e) { const r = $("#gridRuta").getBoundingClientRect(); return { s: klamp(gridDom.off + Math.floor((e.clientX - r.left) / grid.cw), 0, PT().bars * 16 - 1), r: klamp(Math.floor((e.clientY - r.top - 16) / grid.rh), 0, PADS - 1), x: e.clientX }; }
   function sattSteg(r, s, on, vel) { const pt = PT(), i = GR().cur; if (on) { pt.g[r][s] = [vel || 100, 0]; E.stepOn(S.g, r, i, s, true); E.stepVel(S.g, r, i, s, vel || 100); } else { pt.g[r][s] = 0; E.stepOn(S.g, r, i, s, false); } changed(); }
   {
     const c = $("#gridRuta");

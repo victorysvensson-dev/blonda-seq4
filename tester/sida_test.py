@@ -51,7 +51,7 @@ def main():
             cel = pg.locator("#gridRuta .gc.on").first; bb = cel.bounding_box(); cx, cy = bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2
             pg.mouse.move(cx, cy); pg.keyboard.down("Meta"); pg.mouse.down(); pg.mouse.move(cx, cy - 30, steps=3); pg.mouse.up(); pg.keyboard.up("Meta")
             assert pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[0][0][2]") == 5, "tonhöjd per steg"
-            assert cel.locator("b").text_content() == "+5", "tonhöjden i cellen"
+            assert cel.locator("u").text_content() == "+5", "tonhöjden i cellen"
             # STEP-raden: ett tryck på ett steg väljer det; ROLL-ratten (hjul) ändrar stegets roll och syns i cellen
             pg.evaluate("() => { const S = window.__S; S.g = 0; const g = S.P.g[0]; g.pat[g.cur].g[1][4] = 0; window.__ritaAllt(); }")
             n = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].bars * 16")
