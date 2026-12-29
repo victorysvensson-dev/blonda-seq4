@@ -25,3 +25,4 @@ tangenter ZXCV/ASDF/QWER/1234, MIDI in (toner 36–51), projekt (.seq4) spara/ö
 2026-12-29 · 0.11.3 · Självtestet för STEP-raden visar rätt takt på smal skärm (iPhone).
 2026-12-29 · 0.12.0 · Nytt stegrutnät: linjal med taktslag (1.1, 1.2 …), steg som block i stället för prickar — höjd = anslag, förskjutning = nudge, delat = roll, snedstreckat = chans; ton uppe till vänster (+7), chans/roll som liten etikett. Låga rader (Duo hopfälld) visar bara blocken.
 2026-12-29 · 0.12.1 · Mac: allt något mindre (46 px huvud, 34 px rader, 22 px knappar, mindre rattar); padsen fasta 120 × 96 px och stegrutnätet 23 px rader som Maschine, med raknummer och ljudnamn till vänster och tydliga block.
+2026-12-29 · 0.12.2 · Padsen skalar med fönstret (max 120 × 96 px) så rutnätet alltid får plats; självtestet i mindre fönster.
