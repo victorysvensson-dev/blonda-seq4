@@ -27,7 +27,7 @@
     return JSON.stringify({ v: 1, name: P.name, bpm: P.bpm, swing: P.swing,
       groups: P.g.map((g) => ({ name: g.name, level: g.level, pan: g.pan, mute: g.mute, solo: g.solo, cur: g.cur, rack: g.rack, synth: g.synth, preset: g.preset, root: g.root, gate: g.gate,
         pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute, start: p.start, end: p.end })),
-        patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) { const t = row[s], x = [s, t[0], t[1] || 0, t[2] | 0, t[3] == null ? 100 : t[3], t[4] || 1]; while (x.length > 3 && x[x.length - 1] === [0, 0, 0, 0, 100, 1][x.length - 1]) x.pop(); r.push(x); } if (r.length) steps[pi] = r; }); return { bars: pt.bars, steps }; }) })),
+        patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) { const t = row[s], x = [s, t[0], t[1] || 0, t[2] | 0, t[3] == null ? 100 : t[3], t[4] || 1, t[5] | 0]; while (x.length > 3 && x[x.length - 1] === [0, 0, 0, 0, 100, 1, 0][x.length - 1]) x.pop(); r.push(x); } if (r.length) steps[pi] = r; }); return { bars: pt.bars, steps }; }) })),
       scenes: P.scenes, song: P.song, songOn: P.songOn, mchain: P.mchain.map((c, i) => ({ id: ["ton", "tryck", "bredd"][i], on: c.on, p: c.p })), master: { rack: P.master, level: P.masterLevel, limiter: P.limiter, ceiling: P.ceiling, in: P.limIn } });
   }
   function fromJson(txt) {
@@ -37,7 +37,7 @@
       const g = P.g[gi]; g.name = go.name || ""; g.level = klamp(nm(go.level, 1), 0, 2); g.pan = klamp(nm(go.pan, 0), -1, 1); g.mute = !!go.mute; g.solo = !!go.solo; g.cur = klamp(go.cur | 0, 0, PATS - 1); g.rack = Array.isArray(go.rack) ? go.rack : [];
       g.synth = SYNTHAR.includes(go.synth) ? go.synth : ""; g.preset = Math.max(0, go.preset | 0); g.root = klamp(nm(go.root, 48), 0, 112); g.gate = klamp(nm(go.gate, 0.5), 0.05, 4);
       (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute, start: klamp(nm(po.start, 0), 0, 1), end: klamp(nm(po.end, 1), 0, 1) }); });
-      (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50), klamp(t[3] | 0, -24, 24), t[4] == null ? 100 : klamp(t[4] | 0, 0, 100), klamp(t[5] || 1, 1, 4)]; } } });
+      (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50), klamp(t[3] | 0, -24, 24), t[4] == null ? 100 : klamp(t[4] | 0, 0, 100), klamp(t[5] || 1, 1, 4), klamp(t[6] | 0, 0, 128)]; } } });
     });
     if (Array.isArray(o.scenes) && o.scenes.length) P.scenes = o.scenes.map((s, i) => ({ name: s.name || String(i + 1), pat: Array.from({ length: G }, (_, k) => klamp((s.pat || [])[k] | 0, 0, PATS - 1)) }));
     if (Array.isArray(o.mchain)) o.mchain.slice(0, 3).forEach((c, i) => { P.mchain[i] = { on: !!c.on, p: Array.isArray(c.p) ? c.p.map(Number) : [] }; });
@@ -51,7 +51,7 @@
     cmd: (t, g, p, i, k, v, at) => nat("engine.cmd", { t, g: g | 0, p: p | 0, i: i | 0, k: k | 0, v: +v || 0, at: at || 0 }),
     play: () => E.cmd(0), stop: () => E.cmd(1), bpm: (v) => E.cmd(2, 0, 0, 0, 0, v), swing: (v) => E.cmd(3, 0, 0, 0, 0, v),
     hit: (g, p, vel, at, semis) => E.cmd(4, g, p, semis || 0, 0, vel, at), release: (g, p) => E.cmd(5, g, p),
-    stepOn: (g, p, pat, step, on) => E.cmd(6, g, p, pat, step, on ? 1 : 0), stepVel: (g, p, pat, step, vel) => E.cmd(7, g, p, pat, step, vel), stepNudge: (g, p, pat, step, n) => E.cmd(8, g, p, pat, step, n), stepNote: (g, p, pat, step, n) => E.cmd(24, g, p, pat, step, n), stepProb: (g, p, pat, step, n) => E.cmd(25, g, p, pat, step, n), stepRoll: (g, p, pat, step, n) => E.cmd(26, g, p, pat, step, n),
+    stepOn: (g, p, pat, step, on) => E.cmd(6, g, p, pat, step, on ? 1 : 0), stepVel: (g, p, pat, step, vel) => E.cmd(7, g, p, pat, step, vel), stepNudge: (g, p, pat, step, n) => E.cmd(8, g, p, pat, step, n), stepNote: (g, p, pat, step, n) => E.cmd(24, g, p, pat, step, n), stepProb: (g, p, pat, step, n) => E.cmd(25, g, p, pat, step, n), stepRoll: (g, p, pat, step, n) => E.cmd(26, g, p, pat, step, n), stepLen: (g, p, pat, step, n) => E.cmd(27, g, p, pat, step, n),
     padParam: (g, p, k, v) => E.cmd(9, g, p, 0, k, v), groupParam: (g, k, v) => E.cmd(10, g, 0, 0, k, v), pattern: (g, i) => E.cmd(11, g, 0, i), bars: (g, i, b) => E.cmd(12, g, 0, i, 0, b),
     scene: (i) => E.cmd(13, 0, 0, i), master: (k, v) => E.cmd(14, 0, 0, 0, k, v), chainOn: (i, on) => E.cmd(14, 0, 0, i, 4, on ? 1 : 0), chainParam: (i, k, v) => E.cmd(14, 0, k, i, 5, v), panic: () => E.cmd(15), clear: (g, i) => E.cmd(17, g, 0, i),
     repeat: (g, p, div, vel) => E.cmd(18, g, p, 0, div, vel), repeatOff: (g, p) => E.cmd(19, g, p), record: (on) => E.cmd(20, 0, 0, 0, 0, on ? 1 : 0),
@@ -298,6 +298,37 @@
   // rutnätet ritas som DOM (inte canvas): celler i ett CSS-grid, en prick per steg vars storlek följer anslaget och som
   // förskjuts med nudge; spelhuvudet är en kolumn som flyttas. Byggs om bara när mönstret byter form; annars uppdateras cellerna.
   const gridDom = { n: 0, celler: [], huvud: null, kol: -1, off: 0 };
+  // ---- piano roll: rader = halvtoner +12..−12 kring padens ton (synthgrupp: notnamn från ROOT + padens tangent), kolumner = steg (samma takt-sida som rutnätet).
+  // Ett steg kan bara ha en ton per pad (det är stegets note-fält), så en ny ton i en kolumn flyttar den befintliga. Block = längd i steg (0 = ett steg).
+  // Klick i tom cell = nytt steg med den tonen; klick på block = välj (och STEP-raden visar det); dra block upp/ner = ton, höger kant = längd; dubbelklick = ta bort.
+  const NOTN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const rollDom = { n: 0, celler: [], huvud: null, kol: -1 };
+  S.vy = "grid";
+  function ritaRoll() {
+    const R = $("#rollRuta"), Rr = $("#rollRader"), pt = PT(), g = GR(), n = gridDom.n, off = gridDom.off, row = pt.g[S.pad] || [];
+    if (Rr.childElementCount !== 25 || Rr.dataset.g !== String(S.g) + ":" + S.pad) { Rr.innerHTML = ""; Rr.dataset.g = S.g + ":" + S.pad; for (let i = 0; i < 25; i++) { const semi = 12 - i; const midi = g.synth ? g.root + S.pad + semi : null; const sp = el("span", (midi != null ? (midi % 12 === 0 ? " c" : [1, 3, 6, 8, 10].includes(midi % 12) ? " sv" : "") : (semi === 0 ? " c" : ""))); sp.textContent = midi != null ? NOTN[midi % 12] + (Math.floor(midi / 12) - 1) : (semi > 0 ? "+" : "") + semi; Rr.appendChild(sp); } }
+    if (rollDom.n !== n || !rollDom.huvud || !R.contains(rollDom.huvud)) {
+      R.innerHTML = ""; rollDom.celler = []; rollDom.n = n; rollDom.kol = -1;
+      const yta = el("div", "ry"); for (let i = 0; i < 25; i++) { const semi = 12 - i, midi = g.synth ? g.root + S.pad + semi : semi, rr = el("div", "rr" + (g.synth && [1, 3, 6, 8, 10].includes(((midi % 12) + 12) % 12) ? " sv" : "")); rr.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`; for (let st = 0; st < n; st++) { const gg = off + st, c = el("div", "rc" + (gg % 16 === 0 ? " takt" : gg % 4 === 0 ? " fj" : "")); c.dataset.r = i; c.dataset.s = st; rr.appendChild(c); } yta.appendChild(rr); rollDom.celler.push(rr); }
+      R.appendChild(yta);
+      const lin = el("div", "gl"); lin.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`; for (let st = 0; st < n; st++) { const gg = off + st; lin.appendChild(el("span", gg % 16 === 0 ? "takt" : gg % 4 === 0 ? "fj" : "", gg % 4 === 0 ? (Math.floor(gg / 16) + 1) + "." + (Math.floor(gg / 4) % 4 + 1) : "")); } R.appendChild(lin);
+      rollDom.huvud = el("div", "gh"); R.appendChild(rollDom.huvud);
+    }
+    $$("#rollRuta .rnot").forEach((x) => x.remove());
+    for (let st = 0; st < n; st++) { const gg = off + st, v = row[gg]; if (!v) continue; const semi = klamp(v[2] | 0, -12, 12), i = 12 - semi, len = Math.max(1, v[5] | 0); const b = el("div", "rnot" + (S.steg && S.steg.r === S.pad && S.steg.s === gg ? " sel" : "")); b.style.left = (st * 100 / n) + "%"; b.style.width = (Math.min(len, n - st) * 100 / n) + "%"; b.style.setProperty("--s", (v[0] / 127).toFixed(2)); b.dataset.s = gg; b.appendChild(el("div", "h")); rollDom.celler[i].appendChild(b); }
+    const kol = S.playing ? Math.floor(S.phase) % (pt.bars * 16) - off : -1; rollDom.huvud.style.display = kol < 0 || kol >= n ? "none" : "block"; rollDom.huvud.style.left = (kol * 100 / n) + "%";
+  }
+  { const R = $("#rollRuta"); let d = null;
+    const pos = (e) => { const r = R.getBoundingClientRect(), n = rollDom.n || 16; return { s: klamp(Math.floor((e.clientX - r.left) / r.width * n), 0, n - 1), i: klamp(Math.floor((e.clientY - r.top - 16) / ((r.height - 16) / 25)), 0, 24), cw: r.width / n, rh: (r.height - 16) / 25 }; };
+    R.onpointerdown = (e) => { e.preventDefault(); try { R.setPointerCapture(e.pointerId); } catch (x) {} const p = pos(e), pt = PT(), row = pt.g[S.pad], blk = e.target.closest(".rnot");
+      if (blk) { const gg = +blk.dataset.s, st = row[gg]; if (!st) return; const nu = performance.now(); const hand = e.target.classList.contains("h"); if (!hand && R.sistTapp && R.sistTapp.gg === gg && nu - R.sistTapp.t < 400) { R.sistTapp = null; sattSteg(S.pad, gg, false); S.steg = null; changed(true); ritaRoll(); ritaGrid(); ritaRader(); ritaPatRad(); ritaSteg(); return; } R.sistTapp = hand ? null : { gg, t: nu }; S.steg = { r: S.pad, s: gg }; d = { pid: e.pointerId, gg, st, hand: e.target.classList.contains("h"), x0: e.clientX, y0: e.clientY, n0: st[2] | 0, l0: Math.max(1, st[5] | 0), cw: p.cw, rh: p.rh, moved: false }; ritaRoll(); ritaSteg(); return; }
+      const gg = gridDom.off + p.s, semi = 12 - p.i; if (!row[gg]) { sattSteg(S.pad, gg, true); } row[gg][2] = semi; E.stepNote(S.g, S.pad, GR().cur, gg, semi); S.steg = { r: S.pad, s: gg }; d = { pid: e.pointerId, gg, st: row[gg], hand: false, x0: e.clientX, y0: e.clientY, n0: semi, l0: Math.max(1, row[gg][5] | 0), cw: p.cw, rh: p.rh, moved: true, ny: true }; E.hit(S.g, S.pad, row[gg][0] / 127); changed(); ritaRoll(); ritaGrid(); ritaRader(); ritaPatRad(); ritaSteg(); };
+    R.onpointermove = (e) => { if (!d || d.pid !== e.pointerId) return; const dx = e.clientX - d.x0, dy = e.clientY - d.y0; if (!d.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return; d.moved = true; R.sistTapp = null;
+      if (d.hand) { const l = klamp(d.l0 + Math.round(dx / d.cw), 1, 128); if (l !== (d.st[5] | 0)) { d.st[5] = l; E.stepLen(S.g, S.pad, GR().cur, d.gg, l); ritaRoll(); ritaSteg(); } return; }
+      const semi = klamp(d.n0 - Math.round(dy / d.rh), -12, 12); if (semi !== (d.st[2] | 0)) { d.st[2] = semi; E.stepNote(S.g, S.pad, GR().cur, d.gg, semi); ritaRoll(); ritaGrid(); ritaSteg(); } };
+    R.onpointerup = R.onpointercancel = (e) => { if (!d || d.pid !== e.pointerId) return; const dd = d; d = null; if (dd.moved || dd.ny) changed(true); };
+    $("#vy").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; S.vy = b.dataset.v; $$("#vy button").forEach((x) => x.classList.toggle("on", x === b)); $("#grid").classList.toggle("roll", S.vy === "roll"); ritaGrid(); };
+  }
   function ritaGrid() {
     const R = $("#gridRuta"), pt = PT(), nAlla = pt.bars * 16;
     if (smal() && S.playing && grid.folj !== false) grid.takt = Math.floor((Math.floor(S.phase) % nAlla) / 16);
@@ -320,7 +351,7 @@
     }
     const kol = S.playing ? Math.floor(S.phase) % nAlla - off : -1;
     if (kol !== gridDom.kol) { gridDom.kol = kol; gridDom.huvud.style.display = kol < 0 || kol >= n ? "none" : "block"; gridDom.huvud.style.left = (kol * 100 / n) + "%"; }
-    ritaLane();
+    ritaLane(); if (S.vy === "roll") ritaRoll();
     grid.cw = R.clientWidth / n; grid.rh = (R.clientHeight - 16) / PADS; R.classList.toggle("lag", grid.rh < 20);
   }
   // anslagsfältet: staplar för vald pads tända steg i den visade takten; drag (även över flera steg) sätter anslaget efter höjden
@@ -478,8 +509,8 @@
   }
   // STEP-raden: det senast tända steget (tryck i rutnätet) får rattar för anslag, nudge, ton, chans och roll – samma sak som
   // shift/alt/cmd i rutnätet, men nåbart med fingret på iPad och iPhone Duo. Stegets fält: [vel, nudge, note, prob, roll].
-  const STEGDEF = [["VEL", 1, 127, 100, 0, (v) => v.toFixed(0)], ["NUDGE", -50, 50, 0, 1, (v) => v.toFixed(0) + " %"], ["NOTE", -24, 24, 0, 2, (v) => (v > 0 ? "+" : "") + v.toFixed(0) + " st"], ["CHANCE", 0, 100, 100, 3, (v) => v.toFixed(0) + " %"], ["ROLL", 1, 4, 1, 4, (v) => "\u00d7" + v.toFixed(0)]];
-  const STEGCMD = [(g, r, i, s, v) => E.stepVel(g, r, i, s, v), (g, r, i, s, v) => E.stepNudge(g, r, i, s, v), (g, r, i, s, v) => E.stepNote(g, r, i, s, v), (g, r, i, s, v) => E.stepProb(g, r, i, s, v), (g, r, i, s, v) => E.stepRoll(g, r, i, s, v)];
+  const STEGDEF = [["VEL", 1, 127, 100, 0, (v) => v.toFixed(0)], ["NUDGE", -50, 50, 0, 1, (v) => v.toFixed(0) + " %"], ["NOTE", -24, 24, 0, 2, (v) => (v > 0 ? "+" : "") + v.toFixed(0) + " st"], ["CHANCE", 0, 100, 100, 3, (v) => v.toFixed(0) + " %"], ["ROLL", 1, 4, 1, 4, (v) => "\u00d7" + v.toFixed(0)], ["LENGTH", 0, 32, 0, 5, (v) => v < 1 ? "AUTO" : v.toFixed(0) + (v > 1 ? " STEPS" : " STEP")]];
+  const STEGCMD = [(g, r, i, s, v) => E.stepVel(g, r, i, s, v), (g, r, i, s, v) => E.stepNudge(g, r, i, s, v), (g, r, i, s, v) => E.stepNote(g, r, i, s, v), (g, r, i, s, v) => E.stepProb(g, r, i, s, v), (g, r, i, s, v) => E.stepRoll(g, r, i, s, v), (g, r, i, s, v) => E.stepLen(g, r, i, s, v)];
   const stegRattar = [];
   function stegNu() { if (!S.steg) return null; const pt = PT(); return pt.g[S.steg.r] && pt.g[S.steg.r][S.steg.s] ? pt.g[S.steg.r][S.steg.s] : null; }
   function ritaSteg() {

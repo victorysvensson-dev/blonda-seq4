@@ -63,6 +63,16 @@ def main():
             st = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[1][4]"); assert st[4] == 4, "roll via ratten: %r" % (st,)
             assert "\u00d74" in cel.locator("b").text_content(), cel.locator("b").text_content()
             jj = pg.evaluate("JSON.parse(window.__toJson())"); assert [t for t in jj["groups"][0]["patterns"][pg.evaluate("window.__S.P.g[0].cur")]["steps"]["1"] if t[0] == 4][0][5] == 4, "roll i JSON"
+            # piano roll: VIEW ROLL, klick i tom cell ger ett steg med tonen, drag i höger kant ger längd, dubbelklick tar bort
+            pg.evaluate("() => { const S = window.__S; S.g = 0; S.pad = 5; const g = S.P.g[0]; g.pat[g.cur].g[5] = []; window.__ritaAllt(); }")
+            pg.locator("#vy button").nth(1).click(); assert pg.locator("#grid").evaluate("e => e.classList.contains('roll')"), "roll-vyn"
+            rr = pg.locator("#rollRuta").bounding_box(); n = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].bars * 16"); rh = (rr["height"] - 16) / 25; cw = rr["width"] / n
+            pg.mouse.click(rr["x"] + cw * 2.5, rr["y"] + 16 + rh * (12 - 7) + rh / 2)   # steg 3, +7
+            st = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[5][2]"); assert st and st[2] == 7, "roll: ton +7 på steg 3: %r" % (st,)
+            blk = pg.locator("#rollRuta .rnot").first; bb = blk.bounding_box(); pg.mouse.move(bb["x"] + bb["width"] - 3, bb["y"] + bb["height"] / 2); pg.mouse.down(); pg.mouse.move(bb["x"] + bb["width"] - 3 + cw * 3, bb["y"] + bb["height"] / 2, steps=4); pg.mouse.up()
+            st = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[5][2]"); assert st[5] == 4, "roll: längd 4: %r" % (st,)
+            blk = pg.locator("#rollRuta .rnot").first; bb = blk.bounding_box(); pg.mouse.click(bb["x"] + 6, bb["y"] + bb["height"] / 2); pg.mouse.click(bb["x"] + 6, bb["y"] + bb["height"] / 2); assert not pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[5][2]"), "roll: dubbelklick tar bort"
+            pg.locator("#vy button").nth(0).click()
             pg.locator("#tema").click(); assert pg.evaluate("document.documentElement.dataset.tema") == "ljus", "ljust tema"
             pg.locator("#tema").click()
             pg.keyboard.press("z"); assert pg.evaluate("window.__S.pad") == 0, "Z = pad 1"; pg.keyboard.press("1"); assert pg.evaluate("window.__S.pad") == 12, "1 = pad 13"; pg.keyboard.press("Space")

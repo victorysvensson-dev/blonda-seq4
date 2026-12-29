@@ -298,6 +298,20 @@ int main() {
         bs4_cmd(e3, 0, 0, 0, 0, 0, 0, 0); play(e3, L, R, (long long)(STEP * 64)); { auto o = onsets(L); CHECK(o.size() > 16 && o.size() < 48, "chans 50 %%: %zu av 64", o.size()); }
         bs4_destroy(e3);
     }
+    // ---- 10d. notlängd per steg: HOLD-sampel med len 2 släpps efter två steg (tyst efter ~2 steg + 30 ms), utan len spelar det vidare; synth med len 4 låter längre än gruppens gate; JSON fält 7
+    {
+        bs4_engine* e = make(basic(padJson("t").c_str())); bs4_cmd(e, 17, 0, 0, 0, 0, 0, 0);
+        bs4_cmd(e, 9, 0, 2, 0, PkMode, 1, 0);   // pad 2 (tonen) HOLD
+        bs4_cmd(e, 6, 0, 2, 0, 0, 1, 0); bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 8));
+        const float utan = rms(L, (long long)(STEP * 4), (long long)(STEP * 5)); CHECK(utan > .01f, "HOLD utan längd spelar vidare vid steg 4: %f", utan);
+        bs4_cmd(e, 1, 0, 0, 0, 0, 0, 0); play(e, L, R, 8192); bs4_cmd(e, 27, 0, 2, 0, 0, 2, 0); bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 8));
+        const float med = rms(L, (long long)(STEP * 4), (long long)(STEP * 5)); CHECK(med < utan * .05f, "HOLD med len 2 är tyst vid steg 4: %f mot %f", med, utan);
+        char* js = bs4_project_json(e); json::Value v; CHECK(js && json::parse(js, v) && v["groups"][0]["patterns"][0]["steps"]["2"][0].size() == 7 && v["groups"][0]["patterns"][0]["steps"]["2"][0][6].numOr(0) == 2, "len i JSON"); bs4_free(js);
+        bs4_destroy(e);
+        std::string sj = "{\"bpm\":120,\"groups\":[{\"synth\":\"bris\",\"preset\":1,\"root\":48,\"gate\":0.5,\"pads\":[],\"patterns\":[{\"bars\":1,\"steps\":{\"0\":[[0,127,0,0,100,1,4]]}}]}],\"master\":{\"limiter\":false}}";
+        bs4_engine* s2 = bs4_create(); bs4_prepare(s2, SR); CHECK(bs4_load(s2, sj.c_str()) == 1, "load synth med len"); bs4_cmd(s2, 0, 0, 0, 0, 0, 0, 0); play(s2, L, R, (long long)(STEP * 6));
+        const float a3 = rms(L, (long long)(STEP * 3), (long long)(STEP * 3.5)); CHECK(a3 > .002f, "synth med len 4 låter vid steg 3: %f", a3); bs4_destroy(s2);
+    }
     // ---- 12b. systrarna ur blonda-motor: ONE, ORGEL, STAV, KÖR, SLÖJA har fabriksljud och låter på en grupp; okänt id = samples
     for (const char* id : {"one", "orgel", "stav", "kor", "sloja"}) {
         char* pr = bs4_synth_presets(id); json::Value pv; CHECK(pr && json::parse(pr, pv) && pv.size() > 3, "%s fabriksljud: %zu", id, pr ? pv.size() : 0); bs4_free(pr);

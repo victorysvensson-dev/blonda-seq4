@@ -135,6 +135,22 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 .pad.mal { background: var(--a); color: var(--a-ink); }
 
 #grid { display: grid; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 48px; min-height: 0; border-bottom: 1px solid var(--line); }
+/* piano roll (VIEW ROLL): vald pads toner över tid, rader = halvtoner +12..−12 (synthgrupper visar notnamn från ROOT), block = steg × längd */
+#rollRader, #rollRuta { display: none; }
+#grid.roll #gridRader, #grid.roll #gridRuta { display: none; }
+#grid.roll #rollRader { display: grid; grid-template-rows: repeat(25, 1fr); border-right: 1px solid var(--line); padding-top: 16px; box-sizing: border-box; }
+#grid.roll #rollRuta { display: block; position: relative; min-width: 0; touch-action: none; }
+#rollRader span { display: flex; align-items: center; padding-left: 8px; font-size: 8px; letter-spacing: .08em; color: var(--mute); border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+#rollRader span.c { color: var(--ink); } #rollRader span.sv { background: var(--svag); }
+.ry { position: absolute; left: 0; right: 0; top: 16px; bottom: 0; display: grid; grid-template-rows: repeat(25, 1fr); }
+.rr { position: relative; display: grid; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.rr.sv { background: var(--svag); }
+.rc { position: relative; border-left: 1px solid color-mix(in srgb, var(--line) 45%, transparent); min-width: 0; }
+.rc.fj { border-left-color: var(--line); } .rc.takt { border-left-color: var(--ink); }
+.rnot { position: absolute; top: 2px; bottom: 2px; background: var(--a); border-radius: 2px; opacity: calc(.45 + .55 * var(--s, 1)); cursor: grab; z-index: 2; }
+.rnot.sel { outline: 1px solid var(--ink); outline-offset: -1px; }
+.rnot .h { position: absolute; right: 0; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
+#rollRuta .gh { z-index: 3; }
 /* anslagsfältet under rutnätet (som Maschines velocity-lane): en stapel per tänt steg för vald pad, dra för att ändra */
 #laneNamn { border-right: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 8px 0 10px; font-size: 8.5px; letter-spacing: .14em; color: var(--mute); }
 #laneNamn .lt { font-size: 8px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

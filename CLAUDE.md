@@ -48,10 +48,10 @@ CI (`.github/workflows/bygg.yml`): Linux-tester, Mac-bygge + självtest + skärm
 TestFlight när `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` finns som secrets och appen `se.blonda.seq4` finns i App Store Connect.
 
 ## Finns (0.7)
-Grupper × pads (shot/hold/loop, utsnitt start/end med vågform, choke, cut) · mönster 1–8 takter med anslag, nudge, tonhöjd, chans och roll per steg (STEP-raden), swing ·
+Grupper × pads (shot/hold/loop, utsnitt start/end med vågform, choke, cut) · mönster 1–8 takter med anslag, nudge, tonhöjd, chans, roll och längd per steg (STEP-raden), piano roll, anslagsfält, swing ·
 scener och song-läge · note repeat · REC (pads in i mönstret) · pad-lägen 16 SOUNDS / VELOCITY / KEYS · fx-rack per grupp och
 master (SEQ.3:s bfx) · MASTER-kedjan TONE/GLUE/WIDTH + TAK-limiter · mixer med åtta remsor · synthgrupper (BRIS, ONE, ORGEL, STAV, KÖR, SLÖJA ur blonda-motor) · egna ljud
-(SAMPLE från ingången, IMPORT, släpp fil på pad) · CHOP (lika delar / transienter) · rendering till WAV med stems · Mac + iPad/iPhone Duo.
+(SAMPLE från ingången, IMPORT, släpp fil på pad) · CHOP (lika delar / transienter) · ARRANGE (scenmatris, låtens delar) · förlyssning i biblioteket · rendering till WAV med stems · Mac + iPad/iPhone Duo.
 
 ## Kommande
 AUv3-hosting som egen kanaltyp · fler Duo-anpassningar (ytterskärmen).

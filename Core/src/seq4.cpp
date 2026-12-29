@@ -119,7 +119,7 @@ json::Value toJson(const Project& p) {
             Value st = Value::object();
             for (int pi = 0; pi < kPads; ++pi) {
                 Value rows = Value::array();
-                for (int s = 0; s < pt.length(); ++s) if (pt.st[pi][s].on) { Value t = Value::array(); t.arr.push_back(Value::number(s)); t.arr.push_back(Value::number(pt.st[pi][s].vel)); t.arr.push_back(Value::number(pt.st[pi][s].nudge)); const Step& st = pt.st[pi][s]; if (st.note || st.prob != 100 || st.roll != 1) t.arr.push_back(Value::number(st.note)); if (st.prob != 100 || st.roll != 1) t.arr.push_back(Value::number(st.prob)); if (st.roll != 1) t.arr.push_back(Value::number(st.roll)); rows.arr.push_back(t); }
+                for (int s = 0; s < pt.length(); ++s) if (pt.st[pi][s].on) { Value t = Value::array(); t.arr.push_back(Value::number(s)); t.arr.push_back(Value::number(pt.st[pi][s].vel)); t.arr.push_back(Value::number(pt.st[pi][s].nudge)); const Step& st = pt.st[pi][s]; const bool l = st.len != 0, r = l || st.roll != 1, pr = r || st.prob != 100, nt = pr || st.note; if (nt) t.arr.push_back(Value::number(st.note)); if (pr) t.arr.push_back(Value::number(st.prob)); if (r) t.arr.push_back(Value::number(st.roll)); if (l) t.arr.push_back(Value::number(st.len)); rows.arr.push_back(t); }
                 if (!rows.arr.empty()) st.at(std::to_string(pi)) = rows;
             }
             pv.at("steps") = st; pats.arr.push_back(pv);
@@ -171,7 +171,7 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
                 const int pi = std::atoi(kv.first.c_str()); if (pi < 0 || pi >= kPads) continue;
                 for (size_t r = 0; r < kv.second.size(); ++r) {
                     const json::Value& t = kv.second[r]; const int s = (int)t[0].numOr(-1); if (s < 0 || s >= kMaxSteps) continue;
-                    pt.st[pi][s].on = 1; pt.st[pi][s].vel = (uint8_t)std::min(127.0, std::max(1.0, t[1].numOr(100))); pt.st[pi][s].nudge = (int8_t)std::min(50.0, std::max(-50.0, t[2].numOr(0))); pt.st[pi][s].note = (int8_t)std::min(24.0, std::max(-24.0, t[3].numOr(0))); pt.st[pi][s].prob = (uint8_t)std::min(100.0, std::max(0.0, t[4].numOr(100))); pt.st[pi][s].roll = (uint8_t)std::min(4.0, std::max(1.0, t[5].numOr(1)));
+                    pt.st[pi][s].on = 1; pt.st[pi][s].vel = (uint8_t)std::min(127.0, std::max(1.0, t[1].numOr(100))); pt.st[pi][s].nudge = (int8_t)std::min(50.0, std::max(-50.0, t[2].numOr(0))); pt.st[pi][s].note = (int8_t)std::min(24.0, std::max(-24.0, t[3].numOr(0))); pt.st[pi][s].prob = (uint8_t)std::min(100.0, std::max(0.0, t[4].numOr(100))); pt.st[pi][s].roll = (uint8_t)std::min(4.0, std::max(1.0, t[5].numOr(1))); pt.st[pi][s].len = (uint8_t)std::min(128.0, std::max(0.0, t[6].numOr(0)));
                 }
             }
         }
@@ -203,6 +203,7 @@ struct Voice {
     long long age = 0;
     float tone = 0, lpc = 0, hpc = 0, zl[2] = {0, 0}, zh[2] = {0, 0};   // tonfilter: enpoliga LP/HP, koefficienter
     long long frame = 0;                  // frames spelade (för attacken)
+    long long offIn = -1;                 // frames tills HOLD/LOOP-rösten släpps (notlängd per steg), −1 = aldrig
     int delay = 0;                        // frames kvar tills ljudet börjar (slaget ligger senare i blocket)
 };
 
@@ -278,9 +279,10 @@ struct Engine::Impl {
         hits[g].fetch_or(1u << p, std::memory_order_relaxed);
     }
     void synthRelease(int g, int p) { blonda::Motor* m = synth[g]; if (!m) return; const int note = std::max(0, std::min(127, proj->g[g].root + p)); m->noteOff(note); for (auto& o : noteOffs[g]) if (o.on && o.note == note) o.on = false; }
-    void trigger(int g, int p, float vel, int offset, int semis = 0) {
+    // lenFrames: notens längd i frames (0 = gruppens gate för synthar, ljudets längd för sampel; HOLD/LOOP-sampel släpps efter längden)
+    void trigger(int g, int p, float vel, int offset, int semis = 0, long long lenFrames = 0) {
         if (!proj) return;
-        if (synth[g]) { const double stepFrames = self->sampleRate() * 60.0 / proj->bpm / 4.0; synthNote(g, p, vel, self->frames_.load(std::memory_order_relaxed) + offset, (long long)(proj->g[g].gate * stepFrames), semis); return; }
+        if (synth[g]) { const double stepFrames = self->sampleRate() * 60.0 / proj->bpm / 4.0; synthNote(g, p, vel, self->frames_.load(std::memory_order_relaxed) + offset, lenFrames > 0 ? lenFrames : (long long)(proj->g[g].gate * stepFrames), semis); return; }
         const Pad& d = proj->g[g].pads[p];
         if (!d.s || d.s->frames < 2 || d.mute) return;
         // choke och cut
@@ -297,6 +299,7 @@ struct Engine::Impl {
         const bool hela = d.end <= d.start + 1e-4f;
         x.regStart = hela ? 0 : (double)d.start * d.s->frames; x.regEnd = hela ? d.s->frames : std::min<double>(d.s->frames, (double)d.end * d.s->frames);
         x.pos = x.regStart; x.delay = offset;   // slaget ligger `offset` frames in i blocket
+        x.offIn = (x.mode != 0 && lenFrames > 0) ? lenFrames + offset : -1;
         x.vel = vel * vel * .85f + .15f;   // anslagskurva: 1 = fullt, 0 hörs ändå
         x.lv = d.level * x.vel;
         const float a = (d.pan + 1) * .25f * (float)kPiD; x.gl = std::cos(a) * 1.4142f; x.gr = std::sin(a) * 1.4142f;   // mitten = 1, kanten +3 dB
@@ -315,7 +318,8 @@ struct Engine::Impl {
         const SampleData* s = v.s; const int fr = s->frames; const float* sl = s->L.data(); const float* srr = s->R.empty() ? sl : s->R.data();
         const double re = v.regEnd > 0 ? v.regEnd : fr;
         for (int i = 0; i < n; ++i) {
-            if (v.delay > 0) { --v.delay; continue; }
+            if (v.delay > 0) { --v.delay; if (v.offIn > 0) --v.offIn; continue; }
+            if (v.offIn > 0 && --v.offIn == 0 && !v.releasing && !v.killing) { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / (self->sampleRate() * .03)); }
             if (v.pos >= re) { if (v.mode == 2 && !v.releasing && !v.killing) v.pos -= (re - v.regStart); else { v.on = false; return; } }
             float l = hermiteAt(sl, fr, v.pos), r = hermiteAt(srr, fr, v.pos);
             // envelope
@@ -384,6 +388,7 @@ struct Engine::Impl {
         case Cmd::StepNote: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].note = (int8_t)clampf(c.v, -24, 24); break;
         case Cmd::StepProb: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].prob = (uint8_t)clampf(c.v, 0, 100); break;
         case Cmd::StepRoll: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].roll = (uint8_t)clampf(c.v, 1, 4); break;
+        case Cmd::StepLen: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].len = (uint8_t)clampf(c.v, 0, 128); break;
         case Cmd::StepNudge: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].nudge = (int8_t)clampf(c.v, -50, 50); break;
         case Cmd::ClearPattern: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) { for (int p = 0; p < kPads; ++p) for (int s = 0; s < kMaxSteps; ++s) g->pat[c.i].st[p][s] = Step(); } break;
         case Cmd::PatternBars: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) g->pat[c.i].bars = std::min(kMaxBars, std::max(1, (int)c.v)); break;
@@ -470,7 +475,7 @@ struct Engine::Impl {
                     // händelsens frame räknas från fasens bas, så att den hamnar på exakt samma frame oavsett blockstorlek
                     for (int r = 0; r < s.roll; ++r) {
                         const long long f = (long long)std::llround((e + (double)r / s.roll - phaseBase) * stepFrames);
-                        if (f >= sf && f < sf + n) trigger(gi, pi, s.vel / 127.f, (int)(f - sf), s.note);
+                        if (f >= sf && f < sf + n) trigger(gi, pi, s.vel / 127.f, (int)(f - sf), s.note, s.len > 0 ? (long long)std::llround(s.len * stepFrames / s.roll) : 0);
                     }
                 }
             }
