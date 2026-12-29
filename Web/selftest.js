@@ -132,10 +132,10 @@
       const ej = await nat("engine.json"); if (ej && ej.json) { const m = JSON.parse(ej.json).groups[0].patterns[0].mod; T("modulationen i motorn", m && m["4"] && m["4"][0].k === 2 && m["4"][0].v.length === 1, JSON.stringify(m)); }
       $("#laneClear").click(); await sov(50); T("CLEAR tar bort fältet", !(pt.mod[4] || []).length); V.value = "vel"; V.dispatchEvent(new Event("change")); }
     // sample-editorn: REVERSE ger ett nytt eget ljud på paden vars toppar är de gamla baklänges; TRUNCATE med utsnitt 25–75 % ger ungefär halva längden
-    { const GR = () => S.P.g[S.g]; S.g = 0; const pi = GR().pads.findIndex((p) => p.sid); if (pi >= 0) { S.pad = pi; window.__ritaAllt(); const p = GR().pads[pi], sid0 = p.sid;
+    { const GR = () => S.P.g[S.g]; S.g = 0; const pi = GR().pads[1].sid ? 1 : GR().pads.findIndex((p) => p.sid); if (pi >= 0) { S.pad = pi; window.__ritaAllt(); const p = GR().pads[pi], sid0 = p.sid;
         const w0 = await nat("sample.wave", { id: sid0, n: 64 }); $('#editRad [data-op="reverse"]').click(); for (let i = 0; i < 60 && p.sid === sid0; i++) await sov(100);
         T("REVERSE ger nytt ljud på paden", p.sid !== sid0 && p.sid.startsWith("local:"), p.sid);
-        const w1 = await nat("sample.wave", { id: p.sid, n: 64 }); let d = 0; for (let i = 0; i < 64; i++) d += Math.abs(w0.peaks[i] - w1.peaks[63 - i]); T("det nya ljudet är baklänges", w1.ok && d < 1.5, d.toFixed(3));
+        const w1 = await nat("sample.wave", { id: p.sid, n: 64 }); let d = 0, d2 = 0; for (let i = 0; i < 64; i++) { d += Math.abs(w0.peaks[i] - w1.peaks[63 - i]); d2 += Math.abs(w0.peaks[i] - w1.peaks[i]); } T("det nya ljudet är baklänges", w1.ok && d < d2 * 0.5, d.toFixed(3) + " mot rättvänt " + d2.toFixed(3));
         p.start = 0.25; p.end = 0.75; const sid1 = p.sid; $('#editRad [data-op="truncate"]').click(); for (let i = 0; i < 60 && p.sid === sid1; i++) await sov(100);
         const w2 = await nat("sample.wave", { id: p.sid, n: 8 }); T("TRUNCATE ger halva längden", p.sid !== sid1 && w2.ok && Math.abs(w2.dur / w1.dur - 0.5) < 0.05 && p.start === 0 && p.end === 1, w2.dur + " / " + w1.dur);
         await nat("own.remove", { id: p.sid }); await nat("own.remove", { id: sid1 }); p.sid = sid0; p.start = 0; p.end = 1; await E.pad(S.g, pi, sid0); await window.__laddaLib(); } }
@@ -143,7 +143,7 @@
     { await nat("project.autosave", { json: "{\"x\":1}", path: "/tmp/p.seq4", name: "P" }); const a = await nat("project.autosave.read"); T("autospar läses tillbaka", a && a.ok && a.json === "{\"x\":1}" && a.name === "P", JSON.stringify(a));
       await nat("project.autosave.clear"); const b = await nat("project.autosave.read"); T("autospar borttaget", b && !b.ok); }
     $("#play").click(); await sov(300); m = await meters(); T("stop", m[13] < 0.5);
-    { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads har ljud", pj && pj.groups[0].pads[0].sid === "kick" && pj.groups[0].pads[2].sid === "hat", ej.json && ej.json.slice(0, 200));
+    { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads har ljud", pj && pj.groups[0].pads[0].sid === "kick" && pj.groups[0].pads[2].sid === "hat", pj && JSON.stringify(pj.groups[0].pads.map((p) => p.sid)));
       T("motorn har det inspelade steget", pj && pj.groups[0].patterns.some((pt) => pt.steps["3"] && pt.steps["3"].length >= 1), pj && JSON.stringify(pj.groups[0].patterns.map((pt) => pt.steps["3"] || []))); }
     // ---- spara, öppna, rendering
     S.P.name = "seq4 selftest"; const json = window.__toJson(); const path = (S.lib.root.replace(/\/[^/]*$/, "")) + "/seq4 selftest.seq4";
