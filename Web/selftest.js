@@ -103,6 +103,11 @@
     // chop: kicken på pad 1 delas i 8 lika delar på pad 1–8
     { S.pad = 0; await window.__chop(0, 8); await sov(100); T("chop 8", g.pads[7].sid === "kick" && Math.abs(g.pads[7].start - 0.875) < 1e-6 && g.pads[1].end === 0.25 && g.pads[1].name === "Kick 2", JSON.stringify(g.pads.slice(0, 8).map((p) => [p.sid, p.start, p.end])));
       const r = await nat("sample.onsets", { id: "snare", max: 16 }); T("transienter hittas", r && r.ok && r.onsets.length >= 1 && r.onsets[0] < 0.05, r && JSON.stringify(r.onsets)); }
+    // genvägar: pil höger/vänster = mönster, pil ner/upp = grupp, Delete tar bort valt steg
+    { const K = (key) => document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      S.g = 0; S.P.g[0].cur = 0; window.__ritaAllt(); K("ArrowRight"); T("pil höger byter mönster", S.P.g[0].cur === 1); K("ArrowLeft"); T("pil vänster byter tillbaka", S.P.g[0].cur === 0);
+      K("ArrowDown"); T("pil ner byter grupp", S.g === 1); K("ArrowUp"); T("pil upp byter tillbaka", S.g === 0);
+      const pt = S.P.g[0].pat[0]; pt.g[5][2] = [100, 0]; S.steg = { r: 5, s: 2 }; window.__ritaAllt(); K("Delete"); T("Delete tar bort valt steg", !pt.g[5][2] && !S.steg); }
     // autospar: skrivs, läses tillbaka, tas bort (värden genom bryggan; själva utlösningen är avstängd i självtestet)
     { await nat("project.autosave", { json: "{\"x\":1}", path: "/tmp/p.seq4", name: "P" }); const a = await nat("project.autosave.read"); T("autospar läses tillbaka", a && a.ok && a.json === "{\"x\":1}" && a.name === "P", JSON.stringify(a));
       await nat("project.autosave.clear"); const b = await nat("project.autosave.read"); T("autospar borttaget", b && !b.ok); }

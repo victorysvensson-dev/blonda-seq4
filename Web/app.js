@@ -561,7 +561,13 @@
     if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
     if (e.code === "Space") { e.preventDefault(); spela(!S.playing); return; }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
-    if (e.metaKey || e.ctrlKey) return;
+    // genvägar som fungerar överallt (även iPad med tangentbord, där det inte finns någon meny): cmd-S/O/N, piltangenter, Enter, Delete, Esc
+    if (e.metaKey || e.ctrlKey) { const k = e.key.toLowerCase(); if (k === "s") { e.preventDefault(); spara(e.shiftKey); } else if (k === "o") { e.preventDefault(); window.seq4Menu().open(); } else if (k === "n") { e.preventDefault(); nytt(); } return; }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); valjPattern(klamp(GR().cur + (e.key === "ArrowRight" ? 1 : -1), 0, PATS - 1)); return; }
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); S.g = klamp(S.g + (e.key === "ArrowDown" ? 1 : -1), 0, G - 1); ritaAllt(); return; }
+    if (e.key === "Enter") { e.preventDefault(); $("#rec").click(); return; }
+    if ((e.key === "Backspace" || e.key === "Delete") && S.steg && stegNu()) { e.preventDefault(); sattSteg(S.steg.r, S.steg.s, false); S.steg = null; ritaGrid(); ritaSteg(); ritaRader(); ritaPatRad(); return; }
+    if (e.key === "Escape") { e.preventDefault(); E.panic(); S.steg = null; ritaGrid(); ritaSteg(); return; }
     const k = KEYS.indexOf(e.key.toUpperCase()); if (k < 0 || e.repeat) return;
     const pi = ORD[k]; held.add(pi); S.pad = pi; slaPad(pi, e.shiftKey ? 0.6 : 1); ritaPadVal();
   });
