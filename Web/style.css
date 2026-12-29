@@ -140,6 +140,8 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 .gc i { display: none; position: absolute; left: calc(50% + var(--n, 0%)); top: 50%; width: calc(min(100%, 24px) * var(--s, .5)); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: var(--ink); }
 .gc.on i { display: block; }
 .gc.vald i { background: var(--a); }
+.gc.sel { outline: 1px solid var(--a); outline-offset: -1px; }
+.rattar.av { opacity: .35; pointer-events: none; }
 .gc b { position: absolute; right: 2px; bottom: 1px; font-size: 8px; font-weight: 400; letter-spacing: 0; color: var(--dim); pointer-events: none; }
 .gh { position: absolute; top: 0; bottom: 0; background: var(--a); opacity: .18; pointer-events: none; display: none; }
 .gh::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--a); }

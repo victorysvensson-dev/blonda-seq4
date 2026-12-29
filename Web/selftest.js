@@ -129,6 +129,16 @@
       T("tonhöjden syns i cellen", cel.lastChild.textContent === "+7", cel.lastChild.textContent);
       const jj = JSON.parse(window.__toJson()); T("tonhöjden i JSON", jj.groups[0].patterns[0].steps[r].some((t) => t[0] === st && t[3] === 7));
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true })); await sov(300); }
+    // STEP-raden: tryck på ett steg → rattarna gäller det; CHANCE 0 via ratten tystar steget i motorn (mäts: pad-träffar på gruppen upphör)
+    { const GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur]; S.g = 0; GR().cur = 0; const row = PT().g.findIndex((r) => r.some(Boolean)); const st = PT().g[row].findIndex(Boolean);
+      PT().g[row][st] = 0; window.__ritaAllt(); const gi = window.__gridInfo(); const ix = row * gi.n + (st - gi.off);
+      const cel = $$("#gridRuta .gc")[ix]; const rc = cel.getBoundingClientRect(), x = rc.left + rc.width / 2, y = rc.top + rc.height / 2, ruta = $("#gridRuta");
+      ruta.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerId: 8, bubbles: true })); ruta.dispatchEvent(new PointerEvent("pointerup", { clientX: x, clientY: y, pointerId: 8, bubbles: true })); await sov(100);
+      T("STEP-raden visar valt steg", $("#stegInfo").textContent === "PAD " + (row + 1) + " \u00b7 STEP " + (st + 1) && !$("#stegRattar").classList.contains("av"), $("#stegInfo").textContent);
+      const ch = $$("#stegRattar .ratt")[3]; for (let i = 0; i < 120; i++) ch.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true }));
+      T("CHANCE 0 via ratten", PT().g[row][st][3] === 0, JSON.stringify(PT().g[row][st]));
+      const jj = JSON.parse(window.__toJson()); T("chans i JSON", jj.groups[0].patterns[0].steps[row].some((t) => t[0] === st && t[4] === 0));
+      for (let i = 0; i < 120; i++) ch.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true })); T("CHANCE tillbaka till 100", PT().g[row][st][3] === 100); }
     // ---- tangent spelar pad, tema
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", bubbles: true })); await sov(60); document.dispatchEvent(new KeyboardEvent("keyup", { key: "z", bubbles: true }));
     T("Z väljer pad 1", S.pad === 0);

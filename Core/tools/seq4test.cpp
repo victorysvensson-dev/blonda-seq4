@@ -279,6 +279,25 @@ int main() {
         bs4_group_synth(e, 0, "", 0); play(e, L, R, 4800); bs4_cmd(e, 4, 0, 0, 0, 0, 1, 0); play(e, L, R, 9600); CHECK(rms(L, 100, 9600) < 1e-4f, "utan synth och utan sampel: tyst");
         bs4_destroy(e);
     }
+    // ---- 10c. chans och roll: prob 0 spelar aldrig, prob 100 alltid; roll 4 ger fyra slag jämnt över steget (sampelexakt); JSON fält 5–6
+    {
+        bs4_engine* e = make(basic(padJson("k").c_str())); bs4_cmd(e, 17, 0, 0, 0, 0, 0, 0);
+        bs4_cmd(e, 6, 0, 0, 0, 0, 1, 0); bs4_cmd(e, 25, 0, 0, 0, 0, 0, 0);   // steg 0 på pad 0, chans 0 %
+        bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 16)); CHECK(rms(L, 0, (long long)(STEP * 16)) < 1e-6f, "chans 0 %%: tyst (%g)", rms(L, 0, (long long)(STEP * 16)));
+        bs4_cmd(e, 1, 0, 0, 0, 0, 0, 0); play(e, L, R, 4096);
+        bs4_cmd(e, 25, 0, 0, 0, 0, 100, 0); bs4_cmd(e, 26, 0, 0, 0, 0, 4, 0);   // chans 100 %, roll 4
+        bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 2));
+        { auto o = onsets(L); CHECK(o.size() == 4, "roll 4: %zu slag", o.size());
+          for (size_t i = 0; i < o.size() && i < 4; ++i) CHECK(std::llabs(o[i] - (LAT + std::llround(i * STEP / 4.0))) <= 1, "roll-slag %zu på %lld (väntat %lld)", i, o[i], LAT + std::llround(i * STEP / 4.0)); }
+        char* js = bs4_project_json(e); json::Value v; CHECK(js && json::parse(js, v) && v["groups"][0]["patterns"][0]["steps"]["0"][0].size() == 6 && v["groups"][0]["patterns"][0]["steps"]["0"][0][5].numOr(0) == 4, "roll i JSON"); 
+        bs4_engine* e2 = make(js); bs4_free(js); play(e2, L, R, 256); js = bs4_project_json(e2); json::Value v2; CHECK(js && json::parse(js, v2) && v2["groups"][0]["patterns"][0]["steps"]["0"][0][5].numOr(0) == 4 && v2["groups"][0]["patterns"][0]["steps"]["0"][0][4].numOr(0) == 100, "roll överlever rundturen"); bs4_free(js); bs4_destroy(e2);
+        bs4_destroy(e);
+        // chans 50 % över 64 steg: mellan 16 och 48 slag, och renderingen (frö 0) är deterministisk
+        bs4_engine* e3 = make(basic(padJson("k").c_str())); bs4_cmd(e3, 17, 0, 0, 0, 0, 0, 0);
+        for (int s = 0; s < 16; ++s) { bs4_cmd(e3, 6, 0, 0, 0, s, 1, 0); bs4_cmd(e3, 25, 0, 0, 0, s, 50, 0); }
+        bs4_cmd(e3, 0, 0, 0, 0, 0, 0, 0); play(e3, L, R, (long long)(STEP * 64)); { auto o = onsets(L); CHECK(o.size() > 16 && o.size() < 48, "chans 50 %%: %zu av 64", o.size()); }
+        bs4_destroy(e3);
+    }
     // ---- 12b. systrarna ur blonda-motor: ONE, ORGEL, STAV, KÖR, SLÖJA har fabriksljud och låter på en grupp; okänt id = samples
     for (const char* id : {"one", "orgel", "stav", "kor", "sloja"}) {
         char* pr = bs4_synth_presets(id); json::Value pv; CHECK(pr && json::parse(pr, pv) && pv.size() > 3, "%s fabriksljud: %zu", id, pr ? pv.size() : 0); bs4_free(pr);

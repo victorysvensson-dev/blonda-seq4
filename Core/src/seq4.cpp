@@ -119,7 +119,7 @@ json::Value toJson(const Project& p) {
             Value st = Value::object();
             for (int pi = 0; pi < kPads; ++pi) {
                 Value rows = Value::array();
-                for (int s = 0; s < pt.length(); ++s) if (pt.st[pi][s].on) { Value t = Value::array(); t.arr.push_back(Value::number(s)); t.arr.push_back(Value::number(pt.st[pi][s].vel)); t.arr.push_back(Value::number(pt.st[pi][s].nudge)); if (pt.st[pi][s].note) t.arr.push_back(Value::number(pt.st[pi][s].note)); rows.arr.push_back(t); }
+                for (int s = 0; s < pt.length(); ++s) if (pt.st[pi][s].on) { Value t = Value::array(); t.arr.push_back(Value::number(s)); t.arr.push_back(Value::number(pt.st[pi][s].vel)); t.arr.push_back(Value::number(pt.st[pi][s].nudge)); const Step& st = pt.st[pi][s]; if (st.note || st.prob != 100 || st.roll != 1) t.arr.push_back(Value::number(st.note)); if (st.prob != 100 || st.roll != 1) t.arr.push_back(Value::number(st.prob)); if (st.roll != 1) t.arr.push_back(Value::number(st.roll)); rows.arr.push_back(t); }
                 if (!rows.arr.empty()) st.at(std::to_string(pi)) = rows;
             }
             pv.at("steps") = st; pats.arr.push_back(pv);
@@ -171,7 +171,7 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
                 const int pi = std::atoi(kv.first.c_str()); if (pi < 0 || pi >= kPads) continue;
                 for (size_t r = 0; r < kv.second.size(); ++r) {
                     const json::Value& t = kv.second[r]; const int s = (int)t[0].numOr(-1); if (s < 0 || s >= kMaxSteps) continue;
-                    pt.st[pi][s].on = 1; pt.st[pi][s].vel = (uint8_t)std::min(127.0, std::max(1.0, t[1].numOr(100))); pt.st[pi][s].nudge = (int8_t)std::min(50.0, std::max(-50.0, t[2].numOr(0))); pt.st[pi][s].note = (int8_t)std::min(24.0, std::max(-24.0, t[3].numOr(0)));
+                    pt.st[pi][s].on = 1; pt.st[pi][s].vel = (uint8_t)std::min(127.0, std::max(1.0, t[1].numOr(100))); pt.st[pi][s].nudge = (int8_t)std::min(50.0, std::max(-50.0, t[2].numOr(0))); pt.st[pi][s].note = (int8_t)std::min(24.0, std::max(-24.0, t[3].numOr(0))); pt.st[pi][s].prob = (uint8_t)std::min(100.0, std::max(0.0, t[4].numOr(100))); pt.st[pi][s].roll = (uint8_t)std::min(4.0, std::max(1.0, t[5].numOr(1)));
                 }
             }
         }
@@ -237,7 +237,7 @@ struct Engine::Impl {
     int songIx = -1; int songBars = 0;   // song-läget: aktuell post och takter kvar i den
     Ring<Event, 256> events;
     bool playing = false;
-    double phaseBase = 0; long long songFrame = 0; double stepFramesNow = 0;   // fasen = phaseBase + songFrame / stepFrames; vid tempobyte flyttas det spelade in i phaseBase
+    double phaseBase = 0; long long songFrame = 0; double stepFramesNow = 0; uint32_t playSeed = 0, playCount = 0;   // playSeed: nytt frö per Play för stegens chans (renderingen får frö 0 → samma varje gång)   // fasen = phaseBase + songFrame / stepFrames; vid tempobyte flyttas det spelade in i phaseBase
     int pendPat[kGroups]; int pendScene = -1;
     long long age = 0;
     float gLevel[kGroups], gPanL[kGroups], gPanR[kGroups];   // utjämnade
@@ -361,7 +361,7 @@ struct Engine::Impl {
         if (!proj) return;
         auto G = [&](int g) -> Group* { return g >= 0 && g < kGroups ? &proj->g[g] : nullptr; };
         switch (c.t) {
-        case Cmd::Play: if (!playing) { playing = true; phaseBase = 0; songFrame = -tak.latens(); stepFramesNow = 0; /* steg 0 hörs masterns fördröjning efter play, som allt annat */ for (int i = 0; i < kGroups; ++i) if (pendPat[i] >= 0) { proj->g[i].cur = pendPat[i]; pendPat[i] = -1; } applyScene(); songIx = -1; if (proj->songOn) songStart(); } break;
+        case Cmd::Play: if (!playing) { playing = true; phaseBase = 0; playSeed = ++playCount * 0x9E3779B9u; songFrame = -tak.latens(); stepFramesNow = 0; /* steg 0 hörs masterns fördröjning efter play, som allt annat */ for (int i = 0; i < kGroups; ++i) if (pendPat[i] >= 0) { proj->g[i].cur = pendPat[i]; pendPat[i] = -1; } applyScene(); songIx = -1; if (proj->songOn) songStart(); } break;
         case Cmd::Stop: playing = false; songIx = -1; for (auto& v : voices) if (v.on && v.mode == 2) kill(v, .02); for (int i = 0; i < kGroups; ++i) if (synth[i]) { synth[i]->allNotesOff(); for (auto& o : noteOffs[i]) o.on = false; } break;
         case Cmd::Panic: for (auto& v : voices) kill(v, .005); for (int i = 0; i < kGroups; ++i) if (synth[i]) { synth[i]->allNotesOff(); for (auto& o : noteOffs[i]) o.on = false; } break;
         case Cmd::Bpm: if (stepFramesNow > 0) { phaseBase += (songFrame + tak.latens()) / stepFramesNow; songFrame = -tak.latens(); } proj->bpm = std::min(300.0, std::max(20.0, (double)c.v)); stepFramesNow = self->sampleRate() * 60.0 / proj->bpm / 4.0; break;   // tempo-synkade effekter: sidan skickar racken igen (setRack) efter ett tempobyte
@@ -382,6 +382,8 @@ struct Engine::Impl {
         case Cmd::StepOn: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) { Step& s = g->pat[c.i].st[c.p][c.k]; s.on = c.v > 0; if (s.on && s.vel == 0) s.vel = 100; } break;
         case Cmd::StepVel: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].vel = (uint8_t)clampf(c.v, 1, 127); break;
         case Cmd::StepNote: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].note = (int8_t)clampf(c.v, -24, 24); break;
+        case Cmd::StepProb: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].prob = (uint8_t)clampf(c.v, 0, 100); break;
+        case Cmd::StepRoll: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].roll = (uint8_t)clampf(c.v, 1, 4); break;
         case Cmd::StepNudge: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].nudge = (int8_t)clampf(c.v, -50, 50); break;
         case Cmd::ClearPattern: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) { for (int p = 0; p < kPads; ++p) for (int s = 0; s < kMaxSteps; ++s) g->pat[c.i].st[p][s] = Step(); } break;
         case Cmd::PatternBars: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) g->pat[c.i].bars = std::min(kMaxBars, std::max(1, (int)c.v)); break;
@@ -462,9 +464,14 @@ struct Engine::Impl {
                 for (int pi = 0; pi < kPads; ++pi) {
                     const Step& s = pt.st[pi][si]; if (!s.on) continue;
                     const double e = base + s.nudge / 100.0;
+                    // chans: avgörs en gång per steg och genomspelning (hash av stegräknaren k, grupp, pad och spelningens frö), så att
+                    // alla slag i en roll får samma beslut oavsett blockgränser och renderingen blir densamma som live med samma frö
+                    if (s.prob < 100) { uint32_t h = (uint32_t)k * 2654435761u ^ (uint32_t)(gi * 97 + pi * 7919) ^ playSeed; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; if ((h % 100u) >= s.prob) continue; }
                     // händelsens frame räknas från fasens bas, så att den hamnar på exakt samma frame oavsett blockstorlek
-                    const long long f = (long long)std::llround((e - phaseBase) * stepFrames);
-                    if (f >= sf && f < sf + n) trigger(gi, pi, s.vel / 127.f, (int)(f - sf), s.note);
+                    for (int r = 0; r < s.roll; ++r) {
+                        const long long f = (long long)std::llround((e + (double)r / s.roll - phaseBase) * stepFrames);
+                        if (f >= sf && f < sf + n) trigger(gi, pi, s.vel / 127.f, (int)(f - sf), s.note);
+                    }
                 }
             }
         }

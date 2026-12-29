@@ -52,6 +52,17 @@ def main():
             pg.mouse.move(cx, cy); pg.keyboard.down("Meta"); pg.mouse.down(); pg.mouse.move(cx, cy - 30, steps=3); pg.mouse.up(); pg.keyboard.up("Meta")
             assert pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[0][0][2]") == 5, "tonhöjd per steg"
             assert cel.locator("b").text_content() == "+5", "tonhöjden i cellen"
+            # STEP-raden: ett tryck på ett steg väljer det; ROLL-ratten (hjul) ändrar stegets roll och syns i cellen
+            pg.evaluate("() => { const S = window.__S; S.g = 0; const g = S.P.g[0]; g.pat[g.cur].g[1][4] = 0; window.__ritaAllt(); }")
+            n = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].bars * 16")
+            cel = pg.locator("#gridRuta .gc").nth(1 * n + 4); bb = cel.bounding_box(); pg.mouse.click(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
+            assert pg.locator("#stegInfo").text_content() == "PAD 2 \u00b7 STEP 5", pg.locator("#stegInfo").text_content()
+            assert pg.locator("#gridRuta .gc.sel").count() == 1, "valt steg markerat"
+            pg.locator("#stegRattar").scroll_into_view_if_needed(); rb = pg.locator("#stegRattar .ratt").nth(4).bounding_box(); pg.mouse.move(rb["x"] + rb["width"] / 2, rb["y"] + rb["height"] / 2)
+            for _ in range(40): pg.mouse.wheel(0, -100)
+            st = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[1][4]"); assert st[4] == 4, "roll via ratten: %r" % (st,)
+            assert "\u00d74" in cel.locator("b").text_content(), cel.locator("b").text_content()
+            jj = pg.evaluate("JSON.parse(window.__toJson())"); assert [t for t in jj["groups"][0]["patterns"][pg.evaluate("window.__S.P.g[0].cur")]["steps"]["1"] if t[0] == 4][0][5] == 4, "roll i JSON"
             pg.locator("#tema").click(); assert pg.evaluate("document.documentElement.dataset.tema") == "ljus", "ljust tema"
             pg.locator("#tema").click()
             pg.keyboard.press("z"); assert pg.evaluate("window.__S.pad") == 0, "Z = pad 1"; pg.keyboard.press("1"); assert pg.evaluate("window.__S.pad") == 12, "1 = pad 13"; pg.keyboard.press("Space")
