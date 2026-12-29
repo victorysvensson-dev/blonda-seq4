@@ -123,6 +123,14 @@
       T("låtens tidslinje ritas", $$("#arrTid .del").length === S.P.song.length && $("#arrTid .ny"));
       const rader = $$("#lista .lj"); if (rader.length > 1) { rader[0].click(); await sov(50); S.libFokus = true; document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })); await sov(100); T("pil ner bläddrar i biblioteket", S.sel === rader[1].dataset.id && rader[1].classList.contains("on") && rader[1].classList.contains("spelar"), S.sel); nat("sample.preview.stop"); S.libFokus = false; }
       window.__vvZoom(0.5, 0.5); T("vågformen zoomar", $("#vag").classList.contains("zoomad") || !GR().pads[S.pad].sid); $("#vagFit").click(); }
+    // modulationsfält: TUNE-fältet, drag sätter värde på ett tänt steg, JSON har mod, CLEAR tar bort
+    { const GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur]; S.g = 0; GR().cur = 0; const pt = PT(); pt.g[4][0] = [100, 0]; S.pad = 4; window.__ritaAllt(); window.__visaTakt(0);
+      const V = $("#laneVal"); V.value = "tune"; V.dispatchEvent(new Event("change")); const L = $("#lane"), lr = L.getBoundingClientRect(), gi = window.__gridInfo(), lx = lr.left + 0.5 / gi.n * lr.width;
+      L.dispatchEvent(new PointerEvent("pointerdown", { clientX: lx, clientY: lr.top + 4 + (lr.height - 8) * 0.25, pointerId: 14, bubbles: true })); L.dispatchEvent(new PointerEvent("pointerup", { clientX: lx, clientY: lr.top + 4, pointerId: 14, bubbles: true })); await sov(50);
+      const ln = (pt.mod[4] || [])[0]; T("modulationsfält skapat med värde", ln && ln.k === 2 && ln.v[0] > 0.7 && ln.v[0] < 0.8, JSON.stringify(ln && { k: ln.k, v0: ln.v[0] }));
+      const jj = JSON.parse(window.__toJson()); T("modulation i JSON", jj.groups[0].patterns[0].mod && jj.groups[0].patterns[0].mod["4"][0].k === 2 && jj.groups[0].patterns[0].mod["4"][0].v[0][0] === 0);
+      const ej = await nat("engine.json"); if (ej && ej.json) { const m = JSON.parse(ej.json).groups[0].patterns[0].mod; T("modulationen i motorn", m && m["4"] && m["4"][0].k === 2 && m["4"][0].v.length === 1, JSON.stringify(m)); }
+      $("#laneClear").click(); await sov(50); T("CLEAR tar bort fältet", !(pt.mod[4] || []).length); V.value = "vel"; V.dispatchEvent(new Event("change")); }
     // sample-editorn: REVERSE ger ett nytt eget ljud på paden vars toppar är de gamla baklänges; TRUNCATE med utsnitt 25–75 % ger ungefär halva längden
     { const GR = () => S.P.g[S.g]; S.g = 0; const pi = GR().pads.findIndex((p) => p.sid); if (pi >= 0) { S.pad = pi; window.__ritaAllt(); const p = GR().pads[pi], sid0 = p.sid;
         const w0 = await nat("sample.wave", { id: sid0, n: 64 }); $('#editRad [data-op="reverse"]').click(); for (let i = 0; i < 60 && p.sid === sid0; i++) await sov(100);

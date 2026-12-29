@@ -122,7 +122,11 @@ json::Value toJson(const Project& p) {
                 for (int s = 0; s < pt.length(); ++s) if (pt.st[pi][s].on) { Value t = Value::array(); t.arr.push_back(Value::number(s)); t.arr.push_back(Value::number(pt.st[pi][s].vel)); t.arr.push_back(Value::number(pt.st[pi][s].nudge)); const Step& st = pt.st[pi][s]; const bool l = st.len != 0, r = l || st.roll != 1, pr = r || st.prob != 100, nt = pr || st.note; if (nt) t.arr.push_back(Value::number(st.note)); if (pr) t.arr.push_back(Value::number(st.prob)); if (r) t.arr.push_back(Value::number(st.roll)); if (l) t.arr.push_back(Value::number(st.len)); rows.arr.push_back(t); }
                 if (!rows.arr.empty()) st.at(std::to_string(pi)) = rows;
             }
-            pv.at("steps") = st; pats.arr.push_back(pv);
+            pv.at("steps") = st;
+            Value mo = Value::object();
+            for (int pi = 0; pi < kPads; ++pi) { Value lanes = Value::array(); for (int l = 0; l < kModLanes; ++l) { const Mod& m = pt.mod[pi][l]; Value vs = Value::array(); for (int s = 0; s < pt.length(); ++s) if (m.v[s] != 255) { Value t = Value::array(); t.arr.push_back(Value::number(s)); t.arr.push_back(Value::number(m.v[s])); vs.arr.push_back(t); } if (!vs.arr.empty()) { Value lv = Value::object(); lv.at("k") = Value::number(m.key); lv.at("l") = Value::number(l); lv.at("v") = vs; lanes.arr.push_back(lv); } } if (!lanes.arr.empty()) mo.at(std::to_string(pi)) = lanes; }
+            if (!mo.obj.empty()) pv.at("mod") = mo;
+            pats.arr.push_back(pv);
         }
         go.at("patterns") = pats; gs.arr.push_back(go);
     }
@@ -167,6 +171,10 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
         for (int k = 0; k < kPatterns && k < (int)pats.size(); ++k) {
             const json::Value& pv = pats[k]; Pattern& pt = g.pat[k];
             pt.bars = std::min(kMaxBars, std::max(1, (int)pv["bars"].numOr(1)));
+            for (const auto& kv : pv["mod"].obj) {
+                const int pi = std::atoi(kv.first.c_str()); if (pi < 0 || pi >= kPads) continue;
+                for (size_t r = 0; r < kv.second.size(); ++r) { const json::Value& lv = kv.second[r]; const int l = (int)lv["l"].numOr(r); if (l < 0 || l >= kModLanes) continue; Mod& m = pt.mod[pi][l]; m.key = (uint8_t)std::min(11.0, std::max(0.0, lv["k"].numOr(0))); for (size_t q = 0; q < lv["v"].size(); ++q) { const int s = (int)lv["v"][q][0].numOr(-1); if (s >= 0 && s < kMaxSteps) m.v[s] = (uint8_t)std::min(254.0, std::max(0.0, lv["v"][q][1].numOr(255))); } }
+            }
             for (const auto& kv : pv["steps"].obj) {
                 const int pi = std::atoi(kv.first.c_str()); if (pi < 0 || pi >= kPads) continue;
                 for (size_t r = 0; r < kv.second.size(); ++r) {
@@ -280,11 +288,15 @@ struct Engine::Impl {
     }
     void synthRelease(int g, int p) { blonda::Motor* m = synth[g]; if (!m) return; const int note = std::max(0, std::min(127, proj->g[g].root + p)); m->noteOff(note); for (auto& o : noteOffs[g]) if (o.on && o.note == note) o.on = false; }
     // lenFrames: notens längd i frames (0 = gruppens gate för synthar, ljudets längd för sampel; HOLD/LOOP-sampel släpps efter längden)
-    void trigger(int g, int p, float vel, int offset, int semis = 0, long long lenFrames = 0) {
+    void trigger(int g, int p, float vel, int offset, int semis = 0, long long lenFrames = 0, const Pattern* mpt = nullptr, int mstep = -1) {
         if (!proj) return;
         if (synth[g]) { const double stepFrames = self->sampleRate() * 60.0 / proj->bpm / 4.0; synthNote(g, p, vel, self->frames_.load(std::memory_order_relaxed) + offset, lenFrames > 0 ? lenFrames : (long long)(proj->g[g].gate * stepFrames), semis); return; }
         const Pad& d = proj->g[g].pads[p];
         if (!d.s || d.s->frames < 2 || d.mute) return;
+        // modulation per steg: fältens värden ersätter padens parametrar för just det här slaget
+        float level = d.level, pan = d.pan, tune = d.tune, decay = d.decay, attack = d.attack, tone = d.tone, start = d.start, end = d.end;
+        if (mpt && mstep >= 0) for (int l = 0; l < kModLanes; ++l) { const Mod& m = mpt->mod[p][l]; if (m.v[mstep] == 255) continue; const float u = m.v[mstep] / 254.f;
+            switch (m.key) { case PkLevel: level = u * 2; break; case PkPan: pan = u * 2 - 1; break; case PkTune: tune = u * 48 - 24; break; case PkDecay: decay = u; break; case PkAttack: attack = u; break; case PkTone: tone = u * 2 - 1; break; case PkStart: start = u; break; case PkEnd: end = u; break; default: break; } }
         // choke och cut
         for (auto& v : voices) if (v.on && v.g == g && !v.killing) {
             if ((d.cut && v.p == p) || (d.choke && v.choke == d.choke && v.p != p)) kill(v, .008);
@@ -295,18 +307,18 @@ struct Engine::Impl {
         const double sr = self->sampleRate();
         Voice& x = *v; x = Voice();
         x.on = true; x.s = d.s; x.g = g; x.p = p; x.choke = d.choke; x.mode = d.mode; x.age = age++;
-        x.rate = std::pow(2.0, (d.tune + semis) / 12.0) * d.s->rate / sr;
-        const bool hela = d.end <= d.start + 1e-4f;
-        x.regStart = hela ? 0 : (double)d.start * d.s->frames; x.regEnd = hela ? d.s->frames : std::min<double>(d.s->frames, (double)d.end * d.s->frames);
+        x.rate = std::pow(2.0, (tune + semis) / 12.0) * d.s->rate / sr;
+        const bool hela = end <= start + 1e-4f;
+        x.regStart = hela ? 0 : (double)start * d.s->frames; x.regEnd = hela ? d.s->frames : std::min<double>(d.s->frames, (double)end * d.s->frames);
         x.pos = x.regStart; x.delay = offset;   // slaget ligger `offset` frames in i blocket
         x.offIn = (x.mode != 0 && lenFrames > 0) ? lenFrames + offset : -1;
         x.vel = vel * vel * .85f + .15f;   // anslagskurva: 1 = fullt, 0 hörs ändå
-        x.lv = d.level * x.vel;
-        const float a = (d.pan + 1) * .25f * (float)kPiD; x.gl = std::cos(a) * 1.4142f; x.gr = std::sin(a) * 1.4142f;   // mitten = 1, kanten +3 dB
-        x.attFrames = d.attack * d.attack * 2.0 * sr;
-        x.tone = d.tone; toneCoefs(x);
-        if (d.mode == 0 && d.decay < .999f) {
-            const double len = std::max(sr * .01 * x.rate, d.decay * d.decay * (x.regEnd - x.regStart));   // i sampelframes, inom utsnittet
+        x.lv = level * x.vel;
+        const float a = (pan + 1) * .25f * (float)kPiD; x.gl = std::cos(a) * 1.4142f; x.gr = std::sin(a) * 1.4142f;   // mitten = 1, kanten +3 dB
+        x.attFrames = attack * attack * 2.0 * sr;
+        x.tone = tone; toneCoefs(x);
+        if (d.mode == 0 && decay < .999f) {
+            const double len = std::max(sr * .01 * x.rate, decay * decay * (x.regEnd - x.regStart));   // i sampelframes, inom utsnittet
             const double tail = std::max(sr * .005 * x.rate, len * .3);
             x.endPos = x.regStart + len - tail; x.relCoef = (float)std::exp(-5.0 * x.rate / tail);
         }
@@ -389,6 +401,8 @@ struct Engine::Impl {
         case Cmd::StepProb: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].prob = (uint8_t)clampf(c.v, 0, 100); break;
         case Cmd::StepRoll: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].roll = (uint8_t)clampf(c.v, 1, 4); break;
         case Cmd::StepLen: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].len = (uint8_t)clampf(c.v, 0, 128); break;
+        case Cmd::ModKey: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kModLanes && c.p >= 0 && c.p < kPads) { Mod& m = g->pat[c.i].mod[c.p][c.k]; m.key = (uint8_t)clampf(c.v, 0, 11); for (auto& x : m.v) x = 255; } break;
+        case Cmd::ModSet: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.p >= 0 && c.p < kPads) { const int l = c.k / kMaxSteps, s = c.k % kMaxSteps; if (l >= 0 && l < kModLanes && s >= 0) g->pat[c.i].mod[c.p][l].v[s] = c.v < 0 ? 255 : (uint8_t)std::lround(clampf(c.v, 0, 1) * 254); } break;
         case Cmd::StepNudge: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].nudge = (int8_t)clampf(c.v, -50, 50); break;
         case Cmd::ClearPattern: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) { for (int p = 0; p < kPads; ++p) for (int s = 0; s < kMaxSteps; ++s) g->pat[c.i].st[p][s] = Step(); } break;
         case Cmd::PatternBars: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) g->pat[c.i].bars = std::min(kMaxBars, std::max(1, (int)c.v)); break;
@@ -475,7 +489,7 @@ struct Engine::Impl {
                     // händelsens frame räknas från fasens bas, så att den hamnar på exakt samma frame oavsett blockstorlek
                     for (int r = 0; r < s.roll; ++r) {
                         const long long f = (long long)std::llround((e + (double)r / s.roll - phaseBase) * stepFrames);
-                        if (f >= sf && f < sf + n) trigger(gi, pi, s.vel / 127.f, (int)(f - sf), s.note, s.len > 0 ? (long long)std::llround(s.len * stepFrames / s.roll) : 0);
+                        if (f >= sf && f < sf + n) trigger(gi, pi, s.vel / 127.f, (int)(f - sf), s.note, s.len > 0 ? (long long)std::llround(s.len * stepFrames / s.roll) : 0, &pt, si);
                     }
                 }
             }

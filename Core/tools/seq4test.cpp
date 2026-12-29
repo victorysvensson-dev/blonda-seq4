@@ -312,6 +312,21 @@ int main() {
         bs4_engine* s2 = bs4_create(); bs4_prepare(s2, SR); CHECK(bs4_load(s2, sj.c_str()) == 1, "load synth med len"); bs4_cmd(s2, 0, 0, 0, 0, 0, 0, 0); play(s2, L, R, (long long)(STEP * 6));
         const float a3 = rms(L, (long long)(STEP * 3), (long long)(STEP * 3.5)); CHECK(a3 > .002f, "synth med len 4 låter vid steg 3: %f", a3); bs4_destroy(s2);
     }
+    // ---- 10e. modulation per steg: TUNE-fält med +12 halvtoner på steg 0 (värde 0.75 av −24..24) → 880 Hz; steg utan värde → 440; JSON-rundtur; ModKey nollar fältet
+    {
+        bs4_engine* e = make(basic(padJson("t").c_str())); bs4_cmd(e, 17, 0, 0, 0, 0, 0, 0);
+        bs4_cmd(e, 6, 0, 2, 0, 0, 1, 0); bs4_cmd(e, 6, 0, 2, 0, 8, 1, 0);
+        bs4_cmd(e, 28, 0, 2, 0, 0, PkTune, 0); bs4_cmd(e, 29, 0, 2, 0, 0 * 128 + 0, .75f, 0);
+        bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 16));
+        auto zc = [&](long long a, long long b) { int z = 0, st = 0; for (long long i = a; i < b; ++i) { const int ny = L[i] > .02f ? 1 : L[i] < -.02f ? -1 : 0; if (ny && ny != st) { if (st) ++z; st = ny; } } return z; };   // med hysteres: tysta svansar räknas inte
+        const int z0 = zc(LAT + 1000, LAT + 1000 + SR / 2), z8 = zc(LAT + (long long)(STEP * 8) + 1000, LAT + (long long)(STEP * 8) + 1000 + SR / 2);
+        CHECK(std::abs(z0 - 880) < 10, "modulerat steg: %d nollgenomgångar (väntat 880)", z0); CHECK(std::abs(z8 - 440) < 8, "omodulerat steg: %d (väntat 440)", z8);
+        char* js = bs4_project_json(e); json::Value v; CHECK(js && json::parse(js, v) && v["groups"][0]["patterns"][0]["mod"]["2"][0]["k"].numOr(-1) == PkTune && v["groups"][0]["patterns"][0]["mod"]["2"][0]["v"][0][1].numOr(-1) == 191, "modulation i JSON: %s", js ? strstr(js, "\"mod\"") : "-");
+        bs4_engine* e2 = make(js); bs4_free(js); bs4_cmd(e2, 0, 0, 0, 0, 0, 0, 0); play(e2, L, R, (long long)(STEP * 6)); CHECK(std::abs(zc(LAT + 1000, LAT + 1000 + SR / 2) - 880) < 10, "modulationen överlever rundturen"); bs4_destroy(e2);
+        bs4_cmd(e, 1, 0, 0, 0, 0, 0, 0); bs4_cmd(e, 15, 0, 0, 0, 0, 0, 0); play(e, L, R, 8192); bs4_cmd(e, 28, 0, 2, 0, 0, PkLevel, 0); play(e, L, R, 4096); CHECK(rms(L, 0, 4096) < 1e-4f, "tyst efter panic: %f", rms(L, 0, 4096)); bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 6));
+        CHECK(std::abs(zc(LAT + 1000, LAT + 1000 + SR / 2) - 440) < 8, "ModKey nollar fältet: %d (%d i 0..0.25 s, %d i 0.25..0.5)", zc(LAT + 1000, LAT + 1000 + SR / 2), zc(LAT + 1000, LAT + 1000 + SR / 4), zc(LAT + 1000 + SR / 4, LAT + 1000 + SR / 2));
+        bs4_destroy(e);
+    }
     // ---- 12b. systrarna ur blonda-motor: ONE, ORGEL, STAV, KÖR, SLÖJA har fabriksljud och låter på en grupp; okänt id = samples
     for (const char* id : {"one", "orgel", "stav", "kor", "sloja"}) {
         char* pr = bs4_synth_presets(id); json::Value pv; CHECK(pr && json::parse(pr, pv) && pv.size() > 3, "%s fabriksljud: %zu", id, pr ? pv.size() : 0); bs4_free(pr);

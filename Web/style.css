@@ -152,7 +152,7 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 .rnot .h { position: absolute; right: 0; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
 #rollRuta .gh { z-index: 3; }
 /* anslagsfältet under rutnätet (som Maschines velocity-lane): en stapel per tänt steg för vald pad, dra för att ändra */
-#laneNamn { border-right: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 8px 0 10px; font-size: 8.5px; letter-spacing: .14em; color: var(--mute); }
+#laneNamn { border-right: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 0 6px 0 8px; font-size: 8.5px; letter-spacing: .14em; color: var(--mute); }
 #laneNamn .lt { font-size: 8px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #lane { position: relative; border-top: 1px solid var(--line); display: grid; touch-action: none; cursor: ns-resize; }
 #lane .lc { position: relative; border-left: 1px solid color-mix(in srgb, var(--line) 45%, transparent); min-width: 0; }
@@ -160,6 +160,11 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #lane .lc i { position: absolute; left: 50%; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); height: calc(var(--v) * (100% - 8px)); }
 #lane .lc i::after { content: ""; position: absolute; left: -3px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--a); }
 #lane .lc.ljus i { background: var(--a); }
+#laneNamn select.kn { height: 18px; padding: 0 6px; font-size: 8px; appearance: none; -webkit-appearance: none; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 9px; letter-spacing: .12em; }
+#laneNamn #laneClear { height: 16px; padding: 0 6px; font-size: 7.5px; }
+#lane.mod .lc i { background: var(--ink); } #lane.mod .lc i::after { background: var(--ink); }
+#lane.mod .lc.bas i { opacity: .35; } #lane.mod .lc.bas i::after { background: transparent; border: 1px solid var(--ink); width: 6px; height: 6px; left: -2px; top: -3px; }
+#lane.mod .lc.ljus i, #lane.mod .lc.ljus i::after { background: var(--a); }
 /* ARRANGE under pads och rutnät: scenmatrisen (grupper × scener, mönsternummer i cellerna) och låtens delar som block i en tidslinje */
 #arr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; overflow: hidden; }
 #arrScen { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }

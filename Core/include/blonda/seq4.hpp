@@ -30,7 +30,11 @@ constexpr int kMeters = 18;   // 0..10 toppar, 11–12 LUFS, 13 spelar, 14 fas, 
 struct SampleData { std::vector<float> L, R; int frames = 0; double rate = 48000; std::string id; };
 
 struct Step { uint8_t on = 0, vel = 100; int8_t nudge = 0, note = 0; uint8_t prob = 100, roll = 1, len = 0; };   // nudge: −50..50 % av en 16-del, note: −24..24 halvtoner, prob: chans 0..100 %, roll: 1..4 slag i steget, len: längd i steg (0 = gruppens gate / ljudets längd)
-struct Pattern { int bars = 1; Step st[kPads][kMaxSteps]; int length() const { return bars * kStepsPerBar; } };
+// modulation per steg (Maschines step modulation): upp till kModLanes fält per pad och mönster, varje fält en padparameter (PadKey)
+// och ett värde 0..254 per steg (normaliserat 0..1 över parameterns intervall), 255 = inget värde. Gäller slaget som startar på steget.
+constexpr int kModLanes = 3;
+struct Mod { uint8_t key = 0; uint8_t v[kMaxSteps]; Mod() { for (auto& x : v) x = 255; } };
+struct Pattern { int bars = 1; Step st[kPads][kMaxSteps]; Mod mod[kPads][kModLanes]; int length() const { return bars * kStepsPerBar; } };
 struct Pad {
     const SampleData* s = nullptr;   // ägs av projektets `keep` eller motorns sampelförråd; ljudtråden läser bara pekaren
     std::string name, sid;           // sid = ljudets id i SOUNDS-biblioteket
@@ -73,7 +77,7 @@ struct Project {
 /// kommandon från UI-tråden till ljudtråden (små, utan ägande pekare)
 struct Cmd {
     enum Type : uint8_t { Play, Stop, Bpm, Swing, Hit, Release, StepOn, StepVel, StepNudge, PadParam, GroupParam, Pattern, PatternBars, Scene, Master, Panic, PadSample, ClearPattern,
-                          Repeat, RepeatOff, Record, SongSet, SongLen, SongOn, StepNote, StepProb, StepRoll, StepLen } t = Play;
+                          Repeat, RepeatOff, Record, SongSet, SongLen, SongOn, StepNote, StepProb, StepRoll, StepLen, ModKey, ModSet } t = Play;   // ModKey: i = mönster, k = fält, v = PadKey · ModSet: i = mönster, k = fält*128 + steg, v = 0..1 eller −1 = inget
     int16_t g = 0, p = 0, i = 0, k = 0;   // grupp, pad, index (mönster/steg/scen; Hit: halvtoner upp/ned), nyckel (Repeat: 16-delar per slag × 4, dvs 1 = 1/64 … 4 = 1/16, 8 = 1/8, 16 = 1/4; 0 = 1/16T)
     float v = 0;
     double at = 0;                   // Hit: motorns tid i frames då slaget ska ske (0 = nu)
