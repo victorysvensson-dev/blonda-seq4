@@ -483,7 +483,8 @@
   $("#rBpm").replaceWith(ratBpm); $("#rSwing").replaceWith(ratSwing); ratSwing.id = "rSwingWrap";
   function spela(on) { S.playing = on; document.body.classList.toggle("spelar", on); if (on) { grid.folj = true; E.play(); } else { E.stop(); S.phase = 0; } ritaGrid(); }
   window.addEventListener("resize", () => ritaGrid());
-  window.__gridInfo = () => ({ n: gridDom.n, off: gridDom.off });   // för självtestet (smal skärm visar en takt)
+  window.__gridInfo = () => ({ n: gridDom.n, off: gridDom.off });
+  window.__visaTakt = (t) => { grid.takt = t; grid.folj = false; ritaGrid(); };   // för självtestet (smal skärm visar en takt)
   $("#play").onclick = () => spela(!S.playing); $("#play2").onclick = () => spela(!S.playing);
   $$("#padLage button").forEach((b) => (b.onclick = () => { S.padLage = b.dataset.v; $$("#padLage button").forEach((x) => x.classList.toggle("on", x === b)); ritaPads(); }));
   $$("#repeat button").forEach((b) => (b.onclick = () => { S.repeat = +b.dataset.v; $$("#repeat button").forEach((x) => x.classList.toggle("on", x === b)); if (S.repeat < 0) E.repeatOff(-1, 0); }));

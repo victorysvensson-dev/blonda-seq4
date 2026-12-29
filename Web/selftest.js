@@ -139,7 +139,7 @@
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true })); await sov(300); }
     // STEP-raden: tryck på ett steg → rattarna gäller det; CHANCE 0 via ratten tystar steget i motorn (mäts: pad-träffar på gruppen upphör)
     { const GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur]; S.g = 0; GR().cur = 0; const row = PT().g.findIndex((r) => r.some(Boolean)); const st = PT().g[row].findIndex(Boolean);
-      PT().g[row][st] = 0; window.__ritaAllt(); const gi = window.__gridInfo(); const ix = row * gi.n + (st - gi.off);
+      PT().g[row][st] = 0; window.__ritaAllt(); window.__visaTakt(Math.floor(st / 16)); const gi = window.__gridInfo(); const ix = row * gi.n + (st - gi.off);
       const cel = $$("#gridRuta .gc")[ix]; const rc = cel.getBoundingClientRect(), x = rc.left + rc.width / 2, y = rc.top + rc.height / 2, ruta = $("#gridRuta");
       ruta.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerId: 8, bubbles: true })); ruta.dispatchEvent(new PointerEvent("pointerup", { clientX: x, clientY: y, pointerId: 8, bubbles: true })); await sov(100);
       T("STEP-raden visar valt steg", $("#stegInfo").textContent === "PAD " + (row + 1) + " \u00b7 STEP " + (st + 1) && !$("#stegRattar").classList.contains("av"), $("#stegInfo").textContent);
