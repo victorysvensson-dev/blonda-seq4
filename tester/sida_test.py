@@ -58,8 +58,10 @@ def main():
             cel = pg.locator("#gridRuta .gc").nth(1 * n + 4); bb = cel.bounding_box(); pg.mouse.click(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
             assert pg.locator("#stegInfo").text_content() == "PAD 2 \u00b7 STEP 5", pg.locator("#stegInfo").text_content()
             assert pg.locator("#gridRuta .gc.sel").count() == 1, "valt steg markerat"
-            pg.locator("#stegRattar").scroll_into_view_if_needed(); rb = pg.locator("#stegRattar .ratt").nth(4).bounding_box(); pg.mouse.move(rb["x"] + rb["width"] / 2, rb["y"] + rb["height"] / 2)
-            for _ in range(40): pg.mouse.wheel(0, -100)
+            pg.locator("#stegRattar").scroll_into_view_if_needed(); rb = pg.locator("#stegRattar .ratt svg").nth(4).bounding_box(); cx, cy = rb["x"] + rb["width"] / 2, rb["y"] + rb["height"] / 2
+            pg.mouse.move(cx, cy); pg.mouse.wheel(0, -100); st0 = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[1][4]"); assert len(st0) < 5 or st0[4] in (None, 1), "hjulet ändrar inte rattar i panelen: %r" % (st0,)
+            pg.locator("#stegRattar").scroll_into_view_if_needed(); rb = pg.locator("#stegRattar .ratt svg").nth(4).bounding_box(); cx, cy = rb["x"] + rb["width"] / 2, rb["y"] + rb["height"] / 2
+            pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(cx, cy - 200, steps=5); pg.mouse.up()   # drag uppåt = max
             st = pg.evaluate("window.__S.P.g[0].pat[window.__S.P.g[0].cur].g[1][4]"); assert st[4] == 4, "roll via ratten: %r" % (st,)
             assert "\u00d74" in cel.locator("b").text_content(), cel.locator("b").text_content()
             jj = pg.evaluate("JSON.parse(window.__toJson())"); assert [t for t in jj["groups"][0]["patterns"][pg.evaluate("window.__S.P.g[0].cur")]["steps"]["1"] if t[0] == 4][0][5] == 4, "roll i JSON"

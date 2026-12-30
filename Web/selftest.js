@@ -143,6 +143,12 @@
     if ($("#arr").offsetParent) { $("#fullKn").click(); T("FULL döljer padsen", $("#mitt").classList.contains("full") && !$("#pads").offsetParent); $("#fullKn").click(); T("FULL av igen", !!$("#pads").offsetParent);
       $$("#arrVal button")[1].click(); T("MIXER i nedre ytan", $("#arr").classList.contains("mix") && $("#arr #mix")); $$("#arrVal button")[0].click(); T("mixern tillbaka i panelen", !!$("#mixerHem #mix")); }
     { $$("#vy button")[1].click(); window.__ritaAllt(); T("pianot vid sidan", $$("#rollRader span").length === 25); T("rollens spelhuvud har bredd", parseFloat($("#rollRuta .gh").style.width) > 0); $$("#vy button")[0].click(); }
+    // stora mixern: GROUPS med åtta remsor och faders, en grupps 16 pads, MASTER-fliken flyttar MASTER-delen ner och tillbaka
+    if ($("#arr").offsetParent) { $$("#arrVal button")[1].click(); T("stora mixern: åtta grupper", $$("#mixStor .strip.stor").length === 8 && $$("#mixStor .fad").length === 8);
+      const f = $$("#mixStor .fad")[1], fr = f.getBoundingClientRect(), fx = fr.left + fr.width / 2, fy = fr.top + fr.height / 2; f.dispatchEvent(new PointerEvent("pointerdown", { clientX: fx, clientY: fy, pointerId: 22, bubbles: true })); f.dispatchEvent(new PointerEvent("pointermove", { clientX: fx, clientY: fy + 40, pointerId: 22, bubbles: true })); f.dispatchEvent(new PointerEvent("pointerup", { clientX: fx, clientY: fy + 40, pointerId: 22, bubbles: true })); await sov(50);
+      T("fadern sänker gruppen", S.P.g[1].level < 1 && S.P.g[1].level > 0, S.P.g[1].level); S.P.g[1].level = 1; E.groupParam(1, 0, 1);
+      $$("#mixLage button")[3].click(); await sov(50); T("en grupps 16 pads", $$("#mixStor .strip.padremsa").length === 16 && S.g === 2); $$("#mixLage button")[0].click(); await sov(50);
+      $$("#arrVal button")[2].click(); T("MASTER-fliken flyttar ner MASTER-delen", !!$("#arr #masterHem") && !!$("#arr #mchain")); $$("#arrVal button")[0].click(); T("MASTER tillbaka i panelen", !!$("#masterPlats #masterHem")); S.g = 0; window.__ritaAllt(); }
     // autospar: skrivs, läses tillbaka, tas bort (värden genom bryggan; själva utlösningen är avstängd i självtestet)
     { await nat("project.autosave", { json: "{\"x\":1}", path: "/tmp/p.seq4", name: "P" }); const a = await nat("project.autosave.read"); T("autospar läses tillbaka", a && a.ok && a.json === "{\"x\":1}" && a.name === "P", JSON.stringify(a));
       await nat("project.autosave.clear"); const b = await nat("project.autosave.read"); T("autospar borttaget", b && !b.ok); }
@@ -178,10 +184,11 @@
       const cel = $$("#gridRuta .gc")[ix]; const rc = cel.getBoundingClientRect(), x = rc.left + rc.width / 2, y = rc.top + rc.height / 2, ruta = $("#gridRuta");
       ruta.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerId: 8, bubbles: true })); ruta.dispatchEvent(new PointerEvent("pointerup", { clientX: x, clientY: y, pointerId: 8, bubbles: true })); await sov(100);
       T("STEP-raden visar valt steg", $("#stegInfo").textContent === "PAD " + (row + 1) + " \u00b7 STEP " + (st + 1) && !$("#stegRattar").classList.contains("av"), $("#stegInfo").textContent);
-      const ch = $$("#stegRattar .ratt")[3]; for (let i = 0; i < 120; i++) ch.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true }));
+      const ch = $$("#stegRattar .ratt svg")[3], cr = ch.getBoundingClientRect(), cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2; const dra = (dy) => { ch.dispatchEvent(new PointerEvent("pointerdown", { clientX: cx, clientY: cy, pointerId: 21, bubbles: true })); ch.dispatchEvent(new PointerEvent("pointermove", { clientX: cx, clientY: cy + dy, pointerId: 21, bubbles: true })); ch.dispatchEvent(new PointerEvent("pointerup", { clientX: cx, clientY: cy + dy, pointerId: 21, bubbles: true })); };
+      ch.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true })); T("hjulet ändrar inte rattar i panelen", PT().g[row][st][3] == null || PT().g[row][st][3] === 100); dra(200);
       T("CHANCE 0 via ratten", PT().g[row][st][3] === 0, JSON.stringify(PT().g[row][st]));
       const jj = JSON.parse(window.__toJson()); T("chans i JSON", jj.groups[0].patterns[0].steps[row].some((t) => t[0] === st && t[4] === 0));
-      for (let i = 0; i < 120; i++) ch.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true })); T("CHANCE tillbaka till 100", PT().g[row][st][3] === 100); }
+      dra(-200); T("CHANCE tillbaka till 100", PT().g[row][st][3] === 100); }
     // ---- tangent spelar pad, tema
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", bubbles: true })); await sov(60); document.dispatchEvent(new KeyboardEvent("keyup", { key: "z", bubbles: true }));
     T("Z väljer pad 1", S.pad === 0);

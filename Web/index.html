@@ -52,7 +52,8 @@
         <div id="grid"><div id="gridRader"></div><div id="gridRuta"></div><div id="rollRader"></div><div id="rollRuta"></div><div id="laneNamn"><select id="laneVal" class="kn"></select><span class="lt" id="lanePad"></span><button id="laneClear" class="kn" title="Remove this modulation lane">CLEAR</button></div><div id="lane"></div></div>
       </div>
       <div id="arr">
-        <div id="arrFlik" class="rub"><span class="seg" id="arrVal"><button data-v="arr" class="on">ARRANGE</button><button data-v="mix">MIXER</button></span></div>
+        <div id="arrFlik" class="rub"><span class="seg" id="arrVal"><button data-v="arr" class="on">ARRANGE</button><button data-v="mix">MIXER</button><button data-v="mas">MASTER</button></span><span class="seg" id="mixLage"></span></div>
+        <div id="mixStor"></div>
         <div id="arrScen"><div class="rub"><span>SCENES</span><span class="lt">pattern per group · click = next</span></div><div id="arrMat"></div></div>
         <div id="arrSong"><div class="rub"><span>SONG</span><span class="lt" id="arrInfo"></span></div><div id="arrTid"></div></div>
       </div>
@@ -78,14 +79,16 @@
       </div>
       <div id="grpRattar" class="rattar"></div>
       <div class="rub"><span>MIXER</span><span class="lt">A–H</span></div>
-      <div id="mixerHem"><div id="mix"></div></div>
+      <div id="mix"></div>
       <div class="rub"><span>FX</span><span><select id="fxAdd" aria-label="Add effect"><option value="">+ ADD</option></select></span></div>
       <div id="fxRack"></div>
+      <div id="masterPlats"><div id="masterHem">
       <div class="rub"><span>MASTER</span><span><button class="kn vx" id="limOn">LIMITER</button></span></div>
       <div id="masterRattar" class="rattar"></div>
       <div id="mchain"></div>
       <div class="rub"><span>METERS</span><span class="lt" id="lufs">–</span></div>
       <canvas id="matare"></canvas>
+      </div></div>
     </section>
   </main>
   <nav id="flikar">

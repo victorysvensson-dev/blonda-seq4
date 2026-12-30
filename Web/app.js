@@ -14,7 +14,7 @@
   // ---------------------------------------------------------------------------------------- tillstånd
   const G = 8, PADS = 16, PATS = 16, NAMES = "ABCDEFGH";
   const ORD = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3], KEYS = "1234QWERASDFZXCV";   // KEYS i samma ordning som ORD (DOM-ordning, pad 13 först): Z = pad 1
-  const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), hitMask: new Array(8).fill(0), padLage: "pads", steg: null, songIx: -1, repeat: -1, rec: false, version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
+  const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), hitMask: new Array(8).fill(0), padLage: "pads", steg: null, songIx: -1, toppar: [], repeat: -1, rec: false, version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
   const SYNTHAR = ["bris", "one", "orgel", "stav", "kor", "sloja"];   // synthgrupper ur blonda-motor (samma id som i motorn)
   const PAD = () => S.P.g[S.g].pads[S.pad], GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur];
   const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false, start: 0, end: 1 });
@@ -116,11 +116,13 @@
     }
     let y0 = 0, x0 = 0; const svg = $("svg", r);
     const nytt = (x) => { let v = franNorm(d, x); if (d.int) v = Math.round(v); satt(v); rita(); };
-    svg.onpointerdown = (e) => { svg.setPointerCapture(e.pointerId); y0 = e.clientY; x0 = tillNorm(d, hamta()); r.classList.add("drar"); e.preventDefault(); };
-    svg.onpointermove = (e) => { if (!svg.hasPointerCapture(e.pointerId)) return; nytt(klamp(x0 + ((y0 - e.clientY) / 180) * (e.shiftKey ? 0.2 : 1), 0, 1)); };
-    svg.onpointerup = (e) => { r.classList.remove("drar"); try { svg.releasePointerCapture(e.pointerId); } catch (x) {} changed(true); };
+    let pid = null;
+    svg.onpointerdown = (e) => { try { svg.setPointerCapture(e.pointerId); } catch (x) {} pid = e.pointerId; y0 = e.clientY; x0 = tillNorm(d, hamta()); r.classList.add("drar"); e.preventDefault(); };
+    svg.onpointermove = (e) => { if (pid !== e.pointerId) return; nytt(klamp(x0 + ((y0 - e.clientY) / 180) * (e.shiftKey ? 0.2 : 1), 0, 1)); };
+    svg.onpointerup = svg.onpointercancel = (e) => { if (pid !== e.pointerId) return; pid = null; r.classList.remove("drar"); try { svg.releasePointerCapture(e.pointerId); } catch (x) {} changed(true); };
     svg.ondblclick = () => { satt(d.std); rita(); changed(true); };
-    r.addEventListener("wheel", (e) => { e.preventDefault(); nytt(klamp(tillNorm(d, hamta()) - Math.sign(e.deltaY) * (d.steg ? d.steg / (d.max - d.min) : e.shiftKey ? 0.002 : 0.01), 0, 1)); changed(); }, { passive: false });   // steg: heltalsrattar hoppar en enhet per hjulsteg
+    // hjulet ändrar inte rattar i sidopanelen (där vill man rulla panelen, inte råka vrida en ratt); i huvudet och nedre ytan fungerar det
+    r.addEventListener("wheel", (e) => { if (r.closest("#sida")) return; e.preventDefault(); nytt(klamp(tillNorm(d, hamta()) - Math.sign(e.deltaY) * (d.steg ? d.steg / (d.max - d.min) : e.shiftKey ? 0.002 : 0.01), 0, 1)); changed(); }, { passive: false });   // steg: heltalsrattar hoppar en enhet per hjulsteg
     r.rita = rita; rita(); return r;
   }
   const dB = (v) => (v <= 0.0005 ? "-inf" : (20 * Math.log10(v) > 0 ? "+" : "") + (20 * Math.log10(v)).toFixed(1) + " dB");
@@ -343,7 +345,7 @@
       const semi = klamp(d.n0 - Math.round(dy / d.rh), -12, 12); if (semi !== (d.st[2] | 0)) { d.st[2] = semi; E.stepNote(S.g, S.pad, GR().cur, d.gg, semi); ritaRoll(); ritaGrid(); ritaSteg(); } };
     R.onpointerup = R.onpointercancel = (e) => { if (!d || d.pid !== e.pointerId) return; const dd = d; d = null; if (dd.moved || dd.ny) changed(true); };
     $("#fullKn").onclick = () => { S.full = !S.full; $("#fullKn").classList.toggle("on", S.full); $("#mitt").classList.toggle("full", S.full); ritaGrid(); };
-    $("#arrVal").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; $$("#arrVal button").forEach((x) => x.classList.toggle("on", x === b)); const mix = b.dataset.v === "mix", A = $("#arr"), M = $("#mix"); A.classList.toggle("mix", mix); if (mix) A.appendChild(M); else $("#mixerHem").appendChild(M); };
+    $("#arrVal").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; $$("#arrVal button").forEach((x) => x.classList.toggle("on", x === b)); S.nedre = b.dataset.v; const A = $("#arr"); A.classList.toggle("mix", S.nedre === "mix"); A.classList.toggle("mas", S.nedre === "mas"); const M = $("#masterHem"); if (S.nedre === "mas") A.appendChild(M); else $("#masterPlats").appendChild(M); ritaMixStor(); ritaMatare(); };
     $("#vy").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; S.vy = b.dataset.v; $$("#vy button").forEach((x) => x.classList.toggle("on", x === b)); $("#grid").classList.toggle("roll", S.vy === "roll"); ritaGrid(); };
   }
   function ritaGrid() {
@@ -510,6 +512,53 @@
       st.querySelector(".n").onclick = () => { S.g = i; ritaAllt(); };
       W.appendChild(st);
     });
+  }
+  // den stora mixern i nedre ytan: GROUPS = åtta grupper (namn, kit/synth, fx, pan, fader med dB-skala, mätare med topp, M/S) eller en grupps 16 pads
+  // (namn, läge/choke, pan, fader, träff-lampa, M). Fadern är logaritmisk: läge 0..1 ↔ −60..+6 dB, botten = tyst; dubbelklick = 0 dB.
+  S.mixLage = "g";
+  const fadTill = (lv) => lv <= 0 ? 0 : klamp((20 * Math.log10(lv) + 60) / 66, 0, 1), fadFran = (u) => u <= 0 ? 0 : Math.pow(10, (u * 66 - 60) / 20);
+  const dBtxt = (lv) => lv <= 0 ? "\u2212\u221e" : (lv >= 1 ? "+" : "") + (20 * Math.log10(lv)).toFixed(1) + " dB";
+  function fader(hamta, satt) {
+    const f = el("div", "fad"), sp = el("div", "sp"), h = el("div", "h"), tx = el("div", "tx"); f.appendChild(sp); f.appendChild(h); f.appendChild(tx);
+    [6, 0, -6, -12, -24, -48].forEach((db) => { const t = el("i", "", String(db)); t.style.bottom = (fadTill(Math.pow(10, db / 20)) * 100) + "%"; sp.appendChild(t); });
+    const rita = () => { const u = fadTill(hamta()); h.style.bottom = (u * 100) + "%"; tx.textContent = dBtxt(hamta()); f.classList.toggle("rord", Math.abs(hamta() - 1) > 1e-6); };
+    let pid = null, y0 = 0, u0 = 0;
+    f.onpointerdown = (e) => { e.preventDefault(); try { f.setPointerCapture(e.pointerId); } catch (x) {} pid = e.pointerId; y0 = e.clientY; u0 = fadTill(hamta()); f.classList.add("drar"); };
+    f.onpointermove = (e) => { if (pid !== e.pointerId) return; const r = f.getBoundingClientRect(); satt(fadFran(klamp(u0 + (y0 - e.clientY) / (r.height - 12) * (e.shiftKey ? 0.2 : 1), 0, 1))); rita(); };
+    f.onpointerup = f.onpointercancel = (e) => { if (pid !== e.pointerId) return; pid = null; f.classList.remove("drar"); changed(true); };
+    f.ondblclick = () => { satt(1); rita(); changed(true); };
+    f.rita = rita; rita(); return f;
+  }
+  const mixStor = { faders: [], mt: [] };
+  function ritaMixStor() {
+    const W = $("#mixStor"); if (!$("#arr").classList.contains("mix")) return; W.innerHTML = ""; mixStor.faders = []; mixStor.mt = [];
+    const V = $("#mixLage"); if (V.childElementCount !== 9) { V.innerHTML = ""; ["GROUPS", ...NAMES].forEach((n, i) => { const b = el("button", "", n); b.onclick = () => { S.mixLage = i === 0 ? "g" : i - 1; if (i > 0) { S.g = i - 1; ritaAllt(); } else ritaMixStor(); }; V.appendChild(b); }); }
+    Array.from(V.children).forEach((b, i) => b.classList.toggle("on", S.mixLage === "g" ? i === 0 : i === S.mixLage + 1));
+    if (S.mixLage === "g") {
+      W.className = "grupper";
+      S.P.g.forEach((g, i) => {
+        const st = el("div", "strip stor" + (i === S.g ? " on" : "")); const hd = el("div", "hd"); hd.appendChild(el("b", "", NAMES[i])); hd.appendChild(el("span", "", g.name || (g.synth ? g.synth.toUpperCase() : "\u2014"))); st.appendChild(hd);
+        const tg = el("div", "tg"); tg.appendChild(el("i", "", g.synth ? g.synth.toUpperCase() : "SAMPLES")); tg.appendChild(el("i", "", (g.rack || []).length ? (g.rack.length + " FX") : "NO FX")); st.appendChild(tg);
+        st.appendChild(ratt({ namn: "PAN", ...pan }, () => S.P.g[i].pan, (v) => { S.P.g[i].pan = v; E.groupParam(i, GK.pan, v); ritaPanel(); }));
+        const rad = el("div", "fr"); const f = fader(() => S.P.g[i].level, (v) => { S.P.g[i].level = v; E.groupParam(i, GK.level, v); ritaPanel(); }); rad.appendChild(f); const mt = el("div", "mt"); mt.appendChild(el("b")); mt.appendChild(el("u")); rad.appendChild(mt); st.appendChild(rad); mixStor.faders.push(f); mixStor.mt.push(mt);
+        const ms = el("div", "ms"), m = el("button", "m" + (g.mute ? " on" : ""), "M"), so = el("button", "s" + (g.solo ? " on" : ""), "S");
+        m.onclick = () => { g.mute = !g.mute; E.groupParam(i, GK.mute, g.mute); changed(true); ritaGrupper(); ritaPanel(); ritaMixStor(); }; so.onclick = () => { g.solo = !g.solo; E.groupParam(i, GK.solo, g.solo); changed(true); ritaGrupper(); ritaPanel(); ritaMixStor(); };
+        ms.appendChild(m); ms.appendChild(so); st.appendChild(ms);
+        hd.onclick = () => { S.g = i; ritaAllt(); };
+        W.appendChild(st);
+      });
+    } else {
+      W.className = "pads"; const gi = S.mixLage, g = S.P.g[gi];
+      g.pads.forEach((p, i) => {
+        const st = el("div", "strip stor padremsa" + (i === S.pad ? " on" : "") + (p.sid ? "" : " tom")); const hd = el("div", "hd"); hd.appendChild(el("b", "", String(i + 1))); hd.appendChild(el("span", "", p.name || "\u2014")); st.appendChild(hd);
+        const tg = el("div", "tg"); tg.appendChild(el("i", "", ["SHOT", "HOLD", "LOOP"][p.mode | 0])); tg.appendChild(el("i", "", p.choke ? "CHOKE " + p.choke : "")); st.appendChild(tg);
+        st.appendChild(ratt({ namn: "PAN", ...pan }, () => g.pads[i].pan, (v) => { g.pads[i].pan = v; E.padParam(gi, i, PK.pan, v); if (i === S.pad) ritaPanel(); }));
+        const rad = el("div", "fr"); const f = fader(() => g.pads[i].level, (v) => { g.pads[i].level = v; E.padParam(gi, i, PK.level, v); if (i === S.pad) ritaPanel(); }); rad.appendChild(f); const mt = el("div", "mt"); mt.appendChild(el("b")); rad.appendChild(mt); st.appendChild(rad); mixStor.faders.push(f); mixStor.mt.push(mt);
+        const ms = el("div", "ms"), m = el("button", "m" + (p.mute ? " on" : ""), "M"); m.onclick = () => { p.mute = !p.mute; E.padParam(gi, i, PK.mute, p.mute); changed(true); ritaPads(); ritaPanel(); ritaMixStor(); }; ms.appendChild(m); st.appendChild(ms);
+        hd.onclick = () => { S.pad = i; if (S.g !== gi) S.g = gi; ritaAllt(); };
+        W.appendChild(st);
+      });
+    }
   }
   const PRESETS = {};
   async function ritaPresets() {
@@ -678,6 +727,7 @@
         const hs = S.peaks.map((v) => (klamp(1 + (20 * Math.log10(Math.max(1e-5, v))) / 60, 0, 1) * 100).toFixed(0) + "%");
         $$("#grupper .grp").forEach((b, i) => { const bar = b.querySelector("i b"); if (bar) bar.style.height = hs[i]; });
         $$("#mix .strip .mt b").forEach((b, i) => { b.style.height = hs[i]; });
+        if ($("#arr").classList.contains("mix")) { if (S.mixLage === "g") mixStor.mt.forEach((mt, i) => { mt.firstChild.style.height = hs[i]; const u = mt.children[1]; if (u) { S.toppar[i] = Math.max((S.toppar[i] || 0) * 0.999, S.peaks[i]); u.style.bottom = (klamp(1 + (20 * Math.log10(Math.max(1e-5, S.toppar[i]))) / 60, 0, 1) * 100) + "%"; } }); else mixStor.mt.forEach((mt, i) => { if (((r.h || [])[S.mixLage] >> i) & 1) { mt.firstChild.style.height = "100%"; mt.firstChild.dataset.t = Date.now(); } else if (Date.now() - (+mt.firstChild.dataset.t || 0) > 120) mt.firstChild.style.height = "0%"; }); }
         window.__pulser++;
       }
       if (S.rec) { const ev = await nat("engine.events"); if (ev && ev.n > 0) { for (let i = 0; i < ev.n; i++) { const [g, p, pat, st, vel, note] = ev.ev.slice(i * 6, i * 6 + 6); S.P.g[g].pat[pat].g[p][st] = [vel, 0, note | 0]; } changed(); if (S.playing) { ritaGrid(); ritaRader(); ritaPatRad(); } } }
@@ -751,7 +801,7 @@
   document.addEventListener("pointerdown", (e) => { S.libFokus = !!e.target.closest("#lib"); }, true);
   document.addEventListener("gesturestart", (e) => e.preventDefault());   // iPad: ingen zoom av hela sidan (vågformen har egen nyp)
   document.addEventListener("dragover", (e) => e.preventDefault()); document.addEventListener("drop", (e) => e.preventDefault());
-  function ritaAllt() { ritaTitel(); ritaGrupper(); ritaPads(); ritaPatRad(); ritaSong(); ritaRader(); ritaGrid(); ritaPanel(); ritaSteg(); ritaArr(); ratBpm.rita(); ratSwing.rita(); $("#bpmTxt").textContent = S.P.bpm.toFixed(0); }
+  function ritaAllt() { ritaTitel(); ritaGrupper(); ritaPads(); ritaPatRad(); ritaSong(); ritaRader(); ritaGrid(); ritaPanel(); ritaSteg(); ritaArr(); ritaMixStor(); ratBpm.rita(); ratSwing.rita(); $("#bpmTxt").textContent = S.P.bpm.toFixed(0); }
   window.__S = S; window.__E = E; window.__laddaLib = laddaLib; window.__tilldela = tilldela; window.__chop = chop; window.__toJson = () => toJson(S.P); window.__ritaAllt = ritaAllt;
 
   // ---------------------------------------------------------------------------------------- start

@@ -173,8 +173,40 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #arr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 34px minmax(0, 1fr); min-height: 0; overflow: hidden; }
 #arrFlik { grid-column: 1 / -1; border-bottom: 1px solid var(--line); }
 #arr.mix #arrScen, #arr.mix #arrSong { display: none; }
-#arr.mix #mix { grid-column: 1 / -1; min-height: 0; overflow: auto; border-bottom: 0; }
-#arr.mix .strip { padding: 14px 8px 16px; gap: 8px; } #arr.mix .strip .mt { height: 120px; width: 6px; } #arr.mix .strip .ratt svg { width: 34px; height: 34px; } #arr.mix .strip .ratt .rn { display: block; } #arr.mix .strip .n { font-size: 11px; } #arr.mix .strip .ms button { width: 18px; height: 18px; border-radius: 9px; font-size: 8px; }
+#mixLage { display: none; } #arr.mix #mixLage { display: inline-flex; }
+#mixStor { display: none; } #arr.mix #mixStor { display: grid; grid-column: 1 / -1; min-height: 0; overflow: auto; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+#mixStor.pads { grid-auto-columns: minmax(64px, 1fr); }
+/* den stora mixern: remsor med huvud (bokstav/nummer + namn), taggar, pan, fader med dB-skala, mätare, M/S */
+.strip.stor { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 8px; padding: 10px 6px 12px; border-right: 1px solid var(--line); min-width: 0; min-height: 0; align-items: stretch; justify-items: stretch; }
+.strip.stor .ratt { justify-self: center; }
+.strip.stor .hd { display: flex; flex-direction: column; gap: 2px; cursor: pointer; min-width: 0; }
+.strip.stor .hd b { font-size: 12px; letter-spacing: .14em; color: var(--mute); font-weight: 500; } .strip.stor.on .hd b { color: var(--a); }
+.strip.stor .hd span { font-size: 8.5px; letter-spacing: .06em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip.stor .tg { display: flex; gap: 4px; flex-wrap: wrap; min-height: 12px; } .strip.stor .tg i { font-size: 7px; letter-spacing: .12em; color: var(--mute); border: 1px solid var(--line); border-radius: 6px; padding: 1px 4px; } .strip.stor .tg i:empty { display: none; }
+.strip.stor .ratt { width: auto; max-width: none; } .strip.stor .ratt svg { width: 28px; height: 28px; }
+.strip.stor .fr { display: grid; grid-template-columns: 1fr 8px; grid-template-rows: minmax(0, 1fr); gap: 6px; min-height: 140px; justify-items: center; align-items: stretch; }
+.fad { position: relative; width: 44px; align-self: stretch; cursor: ns-resize; touch-action: none; }
+.fad::before { content: ""; position: absolute; left: 50%; top: 6px; bottom: 18px; width: 2px; margin-left: -1px; background: var(--line); }
+.fad .sp { position: absolute; left: 0; top: 6px; bottom: 18px; width: 100%; } .fad .sp i { position: absolute; right: 50%; margin-right: 8px; font-size: 6.5px; color: var(--mute); transform: translateY(50%); letter-spacing: 0; }
+.fad .sp i::after { content: ""; position: absolute; left: calc(100% + 4px); top: 50%; width: 6px; height: 1px; background: var(--line); }
+.fad .h { position: absolute; left: 50%; width: 18px; height: 12px; margin-left: -9px; margin-bottom: 12px; background: var(--ink); border-radius: 2px; transform: translateY(50%); box-shadow: inset 0 0 0 1px var(--bg); }
+.fad .h::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; height: 1px; background: var(--bg); }
+.fad.rord .h { background: var(--a); } .fad.drar .h { outline: 1px solid var(--ink); }
+.fad .tx { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 8px; color: var(--ink); letter-spacing: .04em; }
+.strip.stor .mt { width: 6px; height: auto; align-self: stretch; margin: 6px 0 18px; background: var(--svag); position: relative; overflow: hidden; }
+.strip.stor .mt b { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--ink); transition: height .05s linear; } .strip.stor.on .mt b { background: var(--a); }
+.strip.stor .mt u { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--a); }
+.strip.stor.padremsa .mt b { transition: height .12s ease-out; }
+.strip.stor.tom { opacity: .4; }
+.strip.stor .ms { display: flex; gap: 4px; justify-content: center; } .strip.stor .ms button { width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 10px; font-size: 8px; color: var(--mute); display: grid; place-items: center; }
+.strip.stor .ms button.m.on { background: var(--ink); color: var(--bg); border-color: var(--ink); } .strip.stor .ms button.s.on { background: var(--a); color: var(--a-ink); border-color: var(--a); }
+/* MASTER i nedre ytan: som BLONDA MASTER, pluggarna i kolumner */
+#arr.mas #arrScen, #arr.mas #arrSong { display: none; }
+#arr.mas #masterHem { grid-column: 1 / -1; min-height: 0; overflow: auto; display: grid; grid-template-columns: 220px minmax(0, 1fr) 260px; grid-template-rows: 34px minmax(0, 1fr); }
+#arr.mas #masterHem > .rub:first-child { grid-column: 1; } #arr.mas #masterHem #masterRattar { grid-column: 1; grid-row: 2; align-content: start; border-right: 1px solid var(--line); }
+#arr.mas #masterHem #mchain { grid-column: 2; grid-row: 1 / 3; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-right: 1px solid var(--line); overflow: auto; }
+#arr.mas #masterHem #mchain .fx { border-right: 1px solid var(--line); } #arr.mas #masterHem #mchain .fx:last-child { border-right: 0; }
+#arr.mas #masterHem > .rub:nth-of-type(2) { grid-column: 3; grid-row: 1; } #arr.mas #masterHem #matare { grid-column: 3; grid-row: 2; width: 100%; height: 100%; min-height: 0; }
 /* FULL: sequencern över hela mittytan (pads och nedre ytan göms, raderna växer) */
 #mitt.full { grid-template-rows: 34px auto auto minmax(0, 1fr) 0; }
 #mitt.full #arbete { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; overflow: hidden; }
@@ -366,3 +398,4 @@ body { touch-action: manipulation; }
   main { grid-template-columns: minmax(0, 1fr); }
 }
 #gSynth { flex-wrap: wrap; height: auto; }   /* sex synthar får inte plats på en rad i panelen */
+#arr.mas .rattar { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 14px 6px; padding: 14px 10px; } #arr.mas .ratt svg { width: 40px; height: 40px; } #arr.mas .ratt .rv { font-size: 9.5px; }
