@@ -56,6 +56,8 @@ struct Group {
     float level = 1, pan = 0;
     bool mute = false, solo = false;
     std::vector<FxEntry> rack;
+    // sidechain (duckning): scSrc −2 = följer projektets scMaster (standard), −1 = av, −3 = tempo (varje taktslag), −4 = MIDI/extern trigg (Cmd::ScTrig), 0..7 = grupp
+    int scSrc = -2; float scAmt = 0, scAtt = .01f, scRel = .25f;   // mängd 0..1, hålltid s, släpptid s
 };
 struct Scene { std::string name; int pat[kGroups] = {0, 0, 0, 0, 0, 0, 0, 0}; };
 constexpr int kSongMax = 64;
@@ -71,6 +73,7 @@ struct Project {
     struct MChain { bool on = false; double p[16] = {}; } mchain[3];   // songOn: scenerna spelas i följd (och börjar om), annars loopar de valda mönstren
     float masterLevel = 1;
     bool limiter = true; float ceiling = -1, limIn = 0;   // dBTP, dB
+    int scMaster = -1;   // sidechain-master: gruppen vars slag alla grupper med scSrc −2 följer (−1 = ingen)
     std::vector<std::shared_ptr<const SampleData>> keep;   // sampel som padsen pekar på (hålls vid liv så länge projektet lever)
     Project();
 };
@@ -78,15 +81,15 @@ struct Project {
 /// kommandon från UI-tråden till ljudtråden (små, utan ägande pekare)
 struct Cmd {
     enum Type : uint8_t { Play, Stop, Bpm, Swing, Hit, Release, StepOn, StepVel, StepNudge, PadParam, GroupParam, Pattern, PatternBars, Scene, Master, Panic, PadSample, ClearPattern,
-                          Repeat, RepeatOff, Record, SongSet, SongLen, SongOn, StepNote, StepProb, StepRoll, StepLen, ModKey, ModSet, RowLen } t = Play;   // RowLen: i = mönster, p = pad, v = längd i steg (0 = hela)   // ModKey: i = mönster, k = fält, v = PadKey · ModSet: i = mönster, k = fält*128 + steg, v = 0..1 eller −1 = inget
+                          Repeat, RepeatOff, Record, SongSet, SongLen, SongOn, StepNote, StepProb, StepRoll, StepLen, ModKey, ModSet, RowLen, ScTrig } t = Play;   // ScTrig: extern sidechain-trigg (MIDI), v = styrka   // RowLen: i = mönster, p = pad, v = längd i steg (0 = hela)   // ModKey: i = mönster, k = fält, v = PadKey · ModSet: i = mönster, k = fält*128 + steg, v = 0..1 eller −1 = inget
     int16_t g = 0, p = 0, i = 0, k = 0;   // grupp, pad, index (mönster/steg/scen; Hit: halvtoner upp/ned), nyckel (Repeat: 16-delar per slag × 4, dvs 1 = 1/64 … 4 = 1/16, 8 = 1/8, 16 = 1/4; 0 = 1/16T)
     float v = 0;
     double at = 0;                   // Hit: motorns tid i frames då slaget ska ske (0 = nu)
     const void* ptr = nullptr;       // PadSample: SampleData* (UI-tråden håller det vid liv, se Engine::keepSample)
 };
 enum PadKey { PkLevel, PkPan, PkTune, PkDecay, PkAttack, PkTone, PkMode, PkChoke, PkCut, PkMute, PkStart, PkEnd };
-enum GroupKey { GkLevel, GkPan, GkMute, GkSolo, GkPreset, GkRoot, GkGate };
-enum MasterKey { MkLevel, MkLimiter, MkCeiling, MkIn, MkChainOn, MkChainParam };   // MkChainOn: i = plugg (0 tone, 1 glue, 2 width), v; MkChainParam: i = plugg, k = ratt, v
+enum GroupKey { GkLevel, GkPan, GkMute, GkSolo, GkPreset, GkRoot, GkGate, GkScSrc, GkScAmt, GkScAtt, GkScRel };
+enum MasterKey { MkLevel, MkLimiter, MkCeiling, MkIn, MkChainOn, MkChainParam, MkScMaster };   // MkChainOn: i = plugg (0 tone, 1 glue, 2 width), v; MkChainParam: i = plugg, k = ratt, v
 
 /// händelser från ljudtråden till sidan (inspelade steg)
 struct Event { enum Type : uint8_t { Step } t = Step; int16_t g = 0, p = 0, pat = 0, step = 0; float v = 0; int16_t note = 0; };

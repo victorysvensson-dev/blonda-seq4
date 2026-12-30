@@ -338,6 +338,22 @@ int main() {
         bs4_engine* e2 = make(js); bs4_free(js); play(e2, L, R, 256); js = bs4_project_json(e2); json::Value v2; CHECK(js && json::parse(js, v2) && v2["groups"][0]["patterns"][0]["rowLen"][2].numOr(0) == 12, "rowLen överlever rundturen"); bs4_free(js); bs4_destroy(e2);
         bs4_destroy(e);
     }
+    // ---- 10g. sidechain: grupp B (ton, HOLD, hela mönstret) duckas av grupp A:s kick på steg 0 och 8 med amt 0.8, rel 0.1 s: B:s nivå strax efter kicken är
+    //      mycket lägre än mitt emellan; med scMaster = A och B på standard (−2) ger samma sak; tempo-källan duckar varje taktslag utan kick; ScTrig duckar från utsidan
+    {
+        std::string js = "{\"bpm\":120,\"groups\":[{\"pads\":[" + padJson("k") + "],\"patterns\":[{\"bars\":1,\"steps\":{\"0\":[[0,127],[8,127]]}}]},"
+            "{\"sc\":{\"src\":0,\"amt\":0.8,\"att\":0.01,\"rel\":0.1},\"pads\":[" + padJson("t") + "],\"patterns\":[{\"bars\":1,\"steps\":{\"0\":[[0,127,0,0,100,1,16]]}}]}],\"master\":{\"limiter\":false}}";
+        auto korning = [&](const std::string& j, int ext) { bs4_engine* e = make(j); bs4_cmd(e, 9, 1, 0, 0, PkMode, 1, 0); bs4_cmd(e, 9, 0, 0, 0, PkLevel, 0, 0);   // kicken tyst så att bara tonen mäts; pad B HOLD
+            bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); if (ext > 0) { play(e, L, R, (long long)(STEP * 4)); bs4_cmd(e, 31, 0, 0, 0, 0, 1, 0); play(e, L, R, (long long)(STEP * 12)); } else play(e, L, R, (long long)(STEP * 16));
+            const float efter = rms(L, LAT + (long long)(STEP * 8) + 200, LAT + (long long)(STEP * 8) + 1200), mellan = rms(L, LAT + (long long)(STEP * 6), LAT + (long long)(STEP * 7)); bs4_destroy(e); return std::make_pair(efter, mellan); };
+        { auto r = korning(js, 0); CHECK(r.first < r.second * .45f && r.second > .01f, "sidechain från grupp A: efter kick %f, mellan %f", r.first, r.second); }
+        { std::string j2 = js; j2.replace(j2.find("\"src\":0"), 7, "\"src\":-2"); j2.replace(j2.find("\"limiter\":false"), 15, "\"limiter\":false,\"scMaster\":0"); auto r = korning(j2, 0); CHECK(r.first < r.second * .45f && r.second > .01f, "sidechain via scMaster: %f / %f", r.first, r.second); }
+        { std::string j3 = js; j3.replace(j3.find("\"src\":0"), 7, "\"src\":-3"); { const std::string q = "\"0\":[[0,127],[8,127]]"; j3.replace(j3.find(q), q.size(), "\"0\":[]"); } auto r = korning(j3, 0); CHECK(r.first < r.second * .45f && r.second > .01f, "sidechain från tempot (taktslag 3 på steg 8): %f / %f", r.first, r.second); }
+        { std::string j4 = js; j4.replace(j4.find("\"src\":0"), 7, "\"src\":-4"); { const std::string q = "\"0\":[[0,127],[8,127]]"; j4.replace(j4.find(q), q.size(), "\"0\":[]"); }
+          bs4_engine* e = make(j4); bs4_cmd(e, 9, 1, 0, 0, PkMode, 1, 0); bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 8)); const float fore = rms(L, (long long)(STEP * 7), (long long)(STEP * 8));
+          bs4_cmd(e, 31, 0, 0, 0, 0, 1, 0); play(e, L, R, 2048); const float ducked = rms(L, 300, 1300); CHECK(ducked < fore * .45f && fore > .01f, "extern trigg (MIDI) duckar: %f mot %f", ducked, fore); bs4_destroy(e); }
+        { bs4_engine* e = make(js); play(e, L, R, 256); char* o = bs4_project_json(e); json::Value v; CHECK(o && json::parse(o, v) && v["groups"][1]["sc"]["src"].numOr(9) == 0 && std::fabs(v["groups"][1]["sc"]["amt"].numOr(0) - 0.8) < 1e-6, "sidechain i JSON"); bs4_free(o); bs4_destroy(e); }
+    }
     // ---- 12b. systrarna ur blonda-motor: ONE, ORGEL, STAV, KÖR, SLÖJA har fabriksljud och låter på en grupp; okänt id = samples
     for (const char* id : {"one", "orgel", "stav", "kor", "sloja"}) {
         char* pr = bs4_synth_presets(id); json::Value pv; CHECK(pr && json::parse(pr, pv) && pv.size() > 3, "%s fabriksljud: %zu", id, pr ? pv.size() : 0); bs4_free(pr);

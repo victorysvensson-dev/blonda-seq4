@@ -404,7 +404,7 @@ body { touch-action: manipulation; }
   #patRad .lt, #padRad .lt { display: none; }
   main { grid-template-columns: minmax(0, 1fr); }
 }
-#gSynth { flex-wrap: wrap; height: auto; }
+#gSynth, #scSrc { flex-wrap: wrap; height: auto; }
 /* PAD COLOURS (SEQ.3): när html.farg är satt får varje pad sin färg (--pc) på padens kant och prick, radens namn, blocken, noterna, fältet och mixerremsan */
 html.farg .pad::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--pc); opacity: .9; }
 html.farg .pad .nr { color: var(--pc); }

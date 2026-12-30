@@ -164,6 +164,14 @@
     { const GR = () => S.P.g[S.g]; S.g = 0; const p = GR().pads[1]; if (p.sid) { $$("#padRepeat button").find((b) => b.dataset.v === "1").click(); T("padens repeat sparas", p.repeat === 1 && JSON.parse(window.__toJson()).groups[0].pads[1].repeat === 1);
       const pad = $('#pads .pad[data-pad="1"]'); S.hitMask[0] = 0; pad.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 41 })); await sov(700); pad.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 41 })); await sov(100);
       const traffar = window.__pulser; T("1/8T repeterar medan paden hålls", (S.hitMask[0] & 2) !== 0); $$("#padRepeat button")[0].click(); } }
+    // sidechain: grupp B följer A (AMOUNT 80 %), SC MASTER på A med B på MASTER; båda sparas i JSON och når motorn
+    { S.g = 1; window.__ritaAllt(); $$("#scSrc button").find((b) => b.dataset.v === "0").click(); await sov(50); T("källa A vald", S.P.g[1].sc.src === 0);
+      const r = $$("#scRattar .ratt svg")[0], rr = r.getBoundingClientRect(), cx = rr.left + rr.width / 2, cy = rr.top + rr.height / 2; r.dispatchEvent(new PointerEvent("pointerdown", { clientX: cx, clientY: cy, pointerId: 51, bubbles: true })); r.dispatchEvent(new PointerEvent("pointermove", { clientX: cx, clientY: cy - 144, pointerId: 51, bubbles: true })); r.dispatchEvent(new PointerEvent("pointerup", { clientX: cx, clientY: cy - 144, pointerId: 51, bubbles: true })); await sov(50);
+      T("AMOUNT via ratten", S.P.g[1].sc.amt > 0.75 && S.P.g[1].sc.amt < 0.85, S.P.g[1].sc.amt);
+      S.g = 0; window.__ritaAllt(); $("#scMaster").click(); await sov(50); T("SC MASTER = A", S.P.scMaster === 0 && $("#scMaster").classList.contains("on"));
+      const jj = JSON.parse(window.__toJson()); T("sidechain i JSON", jj.groups[1].sc.src === 0 && jj.master.scMaster === 0);
+      const ej = await nat("engine.json"); if (ej && ej.json) { const pj = JSON.parse(ej.json); T("sidechain i motorn", pj.groups[1].sc && pj.groups[1].sc.src === 0 && pj.master.scMaster === 0, JSON.stringify(pj.groups[1].sc) + " " + pj.master.scMaster); }
+      S.P.g[1].sc = { src: -2, amt: 0, att: 0.01, rel: 0.25 }; E.groupParam(1, 7, -2); E.groupParam(1, 8, 0); S.P.scMaster = -1; E.master(6, -1); window.__ritaAllt(); }
     // autospar: skrivs, läses tillbaka, tas bort (värden genom bryggan; själva utlösningen är avstängd i självtestet)
     { await nat("project.autosave", { json: "{\"x\":1}", path: "/tmp/p.seq4", name: "P" }); const a = await nat("project.autosave.read"); T("autospar läses tillbaka", a && a.ok && a.json === "{\"x\":1}" && a.name === "P", JSON.stringify(a));
       await nat("project.autosave.clear"); const b = await nat("project.autosave.read"); T("autospar borttaget", b && !b.ok); }

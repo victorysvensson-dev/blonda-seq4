@@ -101,6 +101,7 @@ json::Value toJson(const Project& p) {
         const Group& g = p.g[gi]; Value go = Value::object();
         go.at("name") = Value::string_(g.name); go.at("level") = Value::number(g.level); go.at("pan") = Value::number(g.pan);
         go.at("mute").type = Value::Bool; go.at("mute").b = g.mute; go.at("solo").type = Value::Bool; go.at("solo").b = g.solo; go.at("cur") = Value::number(g.cur);
+        if (g.scSrc != -2 || g.scAmt > 0) { Value sc = Value::object(); sc.at("src") = Value::number(g.scSrc); sc.at("amt") = Value::number(g.scAmt); sc.at("att") = Value::number(g.scAtt); sc.at("rel") = Value::number(g.scRel); go.at("sc") = sc; }
         go.at("synth") = Value::string_(g.synth); go.at("preset") = Value::number(g.preset); go.at("root") = Value::number(g.root); go.at("gate") = Value::number(g.gate);
         go.at("rack") = rackToJson(g.rack);
         Value pads = Value::array();
@@ -141,7 +142,7 @@ json::Value toJson(const Project& p) {
     for (int i = 0; i < 3; ++i) { Value c = Value::object(); c.at("id") = Value::string_(mcId[i]); c.at("on").type = Value::Bool; c.at("on").b = p.mchain[i].on; Value pa = Value::array(); const auto& d = master::pluggDef(i + 1); for (int k = 0; k < d.antal; ++k) pa.arr.push_back(Value::number(p.mchain[i].p[k])); c.at("p") = pa; mc.arr.push_back(c); }
     o.at("mchain") = mc;
     Value m = Value::object(); m.at("rack") = rackToJson(p.master); m.at("level") = Value::number(p.masterLevel);
-    m.at("limiter").type = Value::Bool; m.at("limiter").b = p.limiter; m.at("ceiling") = Value::number(p.ceiling); m.at("in") = Value::number(p.limIn);
+    m.at("limiter").type = Value::Bool; m.at("limiter").b = p.limiter; m.at("ceiling") = Value::number(p.ceiling); m.at("in") = Value::number(p.limIn); m.at("scMaster") = Value::number(p.scMaster);
     o.at("master") = m;
     return o;
 }
@@ -154,6 +155,7 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
         const json::Value& go = gs[gi]; Group& g = p.g[gi];
         g.name = go["name"].strOr(g.name); g.level = clampf((float)go["level"].numOr(1), 0, 2); g.pan = clampf((float)go["pan"].numOr(0), -1, 1);
         g.mute = go["mute"].numOr(0) > 0; g.solo = go["solo"].numOr(0) > 0; g.cur = std::min(kPatterns - 1, std::max(0, (int)go["cur"].numOr(0)));
+        if (go["sc"].type == json::Value::Object) { const json::Value& sc = go["sc"]; g.scSrc = std::max(-4, std::min(kGroups - 1, (int)sc["src"].numOr(-2))); g.scAmt = clampf((float)sc["amt"].numOr(0), 0, 1); g.scAtt = clampf((float)sc["att"].numOr(.01), 0, 1); g.scRel = clampf((float)sc["rel"].numOr(.25), .01f, 4); }
         g.rack = rackFromJson(go["rack"]);
         g.synth = go["synth"].strOr(""); if (!kandSynth(g.synth)) g.synth = ""; g.preset = std::max(0, (int)go["preset"].numOr(1)); g.root = std::min(112, std::max(0, (int)go["root"].numOr(48))); g.gate = clampf((float)go["gate"].numOr(.5), .05f, 4);
         const json::Value& pads = go["pads"];
@@ -195,7 +197,7 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
     for (int i = 0; i < 3 && i < (int)v["mchain"].size(); ++i) { const json::Value& c = v["mchain"][i]; p.mchain[i].on = c["on"].type == json::Value::Bool ? c["on"].b : false; const auto& d = master::pluggDef(i + 1); for (int k = 0; k < d.antal && k < (int)c["p"].size(); ++k) p.mchain[i].p[k] = std::min(d.p[k].max, std::max(d.p[k].min, c["p"][k].numOr(d.p[k].std))); }
     const json::Value& m = v["master"];
     p.master = rackFromJson(m["rack"]); p.masterLevel = clampf((float)m["level"].numOr(1), 0, 2);
-    p.limiter = m["limiter"].type == json::Value::Bool ? m["limiter"].b : true; p.ceiling = clampf((float)m["ceiling"].numOr(-1), -3, 0); p.limIn = clampf((float)m["in"].numOr(0), 0, 18);
+    p.limiter = m["limiter"].type == json::Value::Bool ? m["limiter"].b : true; p.ceiling = clampf((float)m["ceiling"].numOr(-1), -3, 0); p.limIn = clampf((float)m["in"].numOr(0), 0, 18); p.scMaster = std::max(-1, std::min(kGroups - 1, (int)m["scMaster"].numOr(-1)));
     return true;
 }
 
@@ -252,6 +254,8 @@ struct Engine::Impl {
     int pendPat[kGroups]; int pendScene = -1;
     long long age = 0;
     float gLevel[kGroups], gPanL[kGroups], gPanR[kGroups];   // utjämnade
+    // sidechain: senaste trigg-frame per källa (0..7 grupper, 8 = tempo, 9 = extern/MIDI) och duck-kuvert per grupp
+    long long scTrig[kGroups + 2] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; float scEnv[kGroups] = {};
     float mLevel = 1;
     // buffertar
     float gb[kGroups][2][kBlock], mb[2][kBlock]; double dl[kBlock], dr[kBlock];
@@ -292,7 +296,8 @@ struct Engine::Impl {
     // lenFrames: notens längd i frames (0 = gruppens gate för synthar, ljudets längd för sampel; HOLD/LOOP-sampel släpps efter längden)
     void trigger(int g, int p, float vel, int offset, int semis = 0, long long lenFrames = 0, const Pattern* mpt = nullptr, int mstep = -1) {
         if (!proj) return;
-        if (synth[g]) { const double stepFrames = self->sampleRate() * 60.0 / proj->bpm / 4.0; synthNote(g, p, vel, self->frames_.load(std::memory_order_relaxed) + offset, lenFrames > 0 ? lenFrames : (long long)(proj->g[g].gate * stepFrames), semis); return; }
+        if (synth[g]) { scTrig[g] = self->frames_.load(std::memory_order_relaxed) + offset; const double stepFrames = self->sampleRate() * 60.0 / proj->bpm / 4.0; synthNote(g, p, vel, self->frames_.load(std::memory_order_relaxed) + offset, lenFrames > 0 ? lenFrames : (long long)(proj->g[g].gate * stepFrames), semis); return; }
+        scTrig[g] = self->frames_.load(std::memory_order_relaxed) + offset;
         const Pad& d = proj->g[g].pads[p];
         if (!d.s || d.s->frames < 2 || d.mute) return;
         // modulation per steg: fältens värden ersätter padens parametrar för just det här slaget
@@ -406,6 +411,7 @@ struct Engine::Impl {
         case Cmd::ModKey: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kModLanes && c.p >= 0 && c.p < kPads) { Mod& m = g->pat[c.i].mod[c.p][c.k]; m.key = (uint8_t)clampf(c.v, 0, 11); for (auto& x : m.v) x = 255; } break;
         case Cmd::ModSet: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.p >= 0 && c.p < kPads) { const int l = c.k / kMaxSteps, s = c.k % kMaxSteps; if (l >= 0 && l < kModLanes && s >= 0) g->pat[c.i].mod[c.p][l].v[s] = c.v < 0 ? 255 : (uint8_t)std::lround(clampf(c.v, 0, 1) * 254); } break;
         case Cmd::RowLen: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.p >= 0 && c.p < kPads) g->pat[c.i].rowLen[c.p] = (uint8_t)clampf(c.v, 0, 128); break;
+        case Cmd::ScTrig: scTrig[kGroups + 1] = now; break;
         case Cmd::StepNudge: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].nudge = (int8_t)clampf(c.v, -50, 50); break;
         case Cmd::ClearPattern: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) { for (int p = 0; p < kPads; ++p) for (int s = 0; s < kMaxSteps; ++s) g->pat[c.i].st[p][s] = Step(); } break;
         case Cmd::PatternBars: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) g->pat[c.i].bars = std::min(kMaxBars, std::max(1, (int)c.v)); break;
@@ -433,12 +439,13 @@ struct Engine::Impl {
             break; }
         case Cmd::GroupParam: if (Group* g = G(c.g)) {
             switch (c.k) { case GkLevel: g->level = clampf(c.v, 0, 2); break; case GkPan: g->pan = clampf(c.v, -1, 1); break; case GkMute: g->mute = c.v > 0; break; case GkSolo: g->solo = c.v > 0; break;
-                case GkPreset: g->preset = (int)c.v; if (synth[c.g]) { synth[c.g]->allNotesOff(); synth[c.g]->loadPreset(g->preset); } break; case GkRoot: g->root = (int)clampf(c.v, 0, 112); break; case GkGate: g->gate = clampf(c.v, .05f, 4); break; }
+                case GkPreset: g->preset = (int)c.v; if (synth[c.g]) { synth[c.g]->allNotesOff(); synth[c.g]->loadPreset(g->preset); } break; case GkRoot: g->root = (int)clampf(c.v, 0, 112); break; case GkGate: g->gate = clampf(c.v, .05f, 4); break;
+                case GkScSrc: g->scSrc = (int)clampf(c.v, -4, kGroups - 1); break; case GkScAmt: g->scAmt = clampf(c.v, 0, 1); break; case GkScAtt: g->scAtt = clampf(c.v, 0, 1); break; case GkScRel: g->scRel = clampf(c.v, .01f, 4); break; }
             break; }
         case Cmd::Master:
             switch (c.k) { case MkLevel: proj->masterLevel = mLevel = clampf(c.v, 0, 2); break; case MkLimiter: proj->limiter = c.v > 0; break; case MkCeiling: proj->ceiling = clampf(c.v, -3, 0); takP[1] = proj->ceiling; break; case MkIn: proj->limIn = clampf(c.v, 0, 18); takP[0] = proj->limIn; break;
                 case MkChainOn: if (c.i >= 0 && c.i < 3) proj->mchain[c.i].on = c.v > 0; break;
-                case MkChainParam: if (c.i >= 0 && c.i < 3) { const auto& d = master::pluggDef(c.i + 1); if (c.p >= 0 && c.p < d.antal) proj->mchain[c.i].p[c.p] = std::min(d.p[c.p].max, std::max(d.p[c.p].min, (double)c.v)); } break; }
+                case MkScMaster: proj->scMaster = (int)clampf(c.v, -1, kGroups - 1); break; case MkChainParam: if (c.i >= 0 && c.i < 3) { const auto& d = master::pluggDef(c.i + 1); if (c.p >= 0 && c.p < d.antal) proj->mchain[c.i].p[c.p] = std::min(d.p[c.p].max, std::max(d.p[c.p].min, (double)c.v)); } break; }
             break;
         }
     }
@@ -472,6 +479,7 @@ struct Engine::Impl {
         const long long sf = songFrame + tak.latens();
         const double p0 = phaseBase + sf / stepFrames, p1 = phaseBase + (sf + n) / stepFrames;
         // taktslag ett: byten
+        for (long long k = (long long)std::ceil(p0); k < (long long)std::ceil(p1); ++k) if (k % 4 == 0) scTrig[kGroups] = now + (long long)std::llround((k - phaseBase) * stepFrames) - sf + songFrame + tak.latens();   // tempo-källan: varje taktslag
         for (long long k = (long long)std::ceil(p0); k < (long long)std::ceil(p1); ++k) if (k % kStepsPerBar == 0) {
             if (k > 0) songBar();
             if (pendScene >= 0) applyScene();
@@ -552,10 +560,17 @@ struct Engine::Impl {
                 const bool open = g && !g->mute && (!anySolo || g->solo);
                 const float tl = open ? g->level : 0.f; const float a = g ? (g->pan + 1) * .25f * (float)kPiD : .25f * (float)kPiD;
                 const float tpl = std::cos(a), tpr = std::sin(a);
+                // sidechain: källan (grupp/tempo/extern, eller projektets master när scSrc är −2) startar duck-kuvertet, som hålls scAtt s och släpper över scRel s
+                int src = g ? g->scSrc : -1; if (src == -2) src = proj ? proj->scMaster : -1; if (src == gi) src = -1;
+                const int si = src >= 0 ? src : src == -3 ? kGroups : src == -4 ? kGroups + 1 : -1;
+                const float amt = (g && si >= 0) ? g->scAmt : 0.f; const long long trig = si >= 0 ? scTrig[si] : -1;
+                const double sr = self->sampleRate(); const float relCoef = g ? (float)std::exp(-1.0 / (std::max(.01f, g->scRel) * sr)) : 1.f; const long long hall = g ? (long long)(g->scAtt * sr) : 0;
                 float pk = 0;
                 for (int i = 0; i < m; ++i) {
                     gLevel[gi] += (tl - gLevel[gi]) * .005f; gPanL[gi] += (tpl - gPanL[gi]) * .005f; gPanR[gi] += (tpr - gPanR[gi]) * .005f;
-                    const float ol = l[i] * gLevel[gi] * gPanL[gi] * 1.4142f, orr = r[i] * gLevel[gi] * gPanR[gi] * 1.4142f;
+                    if (amt > 0) { const long long f = t0 + i; if (trig >= 0 && f >= trig && f < trig + std::max<long long>(1, hall)) scEnv[gi] = 1.f; else scEnv[gi] *= relCoef; } else scEnv[gi] = 0.f;
+                    const float duck = 1.f - amt * scEnv[gi];
+                    const float ol = l[i] * gLevel[gi] * gPanL[gi] * 1.4142f * duck, orr = r[i] * gLevel[gi] * gPanR[gi] * 1.4142f * duck;
                     mb[0][i] += ol; mb[1][i] += orr;
                     pk = std::max(pk, std::max(std::fabs(ol), std::fabs(orr)));
                 }

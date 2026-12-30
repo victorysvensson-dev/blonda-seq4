@@ -20,22 +20,23 @@
   const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false, start: 0, end: 1 });
   // mod: per pad upp till 3 fält { k: PadKey, v: [128 värden 0..1 eller null] } – modulation per steg (Maschines step modulation)
   const newPat = () => ({ bars: 1, g: Array.from({ length: PADS }, () => new Array(128).fill(0)), mod: Array.from({ length: PADS }, () => []), rowLen: new Array(PADS).fill(0) });   // rowLen: radens egen längd per pad (0 = hela mönstret)
-  const newGroup = (i) => ({ name: "", pads: Array.from({ length: PADS }, newPad), pat: Array.from({ length: PATS }, newPat), cur: 0, level: 1, pan: 0, mute: false, solo: false, rack: [], synth: "", preset: 1, root: 48, gate: 0.5 });
-  const newProject = () => ({ name: "Untitled", bpm: 120, swing: 0, g: Array.from({ length: G }, (_, i) => newGroup(i)), scenes: [{ name: "1", pat: new Array(G).fill(0) }], song: [], songOn: false, master: [], mchain: [{ on: false, p: [] }, { on: false, p: [] }, { on: false, p: [] }], masterLevel: 1, limiter: true, ceiling: -1, limIn: 0 });
+  const newGroup = (i) => ({ name: "", pads: Array.from({ length: PADS }, newPad), pat: Array.from({ length: PATS }, newPat), cur: 0, level: 1, pan: 0, mute: false, solo: false, rack: [], sc: { src: -2, amt: 0, att: 0.01, rel: 0.25 }, synth: "", preset: 1, root: 48, gate: 0.5 });
+  const newProject = () => ({ name: "Untitled", bpm: 120, swing: 0, g: Array.from({ length: G }, (_, i) => newGroup(i)), scenes: [{ name: "1", pat: new Array(G).fill(0) }], song: [], songOn: false, master: [], scMaster: -1, mchain: [{ on: false, p: [] }, { on: false, p: [] }, { on: false, p: [] }], masterLevel: 1, limiter: true, ceiling: -1, limIn: 0 });
 
   // projektet som JSON (motorns och filens format) och tillbaka
   function toJson(P) {
     return JSON.stringify({ v: 1, name: P.name, bpm: P.bpm, swing: P.swing,
-      groups: P.g.map((g) => ({ name: g.name, level: g.level, pan: g.pan, mute: g.mute, solo: g.solo, cur: g.cur, rack: g.rack, synth: g.synth, preset: g.preset, root: g.root, gate: g.gate,
+      groups: P.g.map((g) => ({ name: g.name, level: g.level, pan: g.pan, mute: g.mute, solo: g.solo, cur: g.cur, rack: g.rack, synth: g.synth, preset: g.preset, root: g.root, gate: g.gate, sc: { src: g.sc.src, amt: g.sc.amt, att: g.sc.att, rel: g.sc.rel },
         pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute, start: p.start, end: p.end, repeat: p.repeat == null ? -1 : p.repeat })),
         patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) { const t = row[s], x = [s, t[0], t[1] || 0, t[2] | 0, t[3] == null ? 100 : t[3], t[4] || 1, t[5] | 0]; while (x.length > 3 && x[x.length - 1] === [0, 0, 0, 0, 100, 1, 0][x.length - 1]) x.pop(); r.push(x); } if (r.length) steps[pi] = r; }); const mod = {}; (pt.mod || []).forEach((lanes, pi) => { const ls = []; lanes.forEach((ln, l) => { const v = []; for (let s = 0; s < pt.bars * 16; s++) if (ln.v[s] != null) v.push([s, Math.round(ln.v[s] * 254)]); if (v.length) ls.push({ k: ln.k, l, v }); }); if (ls.length) mod[pi] = ls; }); const o = { bars: pt.bars, steps }; if (Object.keys(mod).length) o.mod = mod; if ((pt.rowLen || []).some(Boolean)) o.rowLen = pt.rowLen.slice(); return o; }) })),
-      scenes: P.scenes, song: P.song, songOn: P.songOn, mchain: P.mchain.map((c, i) => ({ id: ["ton", "tryck", "bredd"][i], on: c.on, p: c.p })), master: { rack: P.master, level: P.masterLevel, limiter: P.limiter, ceiling: P.ceiling, in: P.limIn } });
+      scenes: P.scenes, song: P.song, songOn: P.songOn, mchain: P.mchain.map((c, i) => ({ id: ["ton", "tryck", "bredd"][i], on: c.on, p: c.p })), master: { rack: P.master, level: P.masterLevel, limiter: P.limiter, ceiling: P.ceiling, in: P.limIn, scMaster: P.scMaster } });
   }
   function fromJson(txt) {
     const o = JSON.parse(txt), P = newProject();
     P.name = o.name || "Untitled"; P.bpm = klamp(nm(o.bpm, 120), 20, 300); P.swing = klamp(nm(o.swing, 0), 0, 1);
     (o.groups || []).slice(0, G).forEach((go, gi) => {
       const g = P.g[gi]; g.name = go.name || ""; g.level = klamp(nm(go.level, 1), 0, 2); g.pan = klamp(nm(go.pan, 0), -1, 1); g.mute = !!go.mute; g.solo = !!go.solo; g.cur = klamp(go.cur | 0, 0, PATS - 1); g.rack = Array.isArray(go.rack) ? go.rack : [];
+      const sc = go.sc || {}; g.sc = { src: klamp(nm(sc.src, -2), -4, 7), amt: klamp(nm(sc.amt, 0), 0, 1), att: klamp(nm(sc.att, 0.01), 0, 1), rel: klamp(nm(sc.rel, 0.25), 0.01, 4) };
       g.synth = SYNTHAR.includes(go.synth) ? go.synth : ""; g.preset = Math.max(0, go.preset | 0); g.root = klamp(nm(go.root, 48), 0, 112); g.gate = klamp(nm(go.gate, 0.5), 0.05, 4);
       (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; p.repeat = po.repeat == null ? -1 : po.repeat | 0; Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute, start: klamp(nm(po.start, 0), 0, 1), end: klamp(nm(po.end, 1), 0, 1) }); });
       (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50), klamp(t[3] | 0, -24, 24), t[4] == null ? 100 : klamp(t[4] | 0, 0, 100), klamp(t[5] || 1, 1, 4), klamp(t[6] | 0, 0, 128)]; } } if (Array.isArray(pv.rowLen)) pt.rowLen = Array.from({ length: PADS }, (_, i) => klamp(pv.rowLen[i] | 0, 0, 128)); for (const pi in pv.mod || {}) { const lanes = pt.mod[pi | 0]; if (!lanes) continue; for (const lv of pv.mod[pi]) { const l = lv.l == null ? lanes.length : lv.l | 0; if (l < 0 || l > 2) continue; const ln = { k: klamp(lv.k | 0, 0, 11), v: new Array(128).fill(null) }; for (const t of lv.v || []) if (t[0] >= 0 && t[0] < 128) ln.v[t[0]] = klamp((t[1] | 0) / 254, 0, 1); lanes[l] = ln; } } });
@@ -43,7 +44,7 @@
     if (Array.isArray(o.scenes) && o.scenes.length) P.scenes = o.scenes.map((s, i) => ({ name: s.name || String(i + 1), pat: Array.from({ length: G }, (_, k) => klamp((s.pat || [])[k] | 0, 0, PATS - 1)) }));
     if (Array.isArray(o.mchain)) o.mchain.slice(0, 3).forEach((c, i) => { P.mchain[i] = { on: !!c.on, p: Array.isArray(c.p) ? c.p.map(Number) : [] }; });
     P.song = Array.isArray(o.song) ? o.song.slice(0, 64).map((e) => ({ scene: klamp(e.scene | 0, 0, 63), bars: klamp(e.bars | 0 || 4, 1, 64) })) : []; P.songOn = !!o.songOn;
-    const m = o.master || {}; P.master = Array.isArray(m.rack) ? m.rack : []; P.masterLevel = klamp(nm(m.level, 1), 0, 2); P.limiter = m.limiter !== false; P.ceiling = klamp(nm(m.ceiling, -1), -3, 0); P.limIn = klamp(nm(m.in, 0), 0, 18);
+    const m = o.master || {}; P.master = Array.isArray(m.rack) ? m.rack : []; P.masterLevel = klamp(nm(m.level, 1), 0, 2); P.scMaster = klamp(nm(m.scMaster, -1), -1, 7); P.limiter = m.limiter !== false; P.ceiling = klamp(nm(m.ceiling, -1), -3, 0); P.limIn = klamp(nm(m.in, 0), 0, 18);
     return P;
   }
 
@@ -52,7 +53,7 @@
     cmd: (t, g, p, i, k, v, at) => nat("engine.cmd", { t, g: g | 0, p: p | 0, i: i | 0, k: k | 0, v: +v || 0, at: at || 0 }),
     play: () => E.cmd(0), stop: () => E.cmd(1), bpm: (v) => E.cmd(2, 0, 0, 0, 0, v), swing: (v) => E.cmd(3, 0, 0, 0, 0, v),
     hit: (g, p, vel, at, semis) => E.cmd(4, g, p, semis || 0, 0, vel, at), release: (g, p) => E.cmd(5, g, p),
-    stepOn: (g, p, pat, step, on) => E.cmd(6, g, p, pat, step, on ? 1 : 0), stepVel: (g, p, pat, step, vel) => E.cmd(7, g, p, pat, step, vel), stepNudge: (g, p, pat, step, n) => E.cmd(8, g, p, pat, step, n), stepNote: (g, p, pat, step, n) => E.cmd(24, g, p, pat, step, n), stepProb: (g, p, pat, step, n) => E.cmd(25, g, p, pat, step, n), stepRoll: (g, p, pat, step, n) => E.cmd(26, g, p, pat, step, n), stepLen: (g, p, pat, step, n) => E.cmd(27, g, p, pat, step, n), modKey: (g, p, pat, lane, key) => E.cmd(28, g, p, pat, lane, key), modSet: (g, p, pat, lane, step, v) => E.cmd(29, g, p, pat, lane * 128 + step, v == null ? -1 : v), rowLen: (g, p, pat, n) => E.cmd(30, g, p, pat, 0, n),
+    stepOn: (g, p, pat, step, on) => E.cmd(6, g, p, pat, step, on ? 1 : 0), stepVel: (g, p, pat, step, vel) => E.cmd(7, g, p, pat, step, vel), stepNudge: (g, p, pat, step, n) => E.cmd(8, g, p, pat, step, n), stepNote: (g, p, pat, step, n) => E.cmd(24, g, p, pat, step, n), stepProb: (g, p, pat, step, n) => E.cmd(25, g, p, pat, step, n), stepRoll: (g, p, pat, step, n) => E.cmd(26, g, p, pat, step, n), stepLen: (g, p, pat, step, n) => E.cmd(27, g, p, pat, step, n), modKey: (g, p, pat, lane, key) => E.cmd(28, g, p, pat, lane, key), modSet: (g, p, pat, lane, step, v) => E.cmd(29, g, p, pat, lane * 128 + step, v == null ? -1 : v), rowLen: (g, p, pat, n) => E.cmd(30, g, p, pat, 0, n), scTrig: (v) => E.cmd(31, 0, 0, 0, 0, v),
     padParam: (g, p, k, v) => E.cmd(9, g, p, 0, k, v), groupParam: (g, k, v) => E.cmd(10, g, 0, 0, k, v), pattern: (g, i) => E.cmd(11, g, 0, i), bars: (g, i, b) => E.cmd(12, g, 0, i, 0, b),
     scene: (i) => E.cmd(13, 0, 0, i), master: (k, v) => E.cmd(14, 0, 0, 0, k, v), chainOn: (i, on) => E.cmd(14, 0, 0, i, 4, on ? 1 : 0), chainParam: (i, k, v) => E.cmd(14, 0, k, i, 5, v), panic: () => E.cmd(15), clear: (g, i) => E.cmd(17, g, 0, i),
     repeat: (g, p, div, vel) => E.cmd(18, g, p, 0, div, vel), repeatOff: (g, p) => E.cmd(19, g, p), record: (on) => E.cmd(20, 0, 0, 0, 0, on ? 1 : 0),
@@ -62,7 +63,7 @@
     synth: (g, synth, preset) => nat("engine.synth", { g, synth, preset }),
     load: async () => { await loadSamples(S.P); const r = await nat("engine.load", { json: toJson(S.P) }); if (!r || !r.ok) toast("The engine could not load the project"); },
   };
-  const PK = { level: 0, pan: 1, tune: 2, decay: 3, attack: 4, tone: 5, mode: 6, choke: 7, cut: 8, mute: 9, start: 10, end: 11 }, GK = { level: 0, pan: 1, mute: 2, solo: 3, preset: 4, root: 5, gate: 6 }, MK = { level: 0, limiter: 1, ceiling: 2, in: 3, chainOn: 4, chainParam: 5 };
+  const PK = { level: 0, pan: 1, tune: 2, decay: 3, attack: 4, tone: 5, mode: 6, choke: 7, cut: 8, mute: 9, start: 10, end: 11 }, GK = { level: 0, pan: 1, mute: 2, solo: 3, preset: 4, root: 5, gate: 6 }, MK = { level: 0, limiter: 1, ceiling: 2, in: 3, chainOn: 4, chainParam: 5, scMaster: 6 };
   async function loadSamples(P) {
     const ids = new Set(); P.g.forEach((g) => g.pads.forEach((p) => { if (p.sid) ids.add(p.sid); }));
     await Promise.all([...ids].map(loadSample));
@@ -474,6 +475,12 @@
       GW.appendChild(ratt({ namn: "GATE", min: 0.05, max: 4, std: 0.5, txt: (v) => v.toFixed(2) + " st" }, () => GR().gate, (v) => { GR().gate = v; E.groupParam(S.g, GK.gate, v); }));
       ritaPresets();
     } else $("#gPreset").hidden = true;
+    // sidechain: källa (MASTER = följer projektets sidechain-master), mängd, hålltid, släpptid; SC MASTER gör gruppen till master
+    $$("#scSrc button").forEach((b) => b.classList.toggle("on", +b.dataset.v === g.sc.src)); $("#scMaster").classList.toggle("on", S.P.scMaster === S.g);
+    const SW = $("#scRattar"); SW.innerHTML = "";
+    SW.appendChild(ratt({ namn: "AMOUNT", min: 0, max: 100, std: 0, txt: (v) => v.toFixed(0) + " %" }, () => GR().sc.amt * 100, (v) => { GR().sc.amt = v / 100; E.groupParam(S.g, 8, v / 100); }));
+    SW.appendChild(ratt({ namn: "HOLD", min: 0, max: 500, std: 10, txt: (v) => v.toFixed(0) + " ms" }, () => GR().sc.att * 1000, (v) => { GR().sc.att = v / 1000; E.groupParam(S.g, 9, v / 1000); }));
+    SW.appendChild(ratt({ namn: "RELEASE", min: 10, max: 2000, std: 250, log: true, txt: (v) => v.toFixed(0) + " ms" }, () => GR().sc.rel * 1000, (v) => { GR().sc.rel = v / 1000; E.groupParam(S.g, 10, v / 1000); }));
     $("#gMute").classList.toggle("on", g.mute); $("#gSolo").classList.toggle("on", g.solo);
     ritaMix(); ritaFx();
     const MW = $("#masterRattar"); MW.innerHTML = "";
@@ -567,7 +574,7 @@
       W.className = "grupper";
       S.P.g.forEach((g, i) => {
         const st = el("div", "strip stor" + (i === S.g ? " on" : "")); const hd = el("div", "hd"); hd.appendChild(el("b", "", NAMES[i])); hd.appendChild(el("span", "", g.name || (g.synth ? g.synth.toUpperCase() : "\u2014"))); st.appendChild(hd);
-        const tg = el("div", "tg"); tg.appendChild(el("i", "", g.synth ? g.synth.toUpperCase() : "SAMPLES")); tg.appendChild(el("i", "", (g.rack || []).length ? (g.rack.length + " FX") : "NO FX")); st.appendChild(tg);
+        const tg = el("div", "tg"); tg.appendChild(el("i", "", g.synth ? g.synth.toUpperCase() : "SAMPLES")); tg.appendChild(el("i", "", (g.rack || []).length ? (g.rack.length + " FX") : "NO FX")); if (S.P.scMaster === i) tg.appendChild(el("i", "", "SC MASTER")); else if (g.sc && g.sc.amt > 0) tg.appendChild(el("i", "", "SC " + (g.sc.src === -2 ? "MASTER" : g.sc.src === -3 ? "TEMPO" : g.sc.src === -4 ? "MIDI" : g.sc.src >= 0 ? NAMES[g.sc.src] : "OFF"))); st.appendChild(tg);
         st.appendChild(ratt({ namn: "PAN", ...pan }, () => S.P.g[i].pan, (v) => { S.P.g[i].pan = v; E.groupParam(i, GK.pan, v); ritaPanel(); }));
         const rad = el("div", "fr"); const f = fader(() => S.P.g[i].level, (v) => { S.P.g[i].level = v; E.groupParam(i, GK.level, v); ritaPanel(); }); rad.appendChild(f); const mt = el("div", "mt"); mt.appendChild(el("b")); mt.appendChild(el("u")); rad.appendChild(mt); st.appendChild(rad); mixStor.faders.push(f); mixStor.mt.push(mt);
         const ms = el("div", "ms"), m = el("button", "m" + (g.mute ? " on" : ""), "M"), so = el("button", "s" + (g.solo ? " on" : ""), "S");
@@ -636,6 +643,8 @@
   $("#padClear").onclick = tomPad;
   $("#gMute").onclick = () => { const g = GR(); g.mute = !g.mute; E.groupParam(S.g, GK.mute, g.mute); changed(true); ritaGrupper(); ritaPanel(); };
   $("#gSolo").onclick = () => { const g = GR(); g.solo = !g.solo; E.groupParam(S.g, GK.solo, g.solo); changed(true); ritaGrupper(); ritaPanel(); };
+  $$("#scSrc button").forEach((b) => (b.onclick = () => { GR().sc.src = +b.dataset.v; E.groupParam(S.g, 7, GR().sc.src); changed(true); ritaPanel(); }));
+  $("#scMaster").onclick = () => { S.P.scMaster = S.P.scMaster === S.g ? -1 : S.g; E.master(MK.scMaster, S.P.scMaster); changed(true); ritaPanel(); ritaMixStor(); };
   $("#limOn").onclick = () => { S.P.limiter = !S.P.limiter; E.master(MK.limiter, S.P.limiter); changed(true); $("#limOn").classList.toggle("on", S.P.limiter); };
 
   // fx-racket: gruppens, och mastern (G = −1) som en rad i samma lista
@@ -790,6 +799,7 @@
     if (typ === 0x90 && b > 0 && pi >= 0 && pi < 16) { S.pad = pi; slaPad(pi, b / 127); ritaPadVal(); }
     else if ((typ === 0x80 || (typ === 0x90 && b === 0)) && pi >= 0 && pi < 16) { if (GR().pads[pi].mode) E.release(S.g, pi); }
     else if (typ === 0xb0 && a === 1) { /* modhjul: inget än */ }
+    if (typ === 0x90 && b > 0 && (st & 0x0f) === 15) E.scTrig(b / 127);   // MIDI-kanal 16 = sidechain-trigg (vilken ton som helst)
   };
 
   // ---------------------------------------------------------------------------------------- projekt: nytt, öppna, spara, export
