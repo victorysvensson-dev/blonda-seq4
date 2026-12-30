@@ -19,7 +19,7 @@
   const PAD = () => S.P.g[S.g].pads[S.pad], GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur];
   const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false, start: 0, end: 1 });
   // mod: per pad upp till 3 fält { k: PadKey, v: [128 värden 0..1 eller null] } – modulation per steg (Maschines step modulation)
-  const newPat = () => ({ bars: 1, g: Array.from({ length: PADS }, () => new Array(128).fill(0)), mod: Array.from({ length: PADS }, () => []) });
+  const newPat = () => ({ bars: 1, g: Array.from({ length: PADS }, () => new Array(128).fill(0)), mod: Array.from({ length: PADS }, () => []), rowLen: new Array(PADS).fill(0) });   // rowLen: radens egen längd per pad (0 = hela mönstret)
   const newGroup = (i) => ({ name: "", pads: Array.from({ length: PADS }, newPad), pat: Array.from({ length: PATS }, newPat), cur: 0, level: 1, pan: 0, mute: false, solo: false, rack: [], synth: "", preset: 1, root: 48, gate: 0.5 });
   const newProject = () => ({ name: "Untitled", bpm: 120, swing: 0, g: Array.from({ length: G }, (_, i) => newGroup(i)), scenes: [{ name: "1", pat: new Array(G).fill(0) }], song: [], songOn: false, master: [], mchain: [{ on: false, p: [] }, { on: false, p: [] }, { on: false, p: [] }], masterLevel: 1, limiter: true, ceiling: -1, limIn: 0 });
 
@@ -28,7 +28,7 @@
     return JSON.stringify({ v: 1, name: P.name, bpm: P.bpm, swing: P.swing,
       groups: P.g.map((g) => ({ name: g.name, level: g.level, pan: g.pan, mute: g.mute, solo: g.solo, cur: g.cur, rack: g.rack, synth: g.synth, preset: g.preset, root: g.root, gate: g.gate,
         pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute, start: p.start, end: p.end })),
-        patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) { const t = row[s], x = [s, t[0], t[1] || 0, t[2] | 0, t[3] == null ? 100 : t[3], t[4] || 1, t[5] | 0]; while (x.length > 3 && x[x.length - 1] === [0, 0, 0, 0, 100, 1, 0][x.length - 1]) x.pop(); r.push(x); } if (r.length) steps[pi] = r; }); const mod = {}; (pt.mod || []).forEach((lanes, pi) => { const ls = []; lanes.forEach((ln, l) => { const v = []; for (let s = 0; s < pt.bars * 16; s++) if (ln.v[s] != null) v.push([s, Math.round(ln.v[s] * 254)]); if (v.length) ls.push({ k: ln.k, l, v }); }); if (ls.length) mod[pi] = ls; }); const o = { bars: pt.bars, steps }; if (Object.keys(mod).length) o.mod = mod; return o; }) })),
+        patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) { const t = row[s], x = [s, t[0], t[1] || 0, t[2] | 0, t[3] == null ? 100 : t[3], t[4] || 1, t[5] | 0]; while (x.length > 3 && x[x.length - 1] === [0, 0, 0, 0, 100, 1, 0][x.length - 1]) x.pop(); r.push(x); } if (r.length) steps[pi] = r; }); const mod = {}; (pt.mod || []).forEach((lanes, pi) => { const ls = []; lanes.forEach((ln, l) => { const v = []; for (let s = 0; s < pt.bars * 16; s++) if (ln.v[s] != null) v.push([s, Math.round(ln.v[s] * 254)]); if (v.length) ls.push({ k: ln.k, l, v }); }); if (ls.length) mod[pi] = ls; }); const o = { bars: pt.bars, steps }; if (Object.keys(mod).length) o.mod = mod; if ((pt.rowLen || []).some(Boolean)) o.rowLen = pt.rowLen.slice(); return o; }) })),
       scenes: P.scenes, song: P.song, songOn: P.songOn, mchain: P.mchain.map((c, i) => ({ id: ["ton", "tryck", "bredd"][i], on: c.on, p: c.p })), master: { rack: P.master, level: P.masterLevel, limiter: P.limiter, ceiling: P.ceiling, in: P.limIn } });
   }
   function fromJson(txt) {
@@ -38,7 +38,7 @@
       const g = P.g[gi]; g.name = go.name || ""; g.level = klamp(nm(go.level, 1), 0, 2); g.pan = klamp(nm(go.pan, 0), -1, 1); g.mute = !!go.mute; g.solo = !!go.solo; g.cur = klamp(go.cur | 0, 0, PATS - 1); g.rack = Array.isArray(go.rack) ? go.rack : [];
       g.synth = SYNTHAR.includes(go.synth) ? go.synth : ""; g.preset = Math.max(0, go.preset | 0); g.root = klamp(nm(go.root, 48), 0, 112); g.gate = klamp(nm(go.gate, 0.5), 0.05, 4);
       (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute, start: klamp(nm(po.start, 0), 0, 1), end: klamp(nm(po.end, 1), 0, 1) }); });
-      (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50), klamp(t[3] | 0, -24, 24), t[4] == null ? 100 : klamp(t[4] | 0, 0, 100), klamp(t[5] || 1, 1, 4), klamp(t[6] | 0, 0, 128)]; } } for (const pi in pv.mod || {}) { const lanes = pt.mod[pi | 0]; if (!lanes) continue; for (const lv of pv.mod[pi]) { const l = lv.l == null ? lanes.length : lv.l | 0; if (l < 0 || l > 2) continue; const ln = { k: klamp(lv.k | 0, 0, 11), v: new Array(128).fill(null) }; for (const t of lv.v || []) if (t[0] >= 0 && t[0] < 128) ln.v[t[0]] = klamp((t[1] | 0) / 254, 0, 1); lanes[l] = ln; } } });
+      (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50), klamp(t[3] | 0, -24, 24), t[4] == null ? 100 : klamp(t[4] | 0, 0, 100), klamp(t[5] || 1, 1, 4), klamp(t[6] | 0, 0, 128)]; } } if (Array.isArray(pv.rowLen)) pt.rowLen = Array.from({ length: PADS }, (_, i) => klamp(pv.rowLen[i] | 0, 0, 128)); for (const pi in pv.mod || {}) { const lanes = pt.mod[pi | 0]; if (!lanes) continue; for (const lv of pv.mod[pi]) { const l = lv.l == null ? lanes.length : lv.l | 0; if (l < 0 || l > 2) continue; const ln = { k: klamp(lv.k | 0, 0, 11), v: new Array(128).fill(null) }; for (const t of lv.v || []) if (t[0] >= 0 && t[0] < 128) ln.v[t[0]] = klamp((t[1] | 0) / 254, 0, 1); lanes[l] = ln; } } });
     });
     if (Array.isArray(o.scenes) && o.scenes.length) P.scenes = o.scenes.map((s, i) => ({ name: s.name || String(i + 1), pat: Array.from({ length: G }, (_, k) => klamp((s.pat || [])[k] | 0, 0, PATS - 1)) }));
     if (Array.isArray(o.mchain)) o.mchain.slice(0, 3).forEach((c, i) => { P.mchain[i] = { on: !!c.on, p: Array.isArray(c.p) ? c.p.map(Number) : [] }; });
@@ -52,7 +52,7 @@
     cmd: (t, g, p, i, k, v, at) => nat("engine.cmd", { t, g: g | 0, p: p | 0, i: i | 0, k: k | 0, v: +v || 0, at: at || 0 }),
     play: () => E.cmd(0), stop: () => E.cmd(1), bpm: (v) => E.cmd(2, 0, 0, 0, 0, v), swing: (v) => E.cmd(3, 0, 0, 0, 0, v),
     hit: (g, p, vel, at, semis) => E.cmd(4, g, p, semis || 0, 0, vel, at), release: (g, p) => E.cmd(5, g, p),
-    stepOn: (g, p, pat, step, on) => E.cmd(6, g, p, pat, step, on ? 1 : 0), stepVel: (g, p, pat, step, vel) => E.cmd(7, g, p, pat, step, vel), stepNudge: (g, p, pat, step, n) => E.cmd(8, g, p, pat, step, n), stepNote: (g, p, pat, step, n) => E.cmd(24, g, p, pat, step, n), stepProb: (g, p, pat, step, n) => E.cmd(25, g, p, pat, step, n), stepRoll: (g, p, pat, step, n) => E.cmd(26, g, p, pat, step, n), stepLen: (g, p, pat, step, n) => E.cmd(27, g, p, pat, step, n), modKey: (g, p, pat, lane, key) => E.cmd(28, g, p, pat, lane, key), modSet: (g, p, pat, lane, step, v) => E.cmd(29, g, p, pat, lane * 128 + step, v == null ? -1 : v),
+    stepOn: (g, p, pat, step, on) => E.cmd(6, g, p, pat, step, on ? 1 : 0), stepVel: (g, p, pat, step, vel) => E.cmd(7, g, p, pat, step, vel), stepNudge: (g, p, pat, step, n) => E.cmd(8, g, p, pat, step, n), stepNote: (g, p, pat, step, n) => E.cmd(24, g, p, pat, step, n), stepProb: (g, p, pat, step, n) => E.cmd(25, g, p, pat, step, n), stepRoll: (g, p, pat, step, n) => E.cmd(26, g, p, pat, step, n), stepLen: (g, p, pat, step, n) => E.cmd(27, g, p, pat, step, n), modKey: (g, p, pat, lane, key) => E.cmd(28, g, p, pat, lane, key), modSet: (g, p, pat, lane, step, v) => E.cmd(29, g, p, pat, lane * 128 + step, v == null ? -1 : v), rowLen: (g, p, pat, n) => E.cmd(30, g, p, pat, 0, n),
     padParam: (g, p, k, v) => E.cmd(9, g, p, 0, k, v), groupParam: (g, k, v) => E.cmd(10, g, 0, 0, k, v), pattern: (g, i) => E.cmd(11, g, 0, i), bars: (g, i, b) => E.cmd(12, g, 0, i, 0, b),
     scene: (i) => E.cmd(13, 0, 0, i), master: (k, v) => E.cmd(14, 0, 0, 0, k, v), chainOn: (i, on) => E.cmd(14, 0, 0, i, 4, on ? 1 : 0), chainParam: (i, k, v) => E.cmd(14, 0, k, i, 5, v), panic: () => E.cmd(15), clear: (g, i) => E.cmd(17, g, 0, i),
     repeat: (g, p, div, vel) => E.cmd(18, g, p, 0, div, vel), repeatOff: (g, p) => E.cmd(19, g, p), record: (on) => E.cmd(20, 0, 0, 0, 0, on ? 1 : 0),
@@ -229,7 +229,7 @@
     const W = $("#pads"); W.innerHTML = "";
     ORD.forEach((pi) => {
       const lage = S.padLage, p = lage === "pads" ? GR().pads[pi] : PAD(), vald = lage === "pads" ? pi === S.pad : false;
-      const b = el("button", "pad" + (vald ? " on" : "") + (p.sid ? "" : " tom") + (p.mute ? " mute" : "")); b.dataset.pad = pi;
+      const b = el("button", "pad" + (vald ? " on" : "") + (p.sid ? "" : " tom") + (p.mute ? " mute" : "")); b.dataset.pad = pi; b.style.setProperty("--pc", PALETT[pi % 16]);
       b.appendChild(el("span", "nr", String(pi + 1))); b.appendChild(el("span", "tg", KEYS[ORD.indexOf(pi)]));
       if (lage === "vel") b.appendChild(el("span", "ton", "VEL " + VELS[pi]));
       if (lage === "keys") b.appendChild(el("span", "ton", TON[pi % 12] + (pi >= 12 ? "+1" : "") + "  " + (pi ? "+" + pi : "0")));
@@ -240,7 +240,7 @@
         b.ondragover = (e) => { if (e.dataTransfer.types.includes("text/seq4-sound") || e.dataTransfer.types.includes("Files")) { e.preventDefault(); b.classList.add("mal"); } };
         b.ondragleave = () => b.classList.remove("mal");
         b.ondrop = (e) => { e.preventDefault(); b.classList.remove("mal"); const id = e.dataTransfer.getData("text/seq4-sound"), m = S.lib.sounds.find((x) => x.id === id); if (m) { S.pad = pi; tilldela(m, S.g, pi); } else if (e.dataTransfer.files && e.dataTransfer.files[0]) slappFil(e.dataTransfer.files[0], S.g, pi); };
-        b.oncontextmenu = (e) => { e.preventDefault(); S.pad = pi; ritaPadVal(); meny(e, [["EMPTY PAD", tomPad], [p.mute ? "UNMUTE" : "MUTE", () => sattPad("mute", !p.mute)], ["COPY PAD", () => { S.klippPad = JSON.parse(JSON.stringify(p)); }], ["PASTE PAD", () => { if (!S.klippPad) return; Object.assign(p, S.klippPad); tilldelaKopia(pi); }], ["CHOP · 16 EQUAL", () => chop(pi, null)], ["CHOP · 8 EQUAL", () => chop(pi, 8)], ["CHOP · BY TRANSIENTS", () => chop(pi, "transients")]]); };
+        b.oncontextmenu = (e) => { e.preventDefault(); S.pad = pi; ritaPadVal(); meny(e, [["EMPTY PAD", tomPad], [p.mute ? "UNMUTE" : "MUTE", () => sattPad("mute", !p.mute)], ["COPY PAD", () => { S.klippPad = JSON.parse(JSON.stringify(p)); }], ["PASTE PAD", () => { if (!S.klippPad) return; Object.assign(p, S.klippPad); tilldelaKopia(pi); }], ["CHOP · 16 EQUAL", () => chop(pi, null)], ["CHOP · 8 EQUAL", () => chop(pi, 8)], ["CHOP · BY TRANSIENTS", () => chop(pi, "transients")], ["CHOP · TO STEPS (THIS PAD)", () => chopSteg(pi, null)], ["CHOP · TRANSIENTS TO STEPS", () => chopSteg(pi, "transients")]]); };
       }
       W.appendChild(b);
     });
@@ -267,6 +267,24 @@
     }
     S.pad = 0; changed(true); ritaPads(); ritaRader(); ritaPanel(); toast("Chopped into " + gr.length + " pads");
   }
+  // CHOP i en enda pad: skivorna blir steg i mönstret på samma pad (ett steg per skiva, i ordning) med START/END-modulation per steg,
+  // så att hela loopen spelas uppdelad från en pad och kan arrangeras om genom att flytta stegen eller ändra fälten. Raden får skivornas antal som längd.
+  async function chopSteg(pi, hur) {
+    const src = GR().pads[pi]; if (!src.sid) return toast("The pad is empty");
+    let gr = [];
+    if (hur === "transients") { const r = await nat("sample.onsets", { id: src.sid, max: 16 }); if (!r || !r.ok || !r.onsets.length) return toast("No transients found"); gr = r.onsets; }
+    else { for (let i = 0; i < 16; i++) gr.push(i / 16); }
+    const pt = PT(), n = Math.min(gr.length, pt.bars * 16); if (!pt.mod) pt.mod = Array.from({ length: PADS }, () => []);
+    pt.mod[pi] = [{ k: PK.start, v: new Array(128).fill(null) }, { k: PK.end, v: new Array(128).fill(null) }];
+    E.modKey(S.g, pi, GR().cur, 0, PK.start); E.modKey(S.g, pi, GR().cur, 1, PK.end); E.modKey(S.g, pi, GR().cur, 2, 0);
+    for (let s = 0; s < pt.bars * 16; s++) if (pt.g[pi][s]) sattSteg(pi, s, false);
+    for (let i = 0; i < n; i++) { const a = gr[i], b = i + 1 < gr.length ? gr[i + 1] : 1; sattSteg(pi, i, true); pt.mod[pi][0].v[i] = a; pt.mod[pi][1].v[i] = b; E.modSet(S.g, pi, GR().cur, 0, i, a); E.modSet(S.g, pi, GR().cur, 1, i, b); }
+    pt.rowLen = pt.rowLen || new Array(PADS).fill(0); pt.rowLen[pi] = n >= pt.bars * 16 ? 0 : n; E.rowLen(S.g, pi, GR().cur, pt.rowLen[pi]);
+    if (src.mode === 0) { src.mode = 1; E.padParam(S.g, pi, PK.mode, 1); }   // HOLD så att skivan spelar hela vägen till END
+    src.start = 0; src.end = 1; E.padParam(S.g, pi, PK.start, 0); E.padParam(S.g, pi, PK.end, 1);
+    S.pad = pi; S.lane = "start"; changed(true); ritaAllt(); toast("Chopped into " + n + " steps on pad " + (pi + 1));
+  }
+  window.__chopSteg = chopSteg;
   async function tilldelaKopia(pi) { const p = GR().pads[pi]; if (p.sid) await loadSample(p.sid); await E.pad(S.g, pi, p.sid); for (const k in PK) E.padParam(S.g, pi, PK[k], +p[k]); changed(true); ritaPads(); ritaPanel(); ritaRader(); }
   function ritaPadVal() { $$("#pads .pad").forEach((b) => b.classList.toggle("on", +b.dataset.pad === S.pad)); $$("#gridRader button").forEach((b, i) => b.classList.toggle("on", i === S.pad)); ritaPanel(); }
   function slaPad(pi, vel) { if (!GR().pads[pi].sid) return; E.hit(S.g, pi, vel); lys(S.g, pi); }
@@ -298,7 +316,7 @@
   function startaScen(i) { S.scen = i; S.P.scenes[i].pat.forEach((p, gi) => { S.P.g[gi].cur = p; }); E.scene(i); changed(true); ritaPatRad(); ritaRader(); ritaGrid(); ritaArr(); }
   function ritaRader() {
     const R = $("#gridRader"); R.innerHTML = "";
-    GR().pads.forEach((p, i) => { const har = PT().g[i].some(Boolean); const b = el("button", (i === S.pad ? "on" : "") + (har ? " har" : "")); b.appendChild(el("span", "nr", String(i + 1))); b.appendChild(el("span", "", p.name || "\u2013")); b.onclick = () => { S.pad = i; slaPad(i, 1); ritaPadVal(); }; R.appendChild(b); });
+    GR().pads.forEach((p, i) => { const har = PT().g[i].some(Boolean); const b = el("button", (i === S.pad ? "on" : "") + (har ? " har" : "")); b.style.setProperty("--pc", PALETT[i % 16]); b.appendChild(el("span", "nr", String(i + 1))); b.appendChild(el("span", "", p.name || "\u2013")); b.onclick = () => { S.pad = i; slaPad(i, 1); ritaPadVal(); }; R.appendChild(b); });
   }
 
   // stegrutnätet: rad = pad, kolumn = steg. Klick = av/på, drag = måla, shift-klick = anslag i steg (127 → 100 → 80 → 60), alt-drag = nudge,
@@ -311,7 +329,8 @@
   const farg = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   // rutnätet ritas som DOM (inte canvas): celler i ett CSS-grid, en prick per steg vars storlek följer anslaget och som
   // förskjuts med nudge; spelhuvudet är en kolumn som flyttas. Byggs om bara när mönstret byter form; annars uppdateras cellerna.
-  const gridDom = { n: 0, celler: [], huvud: null, kol: -1, off: 0 };
+  const gridDom = { n: 0, celler: [], huvud: null, kol: -1, off: 0, rad: [] };
+  const rowLenNu = (pt, r) => (pt.rowLen && pt.rowLen[r]) ? Math.min(pt.rowLen[r], pt.bars * 16) : pt.bars * 16;
   // ---- piano roll: rader = halvtoner +12..−12 kring padens ton (synthgrupp: notnamn från ROOT + padens tangent), kolumner = steg (samma takt-sida som rutnätet).
   // Ett steg kan bara ha en ton per pad (det är stegets note-fält), så en ny ton i en kolumn flyttar den befintliga. Block = längd i steg (0 = ett steg).
   // Klick i tom cell = nytt steg med den tonen; klick på block = välj (och STEP-raden visar det); dra block upp/ner = ton, höger kant = längd; dubbelklick = ta bort.
@@ -319,7 +338,7 @@
   const rollDom = { n: 0, celler: [], huvud: null, kol: -1 };
   S.vy = "grid";
   function ritaRoll() {
-    const R = $("#rollRuta"), Rr = $("#rollRader"), pt = PT(), g = GR(), n = gridDom.n, off = gridDom.off, row = pt.g[S.pad] || [];
+    const R = $("#rollRuta"), Rr = $("#rollRader"), pt = PT(), g = GR(), n = gridDom.n, off = gridDom.off, row = pt.g[S.pad] || []; R.style.setProperty("--pc", PALETT[S.pad % 16]);
     if (Rr.childElementCount !== 25 || Rr.dataset.g !== String(S.g) + ":" + S.pad) { Rr.innerHTML = ""; Rr.dataset.g = S.g + ":" + S.pad; for (let i = 0; i < 25; i++) { const semi = 12 - i; const midi = g.synth ? g.root + S.pad + semi : null; const sp = el("span", (midi != null ? (midi % 12 === 0 ? " c" : [1, 3, 6, 8, 10].includes(midi % 12) ? " sv" : "") : (semi === 0 ? " c" : ""))); sp.textContent = midi != null ? NOTN[midi % 12] + (Math.floor(midi / 12) - 1) : (semi > 0 ? "+" : "") + semi; Rr.appendChild(sp); } }
     if (rollDom.n !== n || !rollDom.huvud || !R.contains(rollDom.huvud)) {
       R.innerHTML = ""; rollDom.celler = []; rollDom.n = n; rollDom.kol = -1;
@@ -353,9 +372,9 @@
     if (smal() && S.playing && grid.folj !== false) grid.takt = Math.floor((Math.floor(S.phase) % nAlla) / 16);
     ritaTaktVal(); const n = smal() ? 16 : nAlla, off = smal() ? grid.takt * 16 : 0; gridDom.off = off;
     if (gridDom.n !== n || !gridDom.huvud || !R.contains(gridDom.huvud)) {
-      R.innerHTML = ""; gridDom.celler = []; gridDom.n = n; gridDom.kol = -1;
+      R.innerHTML = ""; gridDom.celler = []; gridDom.n = n; gridDom.kol = -1; gridDom.rad = [];
       const yta = el("div", "gy"); yta.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
-      for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) { const c = el("div", "gc" + ((st >> 2) & 1 ? " q" : "") + (st % 16 === 0 && st ? " takt" : st % 4 === 0 && st ? " fj" : "")); c.appendChild(el("i")); c.appendChild(el("u")); c.appendChild(el("b")); yta.appendChild(c); gridDom.celler.push(c); }
+      for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) { const c = el("div", "gc" + ((st >> 2) & 1 ? " q" : "") + (st % 16 === 0 && st ? " takt" : st % 4 === 0 && st ? " fj" : "")); c.appendChild(el("i")); c.appendChild(el("u")); c.appendChild(el("b")); c.style.setProperty("--pc", PALETT[r % 16]); yta.appendChild(c); gridDom.celler.push(c); }
       const lin = el("div", "gl"); lin.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`; for (let st = 0; st < n; st++) { const g = off + st; lin.appendChild(el("span", g % 16 === 0 ? "takt" : g % 4 === 0 ? "fj" : "", g % 4 === 0 ? (Math.floor(g / 16) + 1) + "." + (Math.floor(g / 4) % 4 + 1) : "")); } R.appendChild(lin);
       R.appendChild(yta); gridDom.huvud = el("div", "gh"); gridDom.huvud.style.width = (100 / n) + "%"; R.appendChild(gridDom.huvud);
     }
@@ -363,11 +382,13 @@
       const c = gridDom.celler[r * n + st], v = pt.g[r][off + st], i = c.firstChild;
       if (!v) { if (c.classList.contains("on")) { c.classList.remove("on", "vald", "sel", "chans"); i.style.cssText = ""; c.lastChild.textContent = ""; c.children[1].textContent = ""; } continue; }
       c.classList.add("on"); c.classList.toggle("vald", r === S.pad);
-      const vel = v[0] / 127, ch = v[3] == null ? 100 : v[3], roll = v[4] || 1; i.style.cssText = `--s:${(0.45 + 0.55 * vel).toFixed(2)};--n:${((v[1] || 0) * 0.5).toFixed(1)};--r:${roll};--c:${(0.35 + 0.65 * ch / 100).toFixed(2)}`; c.classList.toggle("chans", ch < 100);
+      const vel = v[0] / 127, ch = v[3] == null ? 100 : v[3], roll = v[4] || 1, len = Math.max(1, v[5] | 0); i.style.cssText = `--s:${(0.45 + 0.55 * vel).toFixed(2)};--n:${((v[1] || 0) * 0.5).toFixed(1)};--r:${roll};--c:${(0.35 + 0.65 * ch / 100).toFixed(2)};--l:${len}`; c.classList.toggle("chans", ch < 100); c.classList.toggle("lang", len > 1);
       const nt = v[2] | 0, ntx = nt ? (nt > 0 ? "+" : "\u2212") + Math.abs(nt) : ""; if (c.children[1].textContent !== ntx) c.children[1].textContent = ntx;
       const btx = ch < 100 && roll > 1 ? ch + "%\u00b7" + roll : ch < 100 ? ch + "%" : roll > 1 ? "\u00d7" + roll : ""; if (c.lastChild.textContent !== btx) c.lastChild.textContent = btx;
       c.classList.toggle("sel", !!S.steg && S.steg.r === r && S.steg.s === off + st);
     }
+    // radslut: cellerna bortom radens egen längd tonas, och ett handtag visar var raden börjar om
+    for (let r = 0; r < PADS; r++) { const rl = rowLenNu(pt, r); let h = gridDom.rad[r]; if (!h) { h = gridDom.rad[r] = el("div", "rl"); h.style.top = (r * 100 / PADS) + "%"; h.style.height = (100 / PADS) + "%"; R.querySelector(".gy").appendChild(h); } const x = rl - off; h.style.display = x < 0 || x > n ? "none" : "block"; h.style.left = (x * 100 / n) + "%"; h.classList.toggle("kort", rl < nAlla); for (let st = 0; st < n; st++) gridDom.celler[r * n + st].classList.toggle("ute", off + st >= rl); }
     const kol = S.playing ? Math.floor(S.phase) % nAlla - off : -1;
     if (kol !== gridDom.kol) { gridDom.kol = kol; gridDom.huvud.style.display = kol < 0 || kol >= n ? "none" : "block"; gridDom.huvud.style.left = (kol * 100 / n) + "%"; }
     ritaLane(); if (S.vy === "roll") ritaRoll();
@@ -381,7 +402,7 @@
   const padNorm = (k, p) => k === "level" ? klamp(p.level / 2, 0, 1) : k === "pan" ? (p.pan + 1) / 2 : k === "tune" ? (p.tune + 24) / 48 : k === "tone" ? (p.tone + 1) / 2 : k === "decay" ? p.decay : k === "attack" ? p.attack : k === "start" ? p.start : k === "end" ? (p.end <= p.start + 1e-4 ? 1 : p.end) : 0;
   function laneNu(skapa) { if (S.lane === "vel") return null; const pt = PT(); if (!pt.mod) pt.mod = Array.from({ length: PADS }, () => []); const lanes = pt.mod[S.pad], key = PK[S.lane]; let ln = lanes.find((l) => l.k === key); if (!ln && skapa) { if (lanes.length >= 3) { toast("Three modulation lanes per pad \u2014 clear one first"); return null; } ln = { k: key, v: new Array(128).fill(null) }; lanes.push(ln); E.modKey(S.g, S.pad, GR().cur, lanes.length - 1, key); } return ln; }
   function ritaLane() {
-    const L = $("#lane"), pt = PT(), n = gridDom.n || 16, off = gridDom.off || 0, row = pt.g[S.pad] || [], p = GR().pads[S.pad], ln = laneNu(false), bas = S.lane === "vel" ? null : padNorm(S.lane, p);
+    const L = $("#lane"), pt = PT(), n = gridDom.n || 16, off = gridDom.off || 0, row = pt.g[S.pad] || [], p = GR().pads[S.pad], ln = laneNu(false), bas = S.lane === "vel" ? null : padNorm(S.lane, p); L.style.setProperty("--pc", PALETT[S.pad % 16]);
     const V = $("#laneVal"); if (V.childElementCount !== LANES.length) { V.innerHTML = ""; LANES.forEach(([k, n]) => { const o = el("option", "", n); o.value = k; V.appendChild(o); }); V.onchange = () => { S.lane = V.value; ritaLane(); }; $("#laneClear").onclick = () => { const l = laneNu(false); if (!l) return; const lanes = pt.mod[S.pad], i = lanes.indexOf(l); lanes.splice(i, 1); E.modKey(S.g, S.pad, GR().cur, i, 0); lanes.forEach((x, j) => { if (j >= i) { E.modKey(S.g, S.pad, GR().cur, j, x.k); x.v.forEach((v, st) => { if (v != null) E.modSet(S.g, S.pad, GR().cur, j, st, v); }); } }); E.modKey(S.g, S.pad, GR().cur, lanes.length, 0); changed(true); ritaLane(); }; }
     V.value = S.lane; $("#laneClear").style.display = ln ? "" : "none"; $("#lanePad").textContent = (S.pad + 1) + " \u00b7 " + (p.name || "\u2014") + ((pt.mod && pt.mod[S.pad] || []).length ? " \u00b7 " + pt.mod[S.pad].length + " MOD" : "");
     if (L.childElementCount !== n) { L.innerHTML = ""; L.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`; for (let i = 0; i < n; i++) { const c = el("div", "lc"); c.appendChild(el("i")); c.appendChild(el("u")); L.appendChild(c); } }
@@ -402,7 +423,12 @@
   {
     const c = $("#gridRuta");
     c.onpointerdown = (e) => {
-      e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (x) {} const { s, r, x } = gridPos(e), pt = PT(), st = pt.g[r][s];
+      e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (x) {} const { s, r, x } = gridPos(e), pt = PT(); let st = pt.g[r][s];
+      // radens slut (handtaget vid radlängden): drag i sidled = radens egen längd
+      const rl = rowLenNu(pt, r), rlx = c.getBoundingClientRect().left + (rl - gridDom.off) * grid.cw; if (Math.abs(e.clientX - rlx) <= 5 && !st) { grid.drar = { rad: true, r, pid: e.pointerId }; return; }
+      // ett block som sträcker sig över flera steg: hitta blockets start; nära högerkanten = dra längden
+      let bs = s; if (!st) { for (let q = s - 1; q >= 0 && q >= s - 128; q--) { const v = pt.g[r][q]; if (v) { if (q + Math.max(1, v[5] | 0) > s) { bs = q; st = v; } break; } } }
+      if (st) { const kant = c.getBoundingClientRect().left + (bs + Math.max(1, st[5] | 0) - gridDom.off) * grid.cw - 2; if ((grid.cw >= 16 && Math.abs(e.clientX - kant) <= 6) || bs !== s) { grid.drar = { len: true, r, s: bs, x0: e.clientX, l0: Math.max(1, st[5] | 0), pid: e.pointerId }; S.steg = { r, s: bs }; ritaGrid(); ritaSteg(); return; } }
       if (e.altKey && st) { grid.drar = { nudge: true, r, s, x0: x, n0: st[1] || 0, pid: e.pointerId }; return; }
       if ((e.metaKey || e.ctrlKey) && st) { grid.drar = { note: true, r, s, y0: e.clientY, t0: st[2] | 0, pid: e.pointerId }; return; }
       if (e.shiftKey && st) { const v = st[0] >= 127 ? 100 : st[0] >= 100 ? 80 : st[0] >= 80 ? 60 : 127; st[0] = v; E.stepVel(S.g, r, GR().cur, s, v); changed(); ritaGrid(); return; }
@@ -413,6 +439,8 @@
     c.onpointermove = (e) => {
       if (!grid.drar || grid.drar.pid !== e.pointerId) return; const { s, r, x } = gridPos(e), d = grid.drar;
       if (d.vant) { const dx = e.clientX - d.x0, dy = e.clientY - d.y0; if (Math.abs(dy) > 4 && Math.abs(dy) >= Math.abs(dx)) { d.vant = false; d.vel = true; } else if (Math.abs(dx) > 6) { d.vant = false; d.on = false; } else return; }
+      if (d.rad) { const pt = PT(), n = pt.bars * 16, x = gridPos(e).s; const nl = klamp(Math.round(gridDom.off + (e.clientX - c.getBoundingClientRect().left) / grid.cw), 1, n); const v = nl >= n ? 0 : nl; if (v !== (pt.rowLen[d.r] | 0)) { pt.rowLen[d.r] = v; E.rowLen(S.g, d.r, GR().cur, v); changed(); ritaGrid(); } return; }
+      if (d.len) { const pt = PT(), st = pt.g[d.r][d.s]; if (!st) return; const l = klamp(d.l0 + Math.round((e.clientX - d.x0) / grid.cw), 1, 128); if (l !== Math.max(1, st[5] | 0)) { st[5] = l === 1 ? 0 : l; E.stepLen(S.g, d.r, GR().cur, d.s, st[5]); changed(); ritaGrid(); ritaSteg(); } return; }
       if (d.vel) { const pt = PT(), st = pt.g[d.r][d.s]; if (!st) return; st[0] = klamp(Math.round(d.v0 + (d.y0 - e.clientY) * 1.2), 1, 127); E.stepVel(S.g, d.r, GR().cur, d.s, st[0]); changed(); ritaGrid(); ritaSteg(); return; }
       if (d.note) { const pt = PT(), st = pt.g[d.r][d.s]; if (!st) return; st[2] = klamp(Math.round(d.t0 + (d.y0 - e.clientY) / 6), -24, 24); E.stepNote(S.g, d.r, GR().cur, d.s, st[2]); changed(); ritaGrid(); return; }
       if (d.nudge) { const pt = PT(), st = pt.g[d.r][d.s]; if (!st) return; st[1] = klamp(Math.round(d.n0 + ((x - d.x0) / grid.cw) * 100), -50, 50); E.stepNudge(S.g, d.r, GR().cur, d.s, st[1]); changed(); ritaGrid(); return; }
@@ -550,7 +578,7 @@
     } else {
       W.className = "pads"; const gi = S.mixLage, g = S.P.g[gi];
       g.pads.forEach((p, i) => {
-        const st = el("div", "strip stor padremsa" + (i === S.pad ? " on" : "") + (p.sid ? "" : " tom")); const hd = el("div", "hd"); hd.appendChild(el("b", "", String(i + 1))); hd.appendChild(el("span", "", p.name || "\u2014")); st.appendChild(hd);
+        const st = el("div", "strip stor padremsa" + (i === S.pad ? " on" : "") + (p.sid ? "" : " tom")); st.style.setProperty("--pc", PALETT[i % 16]); const hd = el("div", "hd"); hd.appendChild(el("b", "", String(i + 1))); hd.appendChild(el("span", "", p.name || "\u2014")); st.appendChild(hd);
         const tg = el("div", "tg"); tg.appendChild(el("i", "", ["SHOT", "HOLD", "LOOP"][p.mode | 0])); tg.appendChild(el("i", "", p.choke ? "CHOKE " + p.choke : "")); st.appendChild(tg);
         st.appendChild(ratt({ namn: "PAN", ...pan }, () => g.pads[i].pan, (v) => { g.pads[i].pan = v; E.padParam(gi, i, PK.pan, v); if (i === S.pad) ritaPanel(); }));
         const rad = el("div", "fr"); const f = fader(() => g.pads[i].level, (v) => { g.pads[i].level = v; E.padParam(gi, i, PK.level, v); if (i === S.pad) ritaPanel(); }); rad.appendChild(f); const mt = el("div", "mt"); mt.appendChild(el("b")); rad.appendChild(mt); st.appendChild(rad); mixStor.faders.push(f); mixStor.mt.push(mt);
@@ -772,7 +800,11 @@
   window.seq4Open = async (path) => oppna(await nat("project.read", { path }));
   window.seq4Quit = () => {};
   async function valjMapp() { const r = await nat("lib.pick"); if (r && r.ok) { await laddaLib(); toast("Library: " + r.root); } else if (r && r.root !== undefined) toast("That folder has no BLONDA SOUNDS library (_Library)."); }
-  $("#meny").onclick = (e) => meny(e, [["NEW", nytt], ["OPEN\u2026", () => seq4Menu("open")], ["SAVE", () => spara(false)], ["SAVE AS\u2026", () => spara(true)], ["RENAME", () => namnge("Project", S.P.name, (n) => { S.P.name = n; changed(true); ritaTitel(); })], ["EXPORT AUDIO\u2026", () => exportera(false)], ["EXPORT STEMS\u2026", () => exportera(true)], ["SOUNDS FOLDER\u2026", valjMapp]]);
+  $("#meny").onclick = (e) => meny(e, [["NEW", nytt], ["OPEN\u2026", () => seq4Menu("open")], ["SAVE", () => spara(false)], ["SAVE AS\u2026", () => spara(true)], ["RENAME", () => namnge("Project", S.P.name, (n) => { S.P.name = n; changed(true); ritaTitel(); })], ["EXPORT AUDIO\u2026", () => exportera(false)], ["EXPORT STEMS\u2026", () => exportera(true)], ["SOUNDS FOLDER\u2026", valjMapp], [(S.farg ? "\u25cf " : "\u25cb ") + "PAD COLOURS (SEQ.3)", () => sattFarg(!S.farg)]]);
+  // färger per pad som i SEQ.3 (inställning, sparas): padens färg på pad, rad i rutnätet, block, noter, fält och mixerremsa
+  const PALETT = ["#E9C54A", "#F07AB0", "#6FD0C5", "#B9A6FF", "#FF8A3D", "#6BE28C", "#E2F53C", "#EE6A2C", "#F5A3C7", "#8AD9FF", "#D7C4FF", "#FFD27A", "#9BE8B1", "#FF7A7A", "#C9F26B", "#7FD8E6"];
+  function sattFarg(on) { S.farg = !!on; document.documentElement.classList.toggle("farg", S.farg); nat("prefs.set", { key: "farg", value: S.farg ? "ja" : "nej" }); ritaAllt(); }
+  window.__sattFarg = sattFarg;
   $("#libPick").onclick = valjMapp; $("#libRoot").onclick = () => nat("lib.reveal");
   function ritaTitel() { $("#titel").textContent = S.P.name.toUpperCase(); document.title = "BLONDA SEQ.4 \u2013 " + S.P.name; }
 
@@ -810,6 +842,7 @@
     const info = (await nat("info")) || {}; S.info = info; S.version = info.version || "0.0.0";
     try { const fd = await nat("fx.defaults"); if (fd && fd.json) FXSTD = JSON.parse(fd.json); } catch (e) {}
     const tema = (await nat("prefs.get", { key: "tema" })) || {}; if (tema.value === "ljus") document.documentElement.dataset.tema = "ljus";
+    const farg = (await nat("prefs.get", { key: "farg" })) || {}; S.farg = farg.value === "ja"; document.documentElement.classList.toggle("farg", S.farg);
     prickar($("#ver"), "SEQ.4 " + S.version);
     const au = await nat("audio.start"); if (au && !au.ok) toast("Audio could not start: " + au.error);
     await laddaLib();

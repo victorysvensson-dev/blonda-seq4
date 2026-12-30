@@ -327,6 +327,17 @@ int main() {
         CHECK(std::abs(zc(LAT + 1000, LAT + 1000 + SR / 2) - 440) < 8, "ModKey nollar fältet: %d (%d i 0..0.25 s, %d i 0.25..0.5)", zc(LAT + 1000, LAT + 1000 + SR / 2), zc(LAT + 1000, LAT + 1000 + SR / 4), zc(LAT + 1000 + SR / 4, LAT + 1000 + SR / 2));
         bs4_destroy(e);
     }
+    // ---- 10f. radlängd per pad: pad 2 med rad 12 steg och slag på steg 0 spelar vid 0, 12, 24 (inte 16); JSON-rundtur
+    {
+        bs4_engine* e = make(basic(padJson("k").c_str())); bs4_cmd(e, 17, 0, 0, 0, 0, 0, 0);
+        bs4_cmd(e, 6, 0, 2, 0, 0, 1, 0); bs4_cmd(e, 30, 0, 2, 0, 0, 12, 0);
+        bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 32));
+        auto o = onsets(L); CHECK(o.size() == 3, "rad 12: %zu slag på 32 steg (väntat 3)", o.size());
+        for (size_t i = 0; i < o.size() && i < 3; ++i) CHECK(std::llabs(o[i] - (LAT + std::llround(i * 12 * STEP))) <= 1, "rad 12: slag %zu på %lld (väntat %lld)", i, o[i], LAT + std::llround(i * 12 * STEP));
+        char* js = bs4_project_json(e); json::Value v; CHECK(js && json::parse(js, v) && v["groups"][0]["patterns"][0]["rowLen"][2].numOr(0) == 12, "rowLen i JSON");
+        bs4_engine* e2 = make(js); bs4_free(js); play(e2, L, R, 256); js = bs4_project_json(e2); json::Value v2; CHECK(js && json::parse(js, v2) && v2["groups"][0]["patterns"][0]["rowLen"][2].numOr(0) == 12, "rowLen överlever rundturen"); bs4_free(js); bs4_destroy(e2);
+        bs4_destroy(e);
+    }
     // ---- 12b. systrarna ur blonda-motor: ONE, ORGEL, STAV, KÖR, SLÖJA har fabriksljud och låter på en grupp; okänt id = samples
     for (const char* id : {"one", "orgel", "stav", "kor", "sloja"}) {
         char* pr = bs4_synth_presets(id); json::Value pv; CHECK(pr && json::parse(pr, pv) && pv.size() > 3, "%s fabriksljud: %zu", id, pr ? pv.size() : 0); bs4_free(pr);

@@ -257,6 +257,13 @@ body { touch-action: manipulation; }
 .gc.on i { display: block; }
 .gc.vald i { --ink: var(--a); }
 .gc i::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--ink); }
+.gc.lang i { right: auto; width: calc(var(--l, 1) * 100% - 4px); z-index: 1; }   /* längd i steg: blocket sträcker sig över följande celler */
+.gc.on i::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 5px; cursor: ew-resize; background: linear-gradient(to right, transparent, var(--bg) 100%); opacity: .5; }
+.gc.ute { opacity: .35; }   /* bortom radens egen längd */
+.rl { position: absolute; width: 0; border-left: 2px solid var(--line); pointer-events: none; margin-left: -1px; display: none; }
+.rl:not(.kort) { opacity: 0; } #gridRuta:hover .rl:not(.kort) { opacity: .5; }   /* hela rader: handtaget syns bara när pekaren är över rutnätet */
+.rl.kort { border-left-color: var(--a); }
+.rl::before { content: ""; position: absolute; left: -4px; top: 50%; width: 6px; height: 6px; margin-top: -3px; background: var(--bg); border: 1px solid var(--a); transform: rotate(45deg); }
 .gc.chans i { background: repeating-linear-gradient(135deg, var(--ink) 0, var(--ink) 2px, transparent 2px, transparent 5px); opacity: 1; }
 .gc u { position: absolute; left: 3px; top: 0; font-size: 8px; line-height: 9px; letter-spacing: 0; text-decoration: none; color: var(--ink); pointer-events: none; }
 .gc.vald u { color: var(--a); }
@@ -397,5 +404,16 @@ body { touch-action: manipulation; }
   #patRad .lt, #padRad .lt { display: none; }
   main { grid-template-columns: minmax(0, 1fr); }
 }
-#gSynth { flex-wrap: wrap; height: auto; }   /* sex synthar får inte plats på en rad i panelen */
+#gSynth { flex-wrap: wrap; height: auto; }
+/* PAD COLOURS (SEQ.3): när html.farg är satt får varje pad sin färg (--pc) på padens kant och prick, radens namn, blocken, noterna, fältet och mixerremsan */
+html.farg .pad::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--pc); opacity: .9; }
+html.farg .pad .nr { color: var(--pc); }
+html.farg .pad.on { outline-color: var(--pc); } html.farg .pad.on .nm { color: var(--pc); }
+html.farg #gridRader button .nr { color: var(--pc); }
+html.farg .gc.on i { --ink: var(--pc); } html.farg .gc.vald i { --ink: var(--pc); filter: brightness(1.25); }
+html.farg .gc u { color: var(--pc); }
+html.farg .rnot { background: var(--pc); } html.farg #rollRader span.nu { background: var(--pc); }
+html.farg #lane .lc i, html.farg #lane .lc i::after { background: var(--pc); }
+html.farg .strip.stor.padremsa .hd b, html.farg .strip.stor.padremsa.on .hd b { color: var(--pc); } html.farg .strip.stor.padremsa .mt b { background: var(--pc); }
+html.farg .strip.stor.padremsa .fad.rord .h { background: var(--pc); }   /* sex synthar får inte plats på en rad i panelen */
 #arr.mas .rattar { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 14px 6px; padding: 14px 10px; } #arr.mas .ratt svg { width: 40px; height: 40px; } #arr.mas .ratt .rv { font-size: 9.5px; }

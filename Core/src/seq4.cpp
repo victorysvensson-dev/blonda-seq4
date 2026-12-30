@@ -126,6 +126,7 @@ json::Value toJson(const Project& p) {
             Value mo = Value::object();
             for (int pi = 0; pi < kPads; ++pi) { Value lanes = Value::array(); for (int l = 0; l < kModLanes; ++l) { const Mod& m = pt.mod[pi][l]; Value vs = Value::array(); for (int s = 0; s < pt.length(); ++s) if (m.v[s] != 255) { Value t = Value::array(); t.arr.push_back(Value::number(s)); t.arr.push_back(Value::number(m.v[s])); vs.arr.push_back(t); } if (!vs.arr.empty()) { Value lv = Value::object(); lv.at("k") = Value::number(m.key); lv.at("l") = Value::number(l); lv.at("v") = vs; lanes.arr.push_back(lv); } } if (!lanes.arr.empty()) mo.at(std::to_string(pi)) = lanes; }
             if (!mo.obj.empty()) pv.at("mod") = mo;
+            { Value rl = Value::array(); bool nagon = false; for (int pi = 0; pi < kPads; ++pi) { rl.arr.push_back(Value::number(pt.rowLen[pi])); if (pt.rowLen[pi]) nagon = true; } if (nagon) pv.at("rowLen") = rl; }
             pats.arr.push_back(pv);
         }
         go.at("patterns") = pats; gs.arr.push_back(go);
@@ -171,6 +172,7 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
         for (int k = 0; k < kPatterns && k < (int)pats.size(); ++k) {
             const json::Value& pv = pats[k]; Pattern& pt = g.pat[k];
             pt.bars = std::min(kMaxBars, std::max(1, (int)pv["bars"].numOr(1)));
+            for (size_t pi = 0; pi < pv["rowLen"].size() && pi < (size_t)kPads; ++pi) pt.rowLen[pi] = (uint8_t)std::min(128.0, std::max(0.0, pv["rowLen"][pi].numOr(0)));
             for (const auto& kv : pv["mod"].obj) {
                 const int pi = std::atoi(kv.first.c_str()); if (pi < 0 || pi >= kPads) continue;
                 for (size_t r = 0; r < kv.second.size(); ++r) { const json::Value& lv = kv.second[r]; const int l = (int)lv["l"].numOr(r); if (l < 0 || l >= kModLanes) continue; Mod& m = pt.mod[pi][l]; m.key = (uint8_t)std::min(11.0, std::max(0.0, lv["k"].numOr(0))); for (size_t q = 0; q < lv["v"].size(); ++q) { const int s = (int)lv["v"][q][0].numOr(-1); if (s >= 0 && s < kMaxSteps) m.v[s] = (uint8_t)std::min(254.0, std::max(0.0, lv["v"][q][1].numOr(255))); } }
@@ -403,6 +405,7 @@ struct Engine::Impl {
         case Cmd::StepLen: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].len = (uint8_t)clampf(c.v, 0, 128); break;
         case Cmd::ModKey: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kModLanes && c.p >= 0 && c.p < kPads) { Mod& m = g->pat[c.i].mod[c.p][c.k]; m.key = (uint8_t)clampf(c.v, 0, 11); for (auto& x : m.v) x = 255; } break;
         case Cmd::ModSet: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.p >= 0 && c.p < kPads) { const int l = c.k / kMaxSteps, s = c.k % kMaxSteps; if (l >= 0 && l < kModLanes && s >= 0) g->pat[c.i].mod[c.p][l].v[s] = c.v < 0 ? 255 : (uint8_t)std::lround(clampf(c.v, 0, 1) * 254); } break;
+        case Cmd::RowLen: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.p >= 0 && c.p < kPads) g->pat[c.i].rowLen[c.p] = (uint8_t)clampf(c.v, 0, 128); break;
         case Cmd::StepNudge: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].nudge = (int8_t)clampf(c.v, -50, 50); break;
         case Cmd::ClearPattern: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) { for (int p = 0; p < kPads; ++p) for (int s = 0; s < kMaxSteps; ++s) g->pat[c.i].st[p][s] = Step(); } break;
         case Cmd::PatternBars: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) g->pat[c.i].bars = std::min(kMaxBars, std::max(1, (int)c.v)); break;
@@ -479,8 +482,9 @@ struct Engine::Impl {
             if (k < 0) continue;
             const double base = (double)k + ((k & 1) ? sw : 0.0);
             for (int gi = 0; gi < kGroups; ++gi) {
-                Group& g = proj->g[gi]; const Pattern& pt = g.pat[g.cur]; const int si = (int)(k % pt.length());
+                Group& g = proj->g[gi]; const Pattern& pt = g.pat[g.cur];
                 for (int pi = 0; pi < kPads; ++pi) {
+                    const int si = (int)(k % pt.rowLength(pi));   // radens egen längd: kortare rader börjar om tidigare
                     const Step& s = pt.st[pi][si]; if (!s.on) continue;
                     const double e = base + s.nudge / 100.0;
                     // chans: avgörs en gång per steg och genomspelning (hash av stegräknaren k, grupp, pad och spelningens frö), så att

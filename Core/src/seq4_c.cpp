@@ -99,7 +99,7 @@ void bs4_set_rack(bs4_engine* e, int group, const char* js) {
     if (e->proj.type == json::Value::Object) { if (group < 0) e->proj.at("master").at("rack") = v; else e->proj.at("groups").at((size_t)group).at("rack") = v; }
 }
 int bs4_cmd(bs4_engine* e, int type, int g, int p, int i, int k, float v, double at) {
-    if (type < 0 || type > (int)Cmd::ModSet || type == (int)Cmd::PadSample) return 0;
+    if (type < 0 || type > (int)Cmd::RowLen || type == (int)Cmd::PadSample) return 0;
     Cmd c; c.t = (Cmd::Type)type; c.g = (int16_t)g; c.p = (int16_t)p; c.i = (int16_t)i; c.k = (int16_t)k; c.v = v; c.at = at;
     return e->eng.send(c) ? 1 : 0;
 }
