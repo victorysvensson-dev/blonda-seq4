@@ -143,7 +143,7 @@
     { await nat("project.autosave", { json: "{\"x\":1}", path: "/tmp/p.seq4", name: "P" }); const a = await nat("project.autosave.read"); T("autospar läses tillbaka", a && a.ok && a.json === "{\"x\":1}" && a.name === "P", JSON.stringify(a));
       await nat("project.autosave.clear"); const b = await nat("project.autosave.read"); T("autospar borttaget", b && !b.ok); }
     $("#play").click(); await sov(300); m = await meters(); T("stop", m[13] < 0.5);
-    { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads har ljud", pj && pj.groups[0].pads[0].sid === "kick" && pj.groups[0].pads[2].sid === "hat", pj && JSON.stringify(pj.groups[0].pads.map((p) => p.sid)));
+    { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads speglar sidans", pj && pj.groups[0].pads.every((p, i) => p.sid === (S.P.g[0].pads[i].sid || "")) && pj.groups[0].pads.some((p) => p.sid), pj && JSON.stringify(pj.groups[0].pads.map((p) => p.sid)));
       T("motorn har det inspelade steget", pj && pj.groups[0].patterns.some((pt) => pt.steps["3"] && pt.steps["3"].length >= 1), pj && JSON.stringify(pj.groups[0].patterns.map((pt) => pt.steps["3"] || []))); }
     // ---- spara, öppna, rendering
     S.P.name = "seq4 selftest"; const json = window.__toJson(); const path = (S.lib.root.replace(/\/[^/]*$/, "")) + "/seq4 selftest.seq4";

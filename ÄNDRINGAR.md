@@ -33,3 +33,4 @@ tangenter ZXCV/ASDF/QWER/1234, MIDI in (toner 36–51), projekt (.seq4) spara/ö
 2026-12-30 · 0.16.0 · Modulation per steg (som Maschines step modulation): fältet under rutnätet väljer VELOCITY eller LEVEL/PAN/TUNE/TONE/DECAY/ATTACK/START/END; drag sätter värden på tända steg, värdet gäller slaget på det steget. Upp till tre fält per pad och mönster, sparas i mönstret ("mod"), CLEAR tar bort. 200 motortester.
 2026-12-30 · 0.16.1 · Självtestet följer det nya biblioteksbeteendet (klick = lyssna, pilknappen = till pad).
 2026-12-30 · 0.16.2 · Självtestet för sample-editorn körs på pad 2 och jämför baklänges mot rättvänt.
+2026-12-30 · 0.16.3 · Självtestet kontrollerar att motorns pads speglar sidans (oberoende av testordningen).
