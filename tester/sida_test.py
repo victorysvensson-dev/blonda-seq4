@@ -42,7 +42,7 @@ def main():
             pg.locator("#scener .kn").last.click(); assert pg.locator("#scener .kn").count() == 3, "scen tillagd"
             pg.locator("#mode button").nth(1).click(); pg.locator("#choke button").nth(2).click(); pg.locator("#cut").click(); pg.locator("#gMute").click(); pg.locator("#gSolo").click(); pg.locator("#limOn").click()
             pg.locator("#padLage button").nth(2).click(); assert pg.locator("#pads .pad .ton").count() == 16, "keys-läget visar toner"; pg.locator("#padLage button").nth(0).click()
-            pg.locator("#repeat button").nth(3).click(); assert pg.evaluate("window.__S.repeat") == 4, "repeat 1/16"; pg.locator("#repeat button").nth(0).click()
+            pg.locator("#repeat button").nth(4).click(); assert pg.evaluate("window.__S.repeat") == 4, "repeat 1/16"; pg.locator("#repeat button").nth(0).click()
             pg.locator("#songOn").click(); assert pg.evaluate("window.__S.P.song.length") == 1 and pg.evaluate("window.__S.P.songOn"), "song på med en del"; pg.locator("#song .kn").last.click(); assert pg.evaluate("window.__S.P.song.length") == 2, "del tillagd"
             pg.locator("#gSynth button").nth(1).click(); assert pg.evaluate("window.__S.P.g[0].synth") == "bris" and pg.locator("#gPreset option").count() >= 4 and "C3" in pg.inner_text("#pads"), "BRIS-grupp med toner på padsen"; pg.locator("#gSynth button").nth(0).click()
             assert pg.locator("#mchain .fx").count() == 3, "master-kedjan"; pg.locator("#mchain .fxh .ikn").nth(1).click(); assert pg.evaluate("window.__S.P.mchain[1].on"), "glue på"

@@ -27,7 +27,7 @@
   function toJson(P) {
     return JSON.stringify({ v: 1, name: P.name, bpm: P.bpm, swing: P.swing,
       groups: P.g.map((g) => ({ name: g.name, level: g.level, pan: g.pan, mute: g.mute, solo: g.solo, cur: g.cur, rack: g.rack, synth: g.synth, preset: g.preset, root: g.root, gate: g.gate,
-        pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute, start: p.start, end: p.end })),
+        pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute, start: p.start, end: p.end, repeat: p.repeat == null ? -1 : p.repeat })),
         patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) { const t = row[s], x = [s, t[0], t[1] || 0, t[2] | 0, t[3] == null ? 100 : t[3], t[4] || 1, t[5] | 0]; while (x.length > 3 && x[x.length - 1] === [0, 0, 0, 0, 100, 1, 0][x.length - 1]) x.pop(); r.push(x); } if (r.length) steps[pi] = r; }); const mod = {}; (pt.mod || []).forEach((lanes, pi) => { const ls = []; lanes.forEach((ln, l) => { const v = []; for (let s = 0; s < pt.bars * 16; s++) if (ln.v[s] != null) v.push([s, Math.round(ln.v[s] * 254)]); if (v.length) ls.push({ k: ln.k, l, v }); }); if (ls.length) mod[pi] = ls; }); const o = { bars: pt.bars, steps }; if (Object.keys(mod).length) o.mod = mod; if ((pt.rowLen || []).some(Boolean)) o.rowLen = pt.rowLen.slice(); return o; }) })),
       scenes: P.scenes, song: P.song, songOn: P.songOn, mchain: P.mchain.map((c, i) => ({ id: ["ton", "tryck", "bredd"][i], on: c.on, p: c.p })), master: { rack: P.master, level: P.masterLevel, limiter: P.limiter, ceiling: P.ceiling, in: P.limIn } });
   }
@@ -37,7 +37,7 @@
     (o.groups || []).slice(0, G).forEach((go, gi) => {
       const g = P.g[gi]; g.name = go.name || ""; g.level = klamp(nm(go.level, 1), 0, 2); g.pan = klamp(nm(go.pan, 0), -1, 1); g.mute = !!go.mute; g.solo = !!go.solo; g.cur = klamp(go.cur | 0, 0, PATS - 1); g.rack = Array.isArray(go.rack) ? go.rack : [];
       g.synth = SYNTHAR.includes(go.synth) ? go.synth : ""; g.preset = Math.max(0, go.preset | 0); g.root = klamp(nm(go.root, 48), 0, 112); g.gate = klamp(nm(go.gate, 0.5), 0.05, 4);
-      (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute, start: klamp(nm(po.start, 0), 0, 1), end: klamp(nm(po.end, 1), 0, 1) }); });
+      (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; p.repeat = po.repeat == null ? -1 : po.repeat | 0; Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute, start: klamp(nm(po.start, 0), 0, 1), end: klamp(nm(po.end, 1), 0, 1) }); });
       (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50), klamp(t[3] | 0, -24, 24), t[4] == null ? 100 : klamp(t[4] | 0, 0, 100), klamp(t[5] || 1, 1, 4), klamp(t[6] | 0, 0, 128)]; } } if (Array.isArray(pv.rowLen)) pt.rowLen = Array.from({ length: PADS }, (_, i) => klamp(pv.rowLen[i] | 0, 0, 128)); for (const pi in pv.mod || {}) { const lanes = pt.mod[pi | 0]; if (!lanes) continue; for (const lv of pv.mod[pi]) { const l = lv.l == null ? lanes.length : lv.l | 0; if (l < 0 || l > 2) continue; const ln = { k: klamp(lv.k | 0, 0, 11), v: new Array(128).fill(null) }; for (const t of lv.v || []) if (t[0] >= 0 && t[0] < 128) ln.v[t[0]] = klamp((t[1] | 0) / 254, 0, 1); lanes[l] = ln; } } });
     });
     if (Array.isArray(o.scenes) && o.scenes.length) P.scenes = o.scenes.map((s, i) => ({ name: s.name || String(i + 1), pat: Array.from({ length: G }, (_, k) => klamp((s.pat || [])[k] | 0, 0, PATS - 1)) }));
@@ -249,10 +249,11 @@
   const padHit = (pi, vel) => (S.padLage === "vel" ? { p: S.pad, vel: VELS[pi] / 127, semis: 0 } : S.padLage === "keys" ? { p: S.pad, vel: vel == null ? 1 : vel, semis: pi } : { p: pi, vel: vel == null ? 1 : vel, semis: 0 });
   function padNer(pi, vel) {
     const h = padHit(pi, vel); if (!GR().synth && !GR().pads[h.p].sid) return;
-    if (S.repeat >= 0) E.repeat(S.g, h.p, S.repeat, h.vel); else E.hit(S.g, h.p, h.vel, 0, h.semis);
+    // note repeat per pad (som SEQ.3): padens egen inställning gäller före REPEAT-raden
+    const rep = GR().pads[h.p].repeat != null && GR().pads[h.p].repeat >= 0 ? GR().pads[h.p].repeat : S.repeat; if (rep >= 0) E.repeat(S.g, h.p, rep, h.vel); else E.hit(S.g, h.p, h.vel, 0, h.semis);
     lys(S.g, h.p);
   }
-  function padUpp(pi) { const h = padHit(pi); if (S.repeat >= 0) E.repeatOff(S.g, h.p); if (GR().synth || GR().pads[h.p].mode) E.release(S.g, h.p); }
+  function padUpp(pi) { const h = padHit(pi); const rep = GR().pads[h.p].repeat != null && GR().pads[h.p].repeat >= 0 ? GR().pads[h.p].repeat : S.repeat; if (rep >= 0) E.repeatOff(S.g, h.p); if (GR().synth || GR().pads[h.p].mode) E.release(S.g, h.p); }
   function slaPad(pi, vel) { padNer(pi, vel); }
   // chop: ljudet på paden delas i bitar som läggs på pads från pad 1 och uppåt (samma ljud, olika utsnitt)
   async function chop(pi, hur) {
@@ -627,7 +628,7 @@
     W.classList.toggle("av", !st); $("#stegInfo").textContent = st ? "PAD " + (S.steg.r + 1) + " \u00b7 STEP " + (S.steg.s + 1) : "tap a step in the grid";
     stegRattar.forEach((r) => r.rita());
   }
-  function ritaVal() { const p = PAD(); $$("#mode button").forEach((b) => b.classList.toggle("on", +b.dataset.v === p.mode)); $$("#choke button").forEach((b) => b.classList.toggle("on", +b.dataset.v === p.choke)); $("#cut").classList.toggle("on", p.cut); $("#padMute").classList.toggle("on", p.mute); }
+  function ritaVal() { const p = PAD(); $$("#padRepeat button").forEach((b) => b.classList.toggle("on", +b.dataset.v === (p.repeat == null ? -1 : p.repeat))); $$("#mode button").forEach((b) => b.classList.toggle("on", +b.dataset.v === p.mode)); $$("#choke button").forEach((b) => b.classList.toggle("on", +b.dataset.v === p.choke)); $("#cut").classList.toggle("on", p.cut); $("#padMute").classList.toggle("on", p.mute); }
   $$("#mode button").forEach((b) => (b.onclick = () => sattPad("mode", +b.dataset.v)));
   $$("#choke button").forEach((b) => (b.onclick = () => sattPad("choke", +b.dataset.v)));
   $("#cut").onclick = () => sattPad("cut", !PAD().cut);
@@ -668,6 +669,7 @@
   window.__visaTakt = (t) => { grid.takt = t; grid.folj = false; ritaGrid(); };   // för självtestet (smal skärm visar en takt)
   $("#play").onclick = () => spela(!S.playing); $("#play2").onclick = () => spela(!S.playing);
   $$("#padLage button").forEach((b) => (b.onclick = () => { S.padLage = b.dataset.v; $$("#padLage button").forEach((x) => x.classList.toggle("on", x === b)); ritaPads(); }));
+  $$("#padRepeat button").forEach((b) => (b.onclick = () => { PAD().repeat = +b.dataset.v; changed(true); ritaVal(); ritaPads(); }));
   $$("#repeat button").forEach((b) => (b.onclick = () => { S.repeat = +b.dataset.v; $$("#repeat button").forEach((x) => x.classList.toggle("on", x === b)); if (S.repeat < 0) E.repeatOff(-1, 0); }));
   // egna ljud: sampla från ingången, ta in filer, släpp filer på en pad
   let samplar = false, sampleNr = 1;

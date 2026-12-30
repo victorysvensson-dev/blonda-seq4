@@ -507,7 +507,7 @@ struct Engine::Impl {
         const double sr = self->sampleRate(), stepFrames = sr * 60.0 / proj->bpm / 4.0;
         for (int g = 0; g < kGroups; ++g) for (int p = 0; p < kPads; ++p) {
             Rep& r = rep[g][p]; if (!r.on) continue;
-            const double stepsPer = r.div == 0 ? 2.0 / 3.0 : r.div / 4.0, per = stepsPer * stepFrames;
+            const double stepsPer = r.div == 0 ? 2.0 / 3.0 : r.div == 1 ? 4.0 / 3.0 : r.div / 4.0, per = stepsPer * stepFrames;   // 0 = 1/16T, 1 = 1/8T, annars div/4 steg
             if (playing) {
                 const long long sf = songFrame + tak.latens();   // samma klocka som sequencern, så slagen ligger på rutnätet
                 for (long long k = (long long)std::floor((sf - phaseBase * stepFrames) / per) ; ; ++k) {

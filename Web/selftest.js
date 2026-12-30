@@ -160,6 +160,10 @@
         const ej = await nat("engine.json"); if (ej && ej.json) { const m = JSON.parse(ej.json).groups[0].patterns[0].mod; T("skivorna i motorn", m && m[String(pi)] && m[String(pi)].length === 2 && m[String(pi)][0].v.length === 16, JSON.stringify(m && m[String(pi)] && m[String(pi)].map((l) => l.v.length))); }
         for (let s = 0; s < 16; s++) PT().g[pi][s] = 0; PT().mod[pi] = []; E.modKey(0, pi, 0, 0, 0); E.modKey(0, pi, 0, 1, 0); GR().pads[pi].mode = 0; E.padParam(0, pi, 6, 0); S.lane = "vel"; }
       window.__sattFarg(true); T("färger på", document.documentElement.classList.contains("farg") && getComputedStyle($$("#pads .pad")[0], "::before").width !== "auto"); window.__sattFarg(false); T("färger av", !document.documentElement.classList.contains("farg")); window.__ritaAllt(); }
+    // note repeat per pad: pad 2 med 1/8T håller → motorn repeterar (fler träffar på gruppen än ett slag), släpp stoppar
+    { const GR = () => S.P.g[S.g]; S.g = 0; const p = GR().pads[1]; if (p.sid) { $$("#padRepeat button").find((b) => b.dataset.v === "1").click(); T("padens repeat sparas", p.repeat === 1 && JSON.parse(window.__toJson()).groups[0].pads[1].repeat === 1);
+      const pad = $('#pads .pad[data-pad="1"]'); S.hitMask[0] = 0; pad.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 41 })); await sov(700); pad.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 41 })); await sov(100);
+      const traffar = window.__pulser; T("1/8T repeterar medan paden hålls", (S.hitMask[0] & 2) !== 0); $$("#padRepeat button")[0].click(); } }
     // autospar: skrivs, läses tillbaka, tas bort (värden genom bryggan; själva utlösningen är avstängd i självtestet)
     { await nat("project.autosave", { json: "{\"x\":1}", path: "/tmp/p.seq4", name: "P" }); const a = await nat("project.autosave.read"); T("autospar läses tillbaka", a && a.ok && a.json === "{\"x\":1}" && a.name === "P", JSON.stringify(a));
       await nat("project.autosave.clear"); const b = await nat("project.autosave.read"); T("autospar borttaget", b && !b.ok); }
