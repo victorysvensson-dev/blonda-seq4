@@ -140,8 +140,12 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #grid.roll #gridRader, #grid.roll #gridRuta { display: none; }
 #grid.roll #rollRader { display: grid; grid-template-rows: repeat(25, 1fr); border-right: 1px solid var(--line); padding-top: 16px; box-sizing: border-box; }
 #grid.roll #rollRuta { display: block; position: relative; min-width: 0; touch-action: none; }
-#rollRader span { display: flex; align-items: center; padding-left: 8px; font-size: 8px; letter-spacing: .08em; color: var(--mute); border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
-#rollRader span.c { color: var(--ink); } #rollRader span.sv { background: var(--svag); }
+/* pianot vid sidan: vita och svarta tangenter, C-raderna märkta */
+#rollRader span { display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; font-size: 7.5px; letter-spacing: .06em; color: var(--mute); border-bottom: 1px solid var(--line); background: var(--ink); color: var(--bg); margin-left: 40px; }
+#rollRader span.sv { background: var(--bg); color: var(--mute); margin-left: 40px; margin-right: 30%; border-right: 1px solid var(--line); }
+#rollRader span.c { font-weight: 600; }
+#rollRader span.nu { background: var(--a); color: var(--a-ink); }
+.rnot.nu { background: var(--ink); }
 .ry { position: absolute; left: 0; right: 0; top: 16px; bottom: 0; display: grid; grid-template-rows: repeat(25, 1fr); }
 .rr { position: relative; display: grid; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .rr.sv { background: var(--svag); }
@@ -166,7 +170,19 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #lane.mod .lc.bas i { opacity: .35; } #lane.mod .lc.bas i::after { background: transparent; border: 1px solid var(--ink); width: 6px; height: 6px; left: -2px; top: -3px; }
 #lane.mod .lc.ljus i, #lane.mod .lc.ljus i::after { background: var(--a); }
 /* ARRANGE under pads och rutnät: scenmatrisen (grupper × scener, mönsternummer i cellerna) och låtens delar som block i en tidslinje */
-#arr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; overflow: hidden; }
+#arr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 34px minmax(0, 1fr); min-height: 0; overflow: hidden; }
+#arrFlik { grid-column: 1 / -1; border-bottom: 1px solid var(--line); }
+#arr.mix #arrScen, #arr.mix #arrSong { display: none; }
+#arr.mix #mix { grid-column: 1 / -1; min-height: 0; overflow: auto; border-bottom: 0; }
+#arr.mix .strip { padding: 14px 8px 16px; gap: 8px; } #arr.mix .strip .mt { height: 120px; width: 6px; } #arr.mix .strip .ratt svg { width: 34px; height: 34px; } #arr.mix .strip .ratt .rn { display: block; } #arr.mix .strip .n { font-size: 11px; } #arr.mix .strip .ms button { width: 18px; height: 18px; border-radius: 9px; font-size: 8px; }
+/* FULL: sequencern över hela mittytan (pads och nedre ytan göms, raderna växer) */
+#mitt.full { grid-template-rows: 34px auto auto minmax(0, 1fr) 0; }
+#mitt.full #arbete { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; overflow: hidden; }
+#mitt.full #pads, #mitt.full #arr { display: none; }
+#mitt.full #grid { grid-template-rows: minmax(0, 1fr) 64px; }
+#fullKn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+body { touch-action: manipulation; }
+#sida { overflow-x: hidden; }
 #arrScen { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 #arrSong { display: flex; flex-direction: column; min-height: 0; }
 #arrMat { display: grid; grid-auto-rows: 22px; overflow: auto; min-height: 0; }
@@ -349,3 +365,4 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
   #patRad .lt, #padRad .lt { display: none; }
   main { grid-template-columns: minmax(0, 1fr); }
 }
+#gSynth { flex-wrap: wrap; height: auto; }   /* sex synthar får inte plats på en rad i panelen */

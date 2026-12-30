@@ -2,7 +2,7 @@
 <html lang="en" data-tema="mork">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>BLONDA SEQ.4</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -35,7 +35,7 @@
       <div id="grupper"></div>
       <div id="patRad">
         <span class="lt">PATTERN</span><span class="seg" id="patVal"></span>
-        <span class="lt">VIEW</span><span class="seg" id="vy"><button data-v="grid" class="on">GRID</button><button data-v="roll">ROLL</button></span>
+        <span class="lt">VIEW</span><span class="seg" id="vy"><button data-v="grid" class="on">GRID</button><button data-v="roll">ROLL</button></span><button class="kn" id="fullKn" title="Sequencer across the whole view">FULL</button>
         <span class="lt">BARS</span><span class="seg" id="bars"><button data-b="1">1</button><button data-b="2">2</button><button data-b="4">4</button><button data-b="8">8</button></span>
         <span class="lt smal">BAR</span><span class="seg smal" id="taktVal"></span><button class="kn" id="patClear">CLEAR</button><button class="kn" id="patCopy">COPY</button><button class="kn" id="patPaste">PASTE</button>
         <span class="fj"></span>
@@ -52,6 +52,7 @@
         <div id="grid"><div id="gridRader"></div><div id="gridRuta"></div><div id="rollRader"></div><div id="rollRuta"></div><div id="laneNamn"><select id="laneVal" class="kn"></select><span class="lt" id="lanePad"></span><button id="laneClear" class="kn" title="Remove this modulation lane">CLEAR</button></div><div id="lane"></div></div>
       </div>
       <div id="arr">
+        <div id="arrFlik" class="rub"><span class="seg" id="arrVal"><button data-v="arr" class="on">ARRANGE</button><button data-v="mix">MIXER</button></span></div>
         <div id="arrScen"><div class="rub"><span>SCENES</span><span class="lt">pattern per group · click = next</span></div><div id="arrMat"></div></div>
         <div id="arrSong"><div class="rub"><span>SONG</span><span class="lt" id="arrInfo"></span></div><div id="arrTid"></div></div>
       </div>
@@ -77,7 +78,7 @@
       </div>
       <div id="grpRattar" class="rattar"></div>
       <div class="rub"><span>MIXER</span><span class="lt">A–H</span></div>
-      <div id="mix"></div>
+      <div id="mixerHem"><div id="mix"></div></div>
       <div class="rub"><span>FX</span><span><select id="fxAdd" aria-label="Add effect"><option value="">+ ADD</option></select></span></div>
       <div id="fxRack"></div>
       <div class="rub"><span>MASTER</span><span><button class="kn vx" id="limOn">LIMITER</button></span></div>

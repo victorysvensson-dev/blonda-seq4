@@ -139,6 +139,10 @@
         p.start = 0.25; p.end = 0.75; const sid1 = p.sid; $('#editRad [data-op="truncate"]').click(); for (let i = 0; i < 60 && p.sid === sid1; i++) await sov(100);
         const w2 = await nat("sample.wave", { id: p.sid, n: 8 }); T("TRUNCATE ger halva längden", p.sid !== sid1 && w2.ok && Math.abs(w2.dur / w1.dur - 0.5) < 0.05 && p.start === 0 && p.end === 1, w2.dur + " / " + w1.dur);
         await nat("own.remove", { id: p.sid }); await nat("own.remove", { id: sid1 }); p.sid = sid0; p.start = 0; p.end = 1; await E.pad(S.g, pi, sid0); await window.__laddaLib(); } }
+    // FULL, nedre ytans flikar (ARRANGE/MIXER) och piano rollens spelhuvud
+    if ($("#arr").offsetParent) { $("#fullKn").click(); T("FULL döljer padsen", $("#mitt").classList.contains("full") && !$("#pads").offsetParent); $("#fullKn").click(); T("FULL av igen", !!$("#pads").offsetParent);
+      $$("#arrVal button")[1].click(); T("MIXER i nedre ytan", $("#arr").classList.contains("mix") && $("#arr #mix")); $$("#arrVal button")[0].click(); T("mixern tillbaka i panelen", !!$("#mixerHem #mix")); }
+    { $$("#vy button")[1].click(); window.__ritaAllt(); T("pianot vid sidan", $$("#rollRader span").length === 25 && $$("#rollRader span.sv").length === 10); T("rollens spelhuvud har bredd", parseFloat($("#rollRuta .gh").style.width) > 0); $$("#vy button")[0].click(); }
     // autospar: skrivs, läses tillbaka, tas bort (värden genom bryggan; själva utlösningen är avstängd i självtestet)
     { await nat("project.autosave", { json: "{\"x\":1}", path: "/tmp/p.seq4", name: "P" }); const a = await nat("project.autosave.read"); T("autospar läses tillbaka", a && a.ok && a.json === "{\"x\":1}" && a.name === "P", JSON.stringify(a));
       await nat("project.autosave.clear"); const b = await nat("project.autosave.read"); T("autospar borttaget", b && !b.ok); }

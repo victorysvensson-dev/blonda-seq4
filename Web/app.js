@@ -324,11 +324,14 @@
       const yta = el("div", "ry"); for (let i = 0; i < 25; i++) { const semi = 12 - i, midi = g.synth ? g.root + S.pad + semi : semi, rr = el("div", "rr" + (g.synth && [1, 3, 6, 8, 10].includes(((midi % 12) + 12) % 12) ? " sv" : "")); rr.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`; for (let st = 0; st < n; st++) { const gg = off + st, c = el("div", "rc" + (gg % 16 === 0 ? " takt" : gg % 4 === 0 ? " fj" : "")); c.dataset.r = i; c.dataset.s = st; rr.appendChild(c); } yta.appendChild(rr); rollDom.celler.push(rr); }
       R.appendChild(yta);
       const lin = el("div", "gl"); lin.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`; for (let st = 0; st < n; st++) { const gg = off + st; lin.appendChild(el("span", gg % 16 === 0 ? "takt" : gg % 4 === 0 ? "fj" : "", gg % 4 === 0 ? (Math.floor(gg / 16) + 1) + "." + (Math.floor(gg / 4) % 4 + 1) : "")); } R.appendChild(lin);
-      rollDom.huvud = el("div", "gh"); R.appendChild(rollDom.huvud);
+      rollDom.huvud = el("div", "gh"); rollDom.huvud.style.width = (100 / n) + "%"; R.appendChild(rollDom.huvud);
     }
     $$("#rollRuta .rnot").forEach((x) => x.remove());
     for (let st = 0; st < n; st++) { const gg = off + st, v = row[gg]; if (!v) continue; const semi = klamp(v[2] | 0, -12, 12), i = 12 - semi, len = Math.max(1, v[5] | 0); const b = el("div", "rnot" + (S.steg && S.steg.r === S.pad && S.steg.s === gg ? " sel" : "")); b.style.left = (st * 100 / n) + "%"; b.style.width = (Math.min(len, n - st) * 100 / n) + "%"; b.style.setProperty("--s", (v[0] / 127).toFixed(2)); b.dataset.s = gg; b.appendChild(el("div", "h")); rollDom.celler[i].appendChild(b); }
     const kol = S.playing ? Math.floor(S.phase) % (pt.bars * 16) - off : -1; rollDom.huvud.style.display = kol < 0 || kol >= n ? "none" : "block"; rollDom.huvud.style.left = (kol * 100 / n) + "%";
+    // noten som spelar just nu lyser, och dess tangent i pianot
+    const spel = kol >= 0 ? row[off + kol] : null; $$("#rollRuta .rnot.nu").forEach((x) => x.classList.remove("nu")); $$("#rollRader span.nu").forEach((x) => x.classList.remove("nu"));
+    if (spel) { const i = 12 - klamp(spel[2] | 0, -12, 12); const b = rollDom.celler[i] && rollDom.celler[i].querySelector(`.rnot[data-s="${off + kol}"]`); if (b) b.classList.add("nu"); if (Rr.children[i]) Rr.children[i].classList.add("nu"); }
   }
   { const R = $("#rollRuta"); let d = null;
     const pos = (e) => { const r = R.getBoundingClientRect(), n = rollDom.n || 16; return { s: klamp(Math.floor((e.clientX - r.left) / r.width * n), 0, n - 1), i: klamp(Math.floor((e.clientY - r.top - 16) / ((r.height - 16) / 25)), 0, 24), cw: r.width / n, rh: (r.height - 16) / 25 }; };
@@ -339,6 +342,8 @@
       if (d.hand) { const l = klamp(d.l0 + Math.round(dx / d.cw), 1, 128); if (l !== (d.st[5] | 0)) { d.st[5] = l; E.stepLen(S.g, S.pad, GR().cur, d.gg, l); ritaRoll(); ritaSteg(); } return; }
       const semi = klamp(d.n0 - Math.round(dy / d.rh), -12, 12); if (semi !== (d.st[2] | 0)) { d.st[2] = semi; E.stepNote(S.g, S.pad, GR().cur, d.gg, semi); ritaRoll(); ritaGrid(); ritaSteg(); } };
     R.onpointerup = R.onpointercancel = (e) => { if (!d || d.pid !== e.pointerId) return; const dd = d; d = null; if (dd.moved || dd.ny) changed(true); };
+    $("#fullKn").onclick = () => { S.full = !S.full; $("#fullKn").classList.toggle("on", S.full); $("#mitt").classList.toggle("full", S.full); ritaGrid(); };
+    $("#arrVal").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; $$("#arrVal button").forEach((x) => x.classList.toggle("on", x === b)); const mix = b.dataset.v === "mix", A = $("#arr"), M = $("#mix"); A.classList.toggle("mix", mix); if (mix) A.appendChild(M); else $("#mixerHem").appendChild(M); };
     $("#vy").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; S.vy = b.dataset.v; $$("#vy button").forEach((x) => x.classList.toggle("on", x === b)); $("#grid").classList.toggle("roll", S.vy === "roll"); ritaGrid(); };
   }
   function ritaGrid() {
@@ -687,7 +692,7 @@
     if (e.code === "Space") { e.preventDefault(); spela(!S.playing); return; }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     // genvägar som fungerar överallt (även iPad med tangentbord, där det inte finns någon meny): cmd-S/O/N, piltangenter, Enter, Delete, Esc
-    if (e.metaKey || e.ctrlKey) { const k = e.key.toLowerCase(); if (k === "s") { e.preventDefault(); spara(e.shiftKey); } else if (k === "o") { e.preventDefault(); window.seq4Menu().open(); } else if (k === "n") { e.preventDefault(); nytt(); } return; }
+    if (e.metaKey || e.ctrlKey) { const k = e.key.toLowerCase(); if (k === "s") { e.preventDefault(); spara(e.shiftKey); } else if (k === "o") { e.preventDefault(); window.seq4Menu().open(); } else if (k === "n") { e.preventDefault(); nytt(); } else if (k === "q" && !e.shiftKey) { e.preventDefault(); autospara(); nat("app.quit"); } return; }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); valjPattern(klamp(GR().cur + (e.key === "ArrowRight" ? 1 : -1), 0, PATS - 1)); return; }
     // pil upp/ner i biblioteket (när listan senast klickats): bläddra och lyssna; Enter där = till vald pad. Annars byter pilarna grupp.
     if ((e.key === "ArrowUp" || e.key === "ArrowDown") && S.libFokus) { e.preventDefault(); const rader = $$("#lista .lj"); if (!rader.length) return; let i = rader.findIndex((b) => b.dataset.id === S.sel); i = klamp(i + (e.key === "ArrowDown" ? 1 : -1), 0, rader.length - 1); S.lyssnar = false; rader[i].click(); rader[i].scrollIntoView({ block: "nearest" }); return; }
@@ -744,6 +749,7 @@
   $("#q").oninput = () => { S.q = $("#q").value; ritaLista(); }; $("#typ").onchange = () => { S.typ = $("#typ").value; ritaLista(); };
 
   document.addEventListener("pointerdown", (e) => { S.libFokus = !!e.target.closest("#lib"); }, true);
+  document.addEventListener("gesturestart", (e) => e.preventDefault());   // iPad: ingen zoom av hela sidan (vågformen har egen nyp)
   document.addEventListener("dragover", (e) => e.preventDefault()); document.addEventListener("drop", (e) => e.preventDefault());
   function ritaAllt() { ritaTitel(); ritaGrupper(); ritaPads(); ritaPatRad(); ritaSong(); ritaRader(); ritaGrid(); ritaPanel(); ritaSteg(); ritaArr(); ratBpm.rita(); ratSwing.rita(); $("#bpmTxt").textContent = S.P.bpm.toFixed(0); }
   window.__S = S; window.__E = E; window.__laddaLib = laddaLib; window.__tilldela = tilldela; window.__chop = chop; window.__toJson = () => toJson(S.P); window.__ritaAllt = ritaAllt;

@@ -242,6 +242,11 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
             }
         case "prefs.get": reply(["value": UserDefaults.standard.string(forKey: "p." + str("key")) ?? ""], nil)
         case "prefs.set": UserDefaults.standard.set(str("value"), forKey: "p." + str("key")); reply(nil, nil)
+        case "app.quit":   // cmd-Q från sidan (WKWebView kan svälja tangentekvivalenten innan menyn ser den)
+            reply(["ok": true], nil)
+            #if os(macOS)
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+            #endif
         case "report": onReport?(str("json")); reply(nil, nil)
         case "log": NSLog("SEQ4 page: %@", str("text")); reply(nil, nil)
         default: reply(nil, "unknown command " + cmd)

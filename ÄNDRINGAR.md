@@ -35,3 +35,4 @@ tangenter ZXCV/ASDF/QWER/1234, MIDI in (toner 36–51), projekt (.seq4) spara/ö
 2026-12-30 · 0.16.2 · Självtestet för sample-editorn körs på pad 2 och jämför baklänges mot rättvänt.
 2026-12-30 · 0.16.3 · Självtestet kontrollerar att motorns pads speglar sidans (oberoende av testordningen).
 2026-12-30 · 0.16.4 · Självtestet hoppar över fältet under rutnätet i kompakt läge (iPhone), där det inte visas.
+2026-12-30 · 0.17.0 · cmd-Q avslutar (sidan skickar app.quit, ljudet stoppas inte synkront vid avslut). FULL: sequencern över hela mittytan. Nedre ytan har flikar ARRANGE / MIXER (mixern i stort format). Piano rollen har piano vid sidan, spelhuvud och lysande not/tangent när den spelar. Ingen sidzoom på iPad (nyp bara i vågformen). Panelen rullar inte i sidled.

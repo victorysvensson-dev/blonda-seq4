@@ -21,7 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
     func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply {
         // sidan får spara projektet själv innan vi stänger
-        page.host.js("window.seq4Quit&&seq4Quit()"); page.host.audio.stop(); return .terminateNow
+        // ljudet stoppas inte här: AVAudioEngine.stop kan vänta på ljudtråden och hänga avslutet – processen tar med sig ljudet ändå
+        page.host.js("window.seq4Quit&&seq4Quit()"); return .terminateNow
     }
     func application(_ a: NSApplication, open urls: [URL]) { for u in urls where u.pathExtension == "seq4" { page.host.open(file: u) } }
 
