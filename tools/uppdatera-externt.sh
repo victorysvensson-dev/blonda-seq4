@@ -5,7 +5,7 @@
 set -e
 S="$1"; M="$2"; R="$(cd "$(dirname "$0")/.." && pwd)"
 [ -d "$S/Core/include/blonda" ] && [ -d "$M/core" ] || { echo "ge sökvägarna till blonda-seq-app och blonda-master"; exit 1; }
-cp "$S"/Core/include/blonda/dsp.hpp "$S"/Core/include/blonda/bfx.hpp "$S"/Core/include/blonda/json.hpp "$S"/Core/include/blonda/audiofile.hpp "$S"/Core/include/blonda/flac.hpp "$R/External/seq3-core/include/blonda/"
+cp "$S"/Core/include/blonda/dsp.hpp "$S"/Core/include/blonda/glitch.hpp "$S"/Core/include/blonda/bfx.hpp "$S"/Core/include/blonda/json.hpp "$S"/Core/include/blonda/audiofile.hpp "$S"/Core/include/blonda/flac.hpp "$R/External/seq3-core/include/blonda/"
 cp "$S"/Core/src/bfx.cpp "$R/External/seq3-core/src/"
 echo "blonda-seq-app $(git -C "$S" rev-parse --abbrev-ref HEAD) $(git -C "$S" rev-parse HEAD) $(date -u +%F)" > "$R/External/seq3-core/VERSION"
 cp "$M"/core/filter.h "$M"/core/matare.h "$M"/core/pluggar.h "$R/External/blonda-master/core/"

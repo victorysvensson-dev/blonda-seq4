@@ -2,6 +2,8 @@
 #include "blonda/seq4.hpp"
 #include "pluggar.h"   // BLONDA MASTER: TAK (limiter) och mätarna
 #include "bris/bris.h"   // BLONDA motor: BRIS (synthpads) och systrarna med samma röstfördelning
+#include "blonda/dsp.hpp"
+#include "blonda/glitch.hpp"   // SEQ.3:s BLONDA GLITCH på mastern (stutter, roll, reverse, stop, half, crush, gate)
 #include "one/one.h"
 #include "orgel/orgel.h"
 #include "stav/stav.h"
@@ -138,6 +140,7 @@ json::Value toJson(const Project& p) {
     o.at("scenes") = sc;
     Value song = Value::array(); for (int i = 0; i < p.songLen; ++i) { Value e = Value::object(); e.at("scene") = Value::number(p.song[i].scene); e.at("bars") = Value::number(p.song[i].bars); song.arr.push_back(e); }
     o.at("song") = song; o.at("songOn").type = Value::Bool; o.at("songOn").b = p.songOn;
+    { Value gs = Value::object(); gs.at("on").type = Value::Bool; gs.at("on").b = p.gseqOn; Value bl = Value::array(); for (int i = 0; i < p.gseqLen; ++i) { Value b = Value::object(); b.at("s") = Value::number(p.gseq[i].s); b.at("fx") = Value::number(p.gseq[i].fx); b.at("len") = Value::number(p.gseq[i].len); b.at("slice") = Value::number(p.gseq[i].slice); bl.arr.push_back(b); } gs.at("blocks") = bl; o.at("glitch") = gs; }
     Value mc = Value::array(); static const char* mcId[3] = {"ton", "tryck", "bredd"};
     for (int i = 0; i < 3; ++i) { Value c = Value::object(); c.at("id") = Value::string_(mcId[i]); c.at("on").type = Value::Bool; c.at("on").b = p.mchain[i].on; Value pa = Value::array(); const auto& d = master::pluggDef(i + 1); for (int k = 0; k < d.antal; ++k) pa.arr.push_back(Value::number(p.mchain[i].p[k])); c.at("p") = pa; mc.arr.push_back(c); }
     o.at("mchain") = mc;
@@ -194,6 +197,7 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
     if (p.scenes.empty()) p.scenes.push_back(Scene{"Scene 1", {}});
     p.songLen = 0; for (size_t i = 0; i < v["song"].size() && i < (size_t)kSongMax; ++i) { p.song[p.songLen].scene = std::max(0, (int)v["song"][i]["scene"].numOr(0)); p.song[p.songLen].bars = std::max(1, std::min(64, (int)v["song"][i]["bars"].numOr(4))); ++p.songLen; }
     p.songOn = v["songOn"].type == json::Value::Bool ? v["songOn"].b : false;
+    { const json::Value& gs = v["glitch"]; p.gseqOn = gs["on"].type == json::Value::Bool ? gs["on"].b : false; p.gseqLen = 0; for (size_t i = 0; i < gs["blocks"].size() && p.gseqLen < 32; ++i) { const json::Value& b = gs["blocks"][i]; Project::GlitchBlock g; g.s = std::max(0, std::min(15, (int)b["s"].numOr(0))); g.fx = std::max(1, std::min(7, (int)b["fx"].numOr(1))); g.len = clampf((float)b["len"].numOr(1), .25f, 16); g.slice = clampf((float)b["slice"].numOr(.25), .0625f, 4); p.gseq[p.gseqLen++] = g; } }
     for (int i = 0; i < 3 && i < (int)v["mchain"].size(); ++i) { const json::Value& c = v["mchain"][i]; p.mchain[i].on = c["on"].type == json::Value::Bool ? c["on"].b : false; const auto& d = master::pluggDef(i + 1); for (int k = 0; k < d.antal && k < (int)c["p"].size(); ++k) p.mchain[i].p[k] = std::min(d.p[k].max, std::max(d.p[k].min, c["p"][k].numOr(d.p[k].std))); }
     const json::Value& m = v["master"];
     p.master = rackFromJson(m["rack"]); p.masterLevel = clampf((float)m["level"].numOr(1), 0, 2);
@@ -260,6 +264,8 @@ struct Engine::Impl {
     // buffertar
     float gb[kGroups][2][kBlock], mb[2][kBlock]; double dl[kBlock], dr[kBlock];
     master::Tak tak; master::Matare mat; double takP[3] = {0, -1, 100};
+    // LIVE FX på mastern: glitch (SEQ.3:s), och ett filter (−1..1: lågpass sveper ner … högpass sveper upp) före MASTER-kedjan
+    blonda::Glitch glitch; blonda::SvfLP flt[2]; float fltPos = 0, fltNu = 0; std::atomic<int> gxMask{0};
     master::Ton ton; master::Tryck tryck; master::Bredd bredd;
     // mätare
     std::atomic<float> peak[kGroups + 3];   // grupper, master L, R, sann topp
@@ -271,7 +277,7 @@ struct Engine::Impl {
     explicit Impl(Engine* e) : self(e) { for (int i = 0; i < kGroups; ++i) { pendPat[i] = -1; gLevel[i] = 1; gPanL[i] = gPanR[i] = .7071f; peak[i] = 0; hits[i] = 0; } for (int i = kGroups; i < kGroups + 3; ++i) peak[i] = 0; }
 
     void prepare(double sr) {
-        tak.forbered(sr); mat.forbered(sr); ton.forbered(sr); tryck.forbered(sr); bredd.forbered(sr);
+        tak.forbered(sr); mat.forbered(sr); ton.forbered(sr); tryck.forbered(sr); bredd.forbered(sr); glitch.prepare(sr); flt[0].reset(); flt[1].reset();
         for (auto& v : voices) v.on = false;
     }
 
@@ -412,6 +418,8 @@ struct Engine::Impl {
         case Cmd::ModSet: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.p >= 0 && c.p < kPads) { const int l = c.k / kMaxSteps, s = c.k % kMaxSteps; if (l >= 0 && l < kModLanes && s >= 0) g->pat[c.i].mod[c.p][l].v[s] = c.v < 0 ? 255 : (uint8_t)std::lround(clampf(c.v, 0, 1) * 254); } break;
         case Cmd::RowLen: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.p >= 0 && c.p < kPads) g->pat[c.i].rowLen[c.p] = (uint8_t)clampf(c.v, 0, 128); break;
         case Cmd::ScTrig: scTrig[kGroups + 1] = now; break;
+        case Cmd::GxHold: { const double stepFrames = proj ? self->sampleRate() * 60.0 / proj->bpm / 4.0 : 6000; const int slice = (int)std::max(32.0, c.v * stepFrames); glitch.holdSet(c.g, c.p, now, slice, (float)(c.at / 1000.0), slice, c.i); break; }
+        case Cmd::GxFilter: fltPos = clampf(c.v, -1, 1); break;
         case Cmd::StepNudge: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns && c.k >= 0 && c.k < kMaxSteps && c.p >= 0 && c.p < kPads) g->pat[c.i].st[c.p][c.k].nudge = (int8_t)clampf(c.v, -50, 50); break;
         case Cmd::ClearPattern: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) { for (int p = 0; p < kPads; ++p) for (int s = 0; s < kMaxSteps; ++s) g->pat[c.i].st[p][s] = Step(); } break;
         case Cmd::PatternBars: if (Group* g = G(c.g)) if (c.i >= 0 && c.i < kPatterns) g->pat[c.i].bars = std::min(kMaxBars, std::max(1, (int)c.v)); break;
@@ -479,7 +487,8 @@ struct Engine::Impl {
         const long long sf = songFrame + tak.latens();
         const double p0 = phaseBase + sf / stepFrames, p1 = phaseBase + (sf + n) / stepFrames;
         // taktslag ett: byten
-        for (long long k = (long long)std::ceil(p0); k < (long long)std::ceil(p1); ++k) if (k % 4 == 0) scTrig[kGroups] = now + (long long)std::llround((k - phaseBase) * stepFrames) - sf + songFrame + tak.latens();   // tempo-källan: varje taktslag
+        if (proj->gseqOn) for (long long k = (long long)std::ceil(p0); k < (long long)std::ceil(p1); ++k) for (int b = 0; b < proj->gseqLen; ++b) if (proj->gseq[b].s == (int)(k % 16)) { const long long f = now + (long long)std::llround((k - phaseBase) * stepFrames) - sf; glitch.queue(proj->gseq[b].fx, f, (long long)std::llround(proj->gseq[b].len * stepFrames), (int)std::max(32.0, proj->gseq[b].slice * stepFrames)); }
+        for (long long k = (long long)std::ceil(p0); k < (long long)std::ceil(p1); ++k) if (k % 4 == 0) scTrig[kGroups] = now + (long long)std::llround((k - phaseBase) * stepFrames) - sf;   // tempo-källan: varje taktslag
         for (long long k = (long long)std::ceil(p0); k < (long long)std::ceil(p1); ++k) if (k % kStepsPerBar == 0) {
             if (k > 0) songBar();
             if (pendScene >= 0) applyScene();
@@ -577,6 +586,10 @@ struct Engine::Impl {
                 float cur = peak[gi].load(std::memory_order_relaxed); if (pk > cur) peak[gi].store(pk, std::memory_order_relaxed);
             }
             if (racks[kGroups] && racks[kGroups]->n) racks[kGroups]->process(mb[0], mb[1], m);
+            glitch.process(mb[0], mb[1], m, t0); gxMask.store(glitch.activeMask(), std::memory_order_relaxed);
+            // live-filtret: position −1..0 = lågpass från 20 kHz ner till 200 Hz, 0..1 = högpass från 20 Hz upp till 2 kHz (som SEQ.3:s xy)
+            if (fltPos != 0 || fltNu != 0) { for (int i = 0; i < m; ++i) { fltNu += (fltPos - fltNu) * .0015f; const float f = fltNu; if (f < -.005f) { const float fc = 200.f * std::pow(100.f, 1.f + f); flt[0].set(fc, .9f, (float)self->sampleRate()); flt[1].set(fc, .9f, (float)self->sampleRate()); mb[0][i] = flt[0].process(mb[0][i]); mb[1][i] = flt[1].process(mb[1][i]); }
+                else if (f > .005f) { const float fc = 20.f * std::pow(100.f, f * 1.15f); flt[0].set(fc, .9f, (float)self->sampleRate()); flt[1].set(fc, .9f, (float)self->sampleRate()); mb[0][i] -= flt[0].process(mb[0][i]); mb[1][i] -= flt[1].process(mb[1][i]); } else { flt[0].reset(); flt[1].reset(); } } }
             for (int i = 0; i < m; ++i) { dl[i] = mb[0][i] * mLevel; dr[i] = mb[1][i] * mLevel; }
             if (proj) { if (proj->mchain[0].on) ton.kor(dl, dr, m, proj->mchain[0].p); if (proj->mchain[1].on) tryck.kor(dl, dr, m, proj->mchain[1].p); if (proj->mchain[2].on) bredd.kor(dl, dr, m, proj->mchain[2].p); }
             tak.kor(dl, dr, m, takP, proj ? proj->limiter : true);
@@ -652,7 +665,7 @@ void Engine::collect() {
 void Engine::meters(float out[kMeters], uint32_t padHits[kGroups]) {
     for (int i = 0; i < kGroups + 3; ++i) out[i] = m_->peak[i].exchange(0.f, std::memory_order_relaxed);
     out[11] = m_->lufsS.load(std::memory_order_relaxed); out[12] = m_->lufsM.load(std::memory_order_relaxed);
-    out[16] = (float)m_->songOut.load(std::memory_order_relaxed); out[17] = (float)m_->sceneOut.load(std::memory_order_relaxed);
+    out[16] = (float)m_->songOut.load(std::memory_order_relaxed); out[17] = (float)m_->sceneOut.load(std::memory_order_relaxed); out[18] = (float)m_->gxMask.load(std::memory_order_relaxed);
     out[13] = m_->playOut.load(std::memory_order_relaxed) ? 1.f : 0.f; out[14] = m_->phaseOut.load(std::memory_order_relaxed); out[15] = m_->bpmOut.load(std::memory_order_relaxed);
     if (padHits) for (int i = 0; i < kGroups; ++i) padHits[i] = m_->hits[i].exchange(0u, std::memory_order_relaxed);
 }

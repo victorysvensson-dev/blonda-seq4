@@ -184,7 +184,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         case "engine.events":
             var ev = [Float](repeating: 0, count: 6 * 64); let n = bs4_events(e, &ev, 64); reply(["n": n, "ev": Array(ev.prefix(Int(n) * 6))], nil)
         case "engine.meters":
-            var m = [Float](repeating: 0, count: 18), h = [UInt32](repeating: 0, count: 8)
+            var m = [Float](repeating: 0, count: 19), h = [UInt32](repeating: 0, count: 8)
             bs4_meters(e, &m, &h); reply(["m": m, "h": h, "t": bs4_time(e)], nil)
         case "project.open":
             page?.openFile(types: ["seq4", "json"]) { [weak self] u in

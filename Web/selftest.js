@@ -172,6 +172,14 @@
       const jj = JSON.parse(window.__toJson()); T("sidechain i JSON", jj.groups[1].sc.src === 0 && jj.master.scMaster === 0);
       const ej = await nat("engine.json"); if (ej && ej.json) { const pj = JSON.parse(ej.json); T("sidechain i motorn", pj.groups[1].sc && pj.groups[1].sc.src === 0 && pj.master.scMaster === 0, JSON.stringify(pj.groups[1].sc) + " " + pj.master.scMaster); }
       S.P.g[1].sc = { src: -2, amt: 0, att: 0.01, rel: 0.25 }; E.groupParam(1, 7, -2); E.groupParam(1, 8, 0); S.P.scMaster = -1; E.master(6, -1); window.__ritaAllt(); }
+    // LIVE FX: GATE hålls → motorns mask visar gate och mastern blir periodiskt tyst; sekvensblock sparas och når motorn; filterratten
+    if ($("#arr").offsetParent) { $$("#arrVal button")[3].click(); await sov(100); T("LIVE-fliken: sju pads", $$("#livePads button").length === 8 && $$("#gseq .r").length === 7);
+      $("#play").click(); await sov(300); window.__gx.ner(7); await sov(500); let gm = (await meters())[18] | 0; T("GATE hålls: masken visar gate", (gm & 128) !== 0, gm); window.__gx.upp(7); await sov(300); gm = (await meters())[18] | 0; T("GATE släppt", (gm & 128) === 0, gm);
+      const r = $$("#gseq .r")[0], rc = r.getBoundingClientRect(); r.dispatchEvent(new PointerEvent("pointerdown", { clientX: rc.left + rc.width * 2.5 / 16, clientY: rc.top + rc.height / 2, pointerId: 61, bubbles: true })); r.dispatchEvent(new PointerEvent("pointermove", { clientX: rc.left + rc.width * 5.5 / 16, clientY: rc.top + rc.height / 2, pointerId: 61, bubbles: true })); r.dispatchEvent(new PointerEvent("pointerup", { clientX: rc.left + rc.width * 5.5 / 16, clientY: rc.top + rc.height / 2, pointerId: 61, bubbles: true })); await sov(300);
+      T("sekvensblock STUTTER steg 3–6", S.P.glitch.blocks.length === 1 && S.P.glitch.blocks[0].s === 2 && S.P.glitch.blocks[0].len === 4 && S.P.glitch.blocks[0].fx === 1, JSON.stringify(S.P.glitch.blocks));
+      $("#gseqOn").click(); await sov(300); T("sekvensen på", S.P.glitch.on && JSON.parse(window.__toJson()).glitch.on); $("#play").click(); await sov(400);
+      const ej = await nat("engine.json"); if (ej && ej.json) { const pj = JSON.parse(ej.json); T("glitch-sekvensen i motorn", pj.glitch && pj.glitch.on && pj.glitch.blocks.length === 1 && pj.glitch.blocks[0].fx === 1, JSON.stringify(pj.glitch)); }
+      $("#gseqClr").click(); $("#gseqOn").click(); await sov(200); $$("#arrVal button")[0].click(); }
     // autospar: skrivs, läses tillbaka, tas bort (värden genom bryggan; själva utlösningen är avstängd i självtestet)
     { await nat("project.autosave", { json: "{\"x\":1}", path: "/tmp/p.seq4", name: "P" }); const a = await nat("project.autosave.read"); T("autospar läses tillbaka", a && a.ok && a.json === "{\"x\":1}" && a.name === "P", JSON.stringify(a));
       await nat("project.autosave.clear"); const b = await nat("project.autosave.read"); T("autospar borttaget", b && !b.ok); }

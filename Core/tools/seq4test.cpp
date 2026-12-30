@@ -63,7 +63,7 @@ int main() {
         const float v100 = .5f * ((100.f / 127) * (100.f / 127) * .85f + .15f);
         CHECK(std::fabs(peak(L, LAT + (long long)(STEP * 4), LAT + (long long)(STEP * 4) + 10) - (1.f + v100)) < .02f, "nivå på steg 4: %.3f", peak(L, LAT + (long long)(STEP * 4), LAT + (long long)(STEP * 4) + 10));
         CHECK(finite(L) && finite(R), "finite");
-        float m[18]; uint32_t h[8]; bs4_meters(e, m, h);
+        float m[19]; uint32_t h[8]; bs4_meters(e, m, h);
         CHECK(m[13] == 1.f, "spelar"); CHECK(std::fabs(m[14] - (32.f - LAT / (float)STEP)) < 1e-3f, "fasen 32 steg minus fördröjningen (det som hörs): %f", m[14]); CHECK(h[0] == 3u, "pad-slag mask %u", h[0]); CHECK(m[8] > .9f, "master topp %f", m[8]);
         bs4_destroy(e);
     }
@@ -146,7 +146,7 @@ int main() {
         bs4_cmd(e, 10, 1, 0, 0, GkSolo, 0, 0); bs4_cmd(e, 14, 0, 0, 0, MkLevel, .25f, 0); hit(4800); CHECK(std::fabs(rms(L, 2000, 4800) / ref - .25f) < .03f, "master .25: %f", rms(L, 2000, 4800) / ref);
         bs4_cmd(e, 14, 0, 0, 0, MkLevel, 2, 0); bs4_cmd(e, 14, 0, 0, 0, MkLimiter, 1, 0); bs4_cmd(e, 14, 0, 0, 0, MkCeiling, -1, 0); bs4_cmd(e, 9, 0, 2, 0, PkLevel, 2, 0); hit(SR);
         CHECK(peak(L, 4800, 48000) <= std::pow(10.f, -1.f / 20) + .01f && peak(L, 4800, 48000) > .5f, "limitern håller −1 dBTP: %f", peak(L, 4800, 48000));
-        float m[18]; bs4_meters(e, m, nullptr); CHECK(m[11] > -30 && m[11] < 0, "LUFS kort %f", m[11]);
+        float m[19]; bs4_meters(e, m, nullptr); CHECK(m[11] > -30 && m[11] < 0, "LUFS kort %f", m[11]);
         bs4_destroy(e);
     }
     // ---- 7. fx-rack: en effekt ändrar ljudet, uppdaterade rattar utan nya objekt, master-rack
@@ -265,7 +265,7 @@ int main() {
         CHECK(rms(L, (long long)(STEP * 4), (long long)(STEP * 7)) < rms(L, 500, (long long)STEP) * .5f, "gate 1 steg: tystare efter release: %f mot %f", rms(L, (long long)(STEP * 4), (long long)(STEP * 7)), rms(L, 500, (long long)STEP));
         CHECK(rms(L, (long long)(STEP * 8) + 500, (long long)(STEP * 9)) > .01f, "tonen på steg 8 (pad 8 = root + 7) låter");
         CHECK(finite(L) && finite(R), "finite");
-        float m[18]; uint32_t h[8]; bs4_meters(e, m, h); CHECK((h[0] & 0x81) == 0x81, "pad-slag från synthen: %u", h[0]);
+        float m[19]; uint32_t h[8]; bs4_meters(e, m, h); CHECK((h[0] & 0x81) == 0x81, "pad-slag från synthen: %u", h[0]);
         bs4_cmd(e, 1, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)SR);
         // live-ton: hålls tills release
         bs4_cmd(e, 4, 0, 3, 0, 0, 1, 0); play(e, L, R, (long long)(SR * .8)); const float held = rms(L, 30000, 38000);
@@ -353,6 +353,25 @@ int main() {
           bs4_engine* e = make(j4); bs4_cmd(e, 9, 1, 0, 0, PkMode, 1, 0); bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 8)); const float fore = rms(L, (long long)(STEP * 7), (long long)(STEP * 8));
           bs4_cmd(e, 31, 0, 0, 0, 0, 1, 0); play(e, L, R, 2048); const float ducked = rms(L, 300, 1300); CHECK(ducked < fore * .45f && fore > .01f, "extern trigg (MIDI) duckar: %f mot %f", ducked, fore); bs4_destroy(e); }
         { bs4_engine* e = make(js); play(e, L, R, 256); char* o = bs4_project_json(e); json::Value v; CHECK(o && json::parse(o, v) && v["groups"][1]["sc"]["src"].numOr(9) == 0 && std::fabs(v["groups"][1]["sc"]["amt"].numOr(0) - 0.8) < 1e-6, "sidechain i JSON"); bs4_free(o); bs4_destroy(e); }
+    }
+    // ---- 10h. LIVE FX: GATE hållen (skiva 1 steg) gör ljudet periodiskt tyst (halva steget); glitch-sekvensen med STOP på steg 8 ger tystnad i slutet av blocket;
+    //      filtret −1 (lågpass 200 Hz) dämpar tonen 440 Hz tydligt; mätare 18 = aktiv mask
+    {
+        bs4_engine* e = make(basic(padJson("t").c_str())); bs4_cmd(e, 17, 0, 0, 0, 0, 0, 0); bs4_cmd(e, 9, 0, 2, 0, PkMode, 1, 0);
+        bs4_cmd(e, 6, 0, 2, 0, 0, 1, 0); bs4_cmd(e, 27, 0, 2, 0, 0, 16, 0);   // ton hela takten
+        bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 4));
+        bs4_cmd(e, 32, 0, 128, 0, 0, 1, 0); play(e, L, R, (long long)(STEP * 4));   // GATE som lager, skiva 1 steg → halva steget tyst
+        { float m[19]; bs4_meters(e, m, nullptr); CHECK(((int)m[18] & 128) != 0, "glitch-masken visar GATE: %d", (int)m[18]); }
+        { const long long h = (long long)(STEP / 2); const float a = rms(L, LAT + h / 4, LAT + h * 3 / 4), b = rms(L, LAT + h + h / 4, LAT + h + h * 3 / 4); CHECK((a < b * .1f || b < a * .1f) && std::max(a, b) > .01f, "gate: ena halvan tyst (%f / %f)", a, b); }
+        bs4_cmd(e, 32, 0, 0, 0, 0, 1, 0); play(e, L, R, (long long)(STEP * 4)); { float m[19]; bs4_meters(e, m, nullptr); CHECK((int)m[18] == 0, "släppt: masken tom"); }
+        bs4_cmd(e, 33, 0, 0, 0, 0, -1, 0); play(e, L, R, (long long)(STEP * 8)); const float lp = rms(L, (long long)(STEP * 6), (long long)(STEP * 8)); bs4_cmd(e, 33, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 8)); const float ren = rms(L, (long long)(STEP * 6), (long long)(STEP * 8));
+        CHECK(lp < ren * .5f && ren > .01f, "lågpass −1 dämpar 440 Hz: %f mot %f", lp, ren);
+        bs4_destroy(e);
+        std::string js = basic(padJson("t").c_str(), "", ",\"glitch\":{\"on\":true,\"blocks\":[{\"s\":8,\"fx\":7,\"len\":4,\"slice\":1}]}");
+        bs4_engine* e2 = make(js); bs4_cmd(e2, 17, 0, 0, 0, 0, 0, 0); bs4_cmd(e2, 9, 0, 2, 0, PkMode, 1, 0); bs4_cmd(e2, 6, 0, 2, 0, 0, 1, 0); bs4_cmd(e2, 27, 0, 2, 0, 0, 16, 0);
+        bs4_cmd(e2, 0, 0, 0, 0, 0, 0, 0); play(e2, L, R, (long long)(STEP * 16));
+        const long long h = (long long)(STEP / 2), s9 = LAT + (long long)(STEP * 9); const float a = rms(L, s9 + h / 4, s9 + h * 3 / 4), b = rms(L, s9 + h + h / 4, s9 + h + h * 3 / 4), fore = rms(L, LAT + (long long)(STEP * 6), LAT + (long long)(STEP * 7)); CHECK((a < b * .1f || b < a * .1f) && fore > .01f, "sekvensens GATE på steg 8–12: %f / %f (före %f)", a, b, fore);
+        char* o = bs4_project_json(e2); json::Value v; CHECK(o && json::parse(o, v) && v["glitch"]["on"].b && v["glitch"]["blocks"][0]["fx"].numOr(0) == 7, "glitch-sekvensen i JSON"); bs4_free(o); bs4_destroy(e2);
     }
     // ---- 12b. systrarna ur blonda-motor: ONE, ORGEL, STAV, KÖR, SLÖJA har fabriksljud och låter på en grupp; okänt id = samples
     for (const char* id : {"one", "orgel", "stav", "kor", "sloja"}) {

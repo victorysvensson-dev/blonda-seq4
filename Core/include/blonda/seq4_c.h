@@ -46,7 +46,7 @@ char* bs4_fx_defaults(void);
 int bs4_cmd(bs4_engine*, int type, int g, int p, int i, int k, float v, double at);
 
 /// mätarna (16 värden, se seq4.hpp) och pad-slag per grupp (8 bitmaskar); nollar topparna
-void bs4_meters(bs4_engine*, float* out18, uint32_t* hits8);   /* 18 värden: toppar, LUFS, spelar, fas, bpm, låtens del, scen */
+void bs4_meters(bs4_engine*, float* out19, uint32_t* hits8);   /* 19 värden: toppar, LUFS, spelar, fas, bpm, låtens del, scen, glitch-mask */
 double bs4_time(bs4_engine*);
 /// inspelade steg sedan förra anropet: ger antalet; varje händelse = 5 tal [grupp, pad, mönster, steg, anslag] i out (plats för max × 5)
 int bs4_events(bs4_engine*, float* out, int max);
