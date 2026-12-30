@@ -129,7 +129,7 @@
       L.dispatchEvent(new PointerEvent("pointerdown", { clientX: lx, clientY: lr.top + 4 + (lr.height - 8) * 0.25, pointerId: 14, bubbles: true })); L.dispatchEvent(new PointerEvent("pointerup", { clientX: lx, clientY: lr.top + 4, pointerId: 14, bubbles: true })); await sov(50);
       const ln = (pt.mod[4] || [])[0]; T("modulationsfält skapat med värde", ln && ln.k === 2 && ln.v[0] > 0.7 && ln.v[0] < 0.8, JSON.stringify(ln && { k: ln.k, v0: ln.v[0] }));
       const jj = JSON.parse(window.__toJson()); T("modulation i JSON", jj.groups[0].patterns[0].mod && jj.groups[0].patterns[0].mod["4"][0].k === 2 && jj.groups[0].patterns[0].mod["4"][0].v[0][0] === 0);
-      const ej = await nat("engine.json"); if (ej && ej.json) { const m = JSON.parse(ej.json).groups[0].patterns[0].mod; T("modulationen i motorn", m && m["4"] && m["4"][0].k === 2 && m["4"][0].v.length === 1, JSON.stringify(m)); }
+      await sov(200); const ej = await nat("engine.json"); if (ej && ej.json) { const m = JSON.parse(ej.json).groups[0].patterns[0].mod; T("modulationen i motorn", m && m["4"] && m["4"][0].k === 2 && m["4"][0].v.length === 1, JSON.stringify(m)); }
       $("#laneClear").click(); await sov(50); T("CLEAR tar bort fältet", !(pt.mod[4] || []).length); V.value = "vel"; V.dispatchEvent(new Event("change")); }
     // sample-editorn: REVERSE ger ett nytt eget ljud på paden vars toppar är de gamla baklänges; TRUNCATE med utsnitt 25–75 % ger ungefär halva längden
     { const GR = () => S.P.g[S.g]; S.g = 0; const pi = GR().pads[1].sid ? 1 : GR().pads.findIndex((p) => p.sid); if (pi >= 0) { S.pad = pi; window.__ritaAllt(); const p = GR().pads[pi], sid0 = p.sid;
@@ -157,7 +157,7 @@
       if (rc.width >= 16) { const x = rc.right - 3, y = rc.top + rc.height / 2; ruta.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerId: 31, bubbles: true })); ruta.dispatchEvent(new PointerEvent("pointermove", { clientX: x + rc.width * 2, clientY: y, pointerId: 31, bubbles: true })); ruta.dispatchEvent(new PointerEvent("pointerup", { clientX: x + rc.width * 2, clientY: y, pointerId: 31, bubbles: true })); await sov(50);
         T("blockets handtag ger längd 3", pt.g[7][0] && pt.g[7][0][5] === 3, JSON.stringify(pt.g[7][0])); T("blocket ritas över tre celler", cel.classList.contains("lang")); }
       pt.g[7][0] = 0; const pi = GR().pads.findIndex((p) => p.sid); if (pi >= 0) { await window.__chopSteg(pi, null); T("CHOP till steg: 16 steg på paden", PT().g[pi].slice(0, 16).every(Boolean) && PT().mod[pi].length === 2 && PT().mod[pi][0].k === 10 && PT().mod[pi][1].v[3] === 0.25, JSON.stringify(PT().mod[pi].map((l) => l.k)));
-        const ej = await nat("engine.json"); if (ej && ej.json) { const m = JSON.parse(ej.json).groups[0].patterns[0].mod; T("skivorna i motorn", m && m[String(pi)] && m[String(pi)].length === 2 && m[String(pi)][0].v.length === 16, JSON.stringify(m && m[String(pi)] && m[String(pi)].map((l) => l.v.length))); }
+        await sov(200); const ej = await nat("engine.json"); if (ej && ej.json) { const m = JSON.parse(ej.json).groups[0].patterns[0].mod; T("skivorna i motorn", m && m[String(pi)] && m[String(pi)].length === 2 && m[String(pi)][0].v.length === 16, JSON.stringify(m && m[String(pi)] && m[String(pi)].map((l) => l.v.length))); }
         for (let s = 0; s < 16; s++) PT().g[pi][s] = 0; PT().mod[pi] = []; E.modKey(0, pi, 0, 0, 0); E.modKey(0, pi, 0, 1, 0); GR().pads[pi].mode = 0; E.padParam(0, pi, 6, 0); S.lane = "vel"; }
       window.__sattFarg(true); T("färger på", document.documentElement.classList.contains("farg") && getComputedStyle($$("#pads .pad")[0], "::before").width !== "auto"); window.__sattFarg(false); T("färger av", !document.documentElement.classList.contains("farg")); window.__ritaAllt(); }
     // note repeat per pad: pad 2 med 1/8T håller → motorn repeterar (fler träffar på gruppen än ett slag), släpp stoppar
@@ -170,7 +170,7 @@
       T("AMOUNT via ratten", S.P.g[1].sc.amt > 0.75 && S.P.g[1].sc.amt < 0.85, S.P.g[1].sc.amt);
       S.g = 0; window.__ritaAllt(); $("#scMaster").click(); await sov(50); T("SC MASTER = A", S.P.scMaster === 0 && $("#scMaster").classList.contains("on"));
       const jj = JSON.parse(window.__toJson()); T("sidechain i JSON", jj.groups[1].sc.src === 0 && jj.master.scMaster === 0);
-      const ej = await nat("engine.json"); if (ej && ej.json) { const pj = JSON.parse(ej.json); T("sidechain i motorn", pj.groups[1].sc && pj.groups[1].sc.src === 0 && pj.master.scMaster === 0, JSON.stringify(pj.groups[1].sc) + " " + pj.master.scMaster); }
+      await sov(200); const ej = await nat("engine.json"); if (ej && ej.json) { const pj = JSON.parse(ej.json); T("sidechain i motorn", pj.groups[1].sc && pj.groups[1].sc.src === 0 && pj.master.scMaster === 0, JSON.stringify(pj.groups[1].sc) + " " + pj.master.scMaster); }
       S.P.g[1].sc = { src: -2, amt: 0, att: 0.01, rel: 0.25 }; E.groupParam(1, 7, -2); E.groupParam(1, 8, 0); S.P.scMaster = -1; E.master(6, -1); window.__ritaAllt(); }
     // SAMPLER: två zoner på pad 4 ur biblioteket, SPLIT VEL, AUTO KEYS, filter LP + amp ENV – sidan, projektet och motorn stämmer överens
     { S.pad = 3; window.__ritaAllt(); const s0 = S.lib.sounds[0], s1 = S.lib.sounds[1]; await window.__zonLagg(s0); await window.__zonLagg(s1); const p = S.P.g[S.g].pads[3];
@@ -179,7 +179,7 @@
       T("SPLIT VEL + AUTO KEYS", p.zones[0].lo === 1 && p.zones[0].hi === 63 && p.zones[1].lo === 64 && p.zones[1].hi === 127 && p.zones[0].keyHi === 65 && p.zones[1].keyLo === 66, JSON.stringify(p.zones.map((z) => [z.lo, z.hi, z.keyLo, z.keyHi])));
       $$("#fType button")[1].click(); $("#ampOn").click(); await sov(100); T("filter- och amp-rattar", $$("#fRattar .ratt").length === 8 && $$("#ampRattar .ratt").length === 5);
       const pj = JSON.parse(window.__toJson()).groups[S.g].pads[3]; T("zoner och samp i projektet", pj.zones.length === 2 && pj.zones[1].root === 72 && pj.samp.fType === 1 && pj.samp.ampOn === true);
-      const ej = await nat("engine.json"); if (ej && ej.json) { const m = JSON.parse(ej.json).groups[S.g].pads[3]; T("motorn speglar zoner och samp", m.zones && m.zones.length === 2 && m.zones[1].root === 72 && m.samp && m.samp.fType === 1 && m.samp.ampOn === true, JSON.stringify(m.samp)); }
+      await sov(200); const ej = await nat("engine.json"); if (ej && ej.json) { const m = JSON.parse(ej.json).groups[S.g].pads[3]; T("motorn speglar zoner och samp", m.zones && m.zones.length === 2 && m.zones[1].root === 72 && m.samp && m.samp.fType === 1 && m.samp.ampOn === true, JSON.stringify(m.samp)); }
       S.hitMask.fill(0); S.peaks.fill(0); E.hit(S.g, 3, 1); await sov(300); T("padden med zoner låter (meter > 0)", S.peaks[S.g] > 0.001 && (S.hitMask[S.g] & 8) !== 0, S.peaks[S.g] + " " + S.hitMask[S.g]);
       $("#zonClear").click(); $$("#fType button")[0].click(); $("#ampOn").click(); await sov(200); T("CLEAR tar bort zonerna", p.zones.length === 0 && $$("#zoner .zon").length === 0); S.pad = 0; window.__ritaAllt(); }
     // LIVE FX: GATE hålls → motorns mask visar gate och mastern blir periodiskt tyst; sekvensblock sparas och når motorn; filterratten
@@ -188,13 +188,13 @@
       const r = $$("#gseq .r")[0], rc = r.getBoundingClientRect(); r.dispatchEvent(new PointerEvent("pointerdown", { clientX: rc.left + rc.width * 2.5 / 16, clientY: rc.top + rc.height / 2, pointerId: 61, bubbles: true })); r.dispatchEvent(new PointerEvent("pointermove", { clientX: rc.left + rc.width * 5.5 / 16, clientY: rc.top + rc.height / 2, pointerId: 61, bubbles: true })); r.dispatchEvent(new PointerEvent("pointerup", { clientX: rc.left + rc.width * 5.5 / 16, clientY: rc.top + rc.height / 2, pointerId: 61, bubbles: true })); await sov(300);
       T("sekvensblock STUTTER steg 3–6", S.P.glitch.blocks.length === 1 && S.P.glitch.blocks[0].s === 2 && S.P.glitch.blocks[0].len === 4 && S.P.glitch.blocks[0].fx === 1, JSON.stringify(S.P.glitch.blocks));
       $("#gseqOn").click(); await sov(300); T("sekvensen på", S.P.glitch.on && JSON.parse(window.__toJson()).glitch.on); $("#play").click(); await sov(400);
-      const ej = await nat("engine.json"); if (ej && ej.json) { const pj = JSON.parse(ej.json); T("glitch-sekvensen i motorn", pj.glitch && pj.glitch.on && pj.glitch.blocks.length === 1 && pj.glitch.blocks[0].fx === 1, JSON.stringify(pj.glitch)); }
+      await sov(200); const ej = await nat("engine.json"); if (ej && ej.json) { const pj = JSON.parse(ej.json); T("glitch-sekvensen i motorn", pj.glitch && pj.glitch.on && pj.glitch.blocks.length === 1 && pj.glitch.blocks[0].fx === 1, JSON.stringify(pj.glitch)); }
       $("#gseqClr").click(); $("#gseqOn").click(); await sov(200); $$("#arrVal button")[0].click(); }
     // autospar: skrivs, läses tillbaka, tas bort (värden genom bryggan; själva utlösningen är avstängd i självtestet)
     { await nat("project.autosave", { json: "{\"x\":1}", path: "/tmp/p.seq4", name: "P" }); const a = await nat("project.autosave.read"); T("autospar läses tillbaka", a && a.ok && a.json === "{\"x\":1}" && a.name === "P", JSON.stringify(a));
       await nat("project.autosave.clear"); const b = await nat("project.autosave.read"); T("autospar borttaget", b && !b.ok); }
     $("#play").click(); await sov(300); m = await meters(); T("stop", m[13] < 0.5);
-    { const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads speglar sidans", pj && pj.groups[0].pads.every((p, i) => p.sid === (S.P.g[0].pads[i].sid || "")) && pj.groups[0].pads.some((p) => p.sid), pj && JSON.stringify(pj.groups[0].pads.map((p) => p.sid)));
+    { await sov(200); const ej = await nat("engine.json"); let pj = null; try { pj = JSON.parse(ej.json); } catch (e) {} T("motorns pads speglar sidans", pj && pj.groups[0].pads.every((p, i) => p.sid === (S.P.g[0].pads[i].sid || "")) && pj.groups[0].pads.some((p) => p.sid), pj && JSON.stringify(pj.groups[0].pads.map((p) => p.sid)));
       T("motorn har det inspelade steget", pj && pj.groups[0].patterns.some((pt) => pt.steps["3"] && pt.steps["3"].length >= 1), pj && JSON.stringify(pj.groups[0].patterns.map((pt) => pt.steps["3"] || []))); }
     // ---- spara, öppna, rendering
     S.P.name = "seq4 selftest"; const json = window.__toJson(); const path = (S.lib.root.replace(/\/[^/]*$/, "")) + "/seq4 selftest.seq4";
