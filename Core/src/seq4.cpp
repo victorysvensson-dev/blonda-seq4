@@ -113,6 +113,10 @@ json::Value toJson(const Project& p) {
             po.at("level") = Value::number(d.level); po.at("pan") = Value::number(d.pan); po.at("tune") = Value::number(d.tune); po.at("decay") = Value::number(d.decay);
             po.at("attack") = Value::number(d.attack); po.at("tone") = Value::number(d.tone); po.at("mode") = Value::number(d.mode); po.at("choke") = Value::number(d.choke);
             po.at("cut").type = Value::Bool; po.at("cut").b = d.cut; po.at("mute").type = Value::Bool; po.at("mute").b = d.mute; po.at("start") = Value::number(d.start); po.at("end") = Value::number(d.end);
+            if (!d.zones.empty()) { Value zs; zs.type = Value::Array; for (const Zone& z : d.zones) { Value zo; zo.type = Value::Object; zo.at("sid") = Value::string_(z.sid); zo.at("lo") = Value::number(z.lo); zo.at("hi") = Value::number(z.hi); zo.at("root") = Value::number(z.root); zo.at("keyLo") = Value::number(z.keyLo); zo.at("keyHi") = Value::number(z.keyHi); zo.at("level") = Value::number(z.level); zo.at("tune") = Value::number(z.tune); zs.arr.push_back(zo); } po.at("zones") = zs; }
+            { Value sm; sm.type = Value::Object; sm.at("ampOn").type = Value::Bool; sm.at("ampOn").b = d.ampOn; sm.at("ampA") = Value::number(d.ampA); sm.at("ampD") = Value::number(d.ampD); sm.at("ampS") = Value::number(d.ampS); sm.at("ampR") = Value::number(d.ampR);
+              sm.at("fType") = Value::number(d.fType); sm.at("fCut") = Value::number(d.fCut); sm.at("fRes") = Value::number(d.fRes); sm.at("fEnv") = Value::number(d.fEnv); sm.at("fA") = Value::number(d.fA); sm.at("fD") = Value::number(d.fD); sm.at("fS") = Value::number(d.fS); sm.at("fR") = Value::number(d.fR);
+              sm.at("lfoShape") = Value::number(d.lfoShape); sm.at("lfoRate") = Value::number(d.lfoRate); sm.at("lfoPitch") = Value::number(d.lfoPitch); sm.at("lfoFilt") = Value::number(d.lfoFilt); sm.at("lfoAmp") = Value::number(d.lfoAmp); sm.at("velAmp") = Value::number(d.velAmp); sm.at("velFilt") = Value::number(d.velFilt); po.at("samp") = sm; }
             pads.arr.push_back(po);
         }
         go.at("pads") = pads;
@@ -170,6 +174,11 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
             d.mode = std::min(2, std::max(0, (int)po["mode"].numOr(0))); d.choke = std::min(4, std::max(0, (int)po["choke"].numOr(0)));
             d.cut = po["cut"].type == json::Value::Bool ? po["cut"].b : true; d.mute = po["mute"].numOr(0) > 0;
             d.start = clampf((float)po["start"].numOr(0), 0, 1); d.end = clampf((float)po["end"].numOr(1), 0, 1);
+            d.zones.clear(); const json::Value& zs = po["zones"]; if (zs.type == json::Value::Array) for (const json::Value& zo : zs.arr) { if (zo.type != json::Value::Object || d.zones.size() >= 32) continue; Zone z; z.sid = zo["sid"].strOr(""); z.lo = std::min(127, std::max(1, (int)zo["lo"].numOr(1))); z.hi = std::min(127, std::max(1, (int)zo["hi"].numOr(127))); z.root = std::min(127, std::max(0, (int)zo["root"].numOr(60))); z.keyLo = std::min(127, std::max(0, (int)zo["keyLo"].numOr(0))); z.keyHi = std::min(127, std::max(0, (int)zo["keyHi"].numOr(127))); z.level = clampf((float)zo["level"].numOr(1), 0, 2); z.tune = clampf((float)zo["tune"].numOr(0), -24, 24);
+                if (!z.sid.empty() && sample) { auto sp = sample(z.sid); if (sp) { z.s = sp.get(); p.keep.push_back(sp); } } d.zones.push_back(z); }
+            const json::Value& sm = po["samp"]; if (sm.type == json::Value::Object) { d.ampOn = sm["ampOn"].type == json::Value::Bool ? sm["ampOn"].b : sm["ampOn"].numOr(0) > 0; d.ampA = clampf((float)sm["ampA"].numOr(0), 0, 10); d.ampD = clampf((float)sm["ampD"].numOr(.2), 0, 10); d.ampS = clampf((float)sm["ampS"].numOr(1), 0, 1); d.ampR = clampf((float)sm["ampR"].numOr(.1), 0, 10);
+                d.fType = std::min(3, std::max(0, (int)sm["fType"].numOr(0))); d.fCut = clampf((float)sm["fCut"].numOr(1), 0, 1); d.fRes = clampf((float)sm["fRes"].numOr(0), 0, 1); d.fEnv = clampf((float)sm["fEnv"].numOr(0), -1, 1); d.fA = clampf((float)sm["fA"].numOr(0), 0, 10); d.fD = clampf((float)sm["fD"].numOr(.2), 0, 10); d.fS = clampf((float)sm["fS"].numOr(0), 0, 1); d.fR = clampf((float)sm["fR"].numOr(.1), 0, 10);
+                d.lfoShape = std::min(4, std::max(0, (int)sm["lfoShape"].numOr(0))); d.lfoRate = clampf((float)sm["lfoRate"].numOr(2), .05f, 20); d.lfoPitch = clampf((float)sm["lfoPitch"].numOr(0), 0, 12); d.lfoFilt = clampf((float)sm["lfoFilt"].numOr(0), -1, 1); d.lfoAmp = clampf((float)sm["lfoAmp"].numOr(0), 0, 1); d.velAmp = clampf((float)sm["velAmp"].numOr(.85), 0, 1); d.velFilt = clampf((float)sm["velFilt"].numOr(0), 0, 1); }
             d.s = nullptr;
             if (!d.sid.empty() && sample) { auto sp = sample(d.sid); if (sp) { d.s = sp.get(); p.keep.push_back(sp); } }
         }
@@ -206,6 +215,16 @@ bool fromJson(const json::Value& v, Project& p, const std::function<std::shared_
 }
 
 // ------------------------------------------------------------------------------------------------ motorn
+// Tillståndsvariabelt filter (Cytomic/Zavalishin som SvfLP i dsp.hpp) med LP, HP och BP ur samma kärna.
+struct Svf3 {
+    float ic1 = 0, ic2 = 0, g = 0, k = 1, a1 = 0, a2 = 0, a3 = 0;
+    inline void set(float fc, float q, float sr) { fc = clampf(fc, 10.f, sr * .45f); g = std::tan(kPi * fc / sr); k = 1.f / q; a1 = 1.f / (1.f + g * (g + k)); a2 = g * a1; a3 = g * a2; }
+    inline float process(float v0, int type) {
+        const float v3 = v0 - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = 2.f * v1 - ic1; ic2 = 2.f * v2 - ic2;
+        return type == 1 ? v2 : type == 2 ? v0 - k * v1 - v2 : v1;
+    }
+};
 struct Voice {
     bool on = false;
     const SampleData* s = nullptr;
@@ -221,6 +240,13 @@ struct Voice {
     long long frame = 0;                  // frames spelade (för attacken)
     long long offIn = -1;                 // frames tills HOLD/LOOP-rösten släpps (notlängd per steg), −1 = aldrig
     int delay = 0;                        // frames kvar tills ljudet börjar (slaget ligger senare i blocket)
+    // sampler: amp-kuvert, filter med kuvert, LFO (räknas var 16:e frame utom amp-kuvertet)
+    bool samp = false, ampOn = false;
+    float aEnv = 0, aA = 0, aD = 0, aS = 1, aR = 0; int aStage = 0;      // koefficienter (andel per frame mot målet), 0 attack 1 decay 2 sustain 3 release
+    float fEnvV = 0, fA = 0, fD = 0, fS = 0, fR = 0; int fStage = 0, fType = 0; float fCut = 1, fRes = 0, fEnvAmt = 0, fVel = 0;
+    Svf3 flt[2];
+    int lfoShape = 0; double lfoPh = 0, lfoInc = 0; float lfoPitch = 0, lfoFilt = 0, lfoAmp = 0, shV = 0, lfoV = 0; uint32_t shSeed = 1;
+    double rate0 = 1; float pitchMod = 1, ampMod = 1; int modCnt = 0;
 };
 
 struct ScheduledHit { bool on = false; int g = 0, p = 0; float vel = 1; long long at = 0; };
@@ -305,11 +331,21 @@ struct Engine::Impl {
         if (synth[g]) { scTrig[g] = self->frames_.load(std::memory_order_relaxed) + offset; const double stepFrames = self->sampleRate() * 60.0 / proj->bpm / 4.0; synthNote(g, p, vel, self->frames_.load(std::memory_order_relaxed) + offset, lenFrames > 0 ? lenFrames : (long long)(proj->g[g].gate * stepFrames), semis); return; }
         scTrig[g] = self->frames_.load(std::memory_order_relaxed) + offset;
         const Pad& d = proj->g[g].pads[p];
-        if (!d.s || d.s->frames < 2 || d.mute) return;
+        if (d.mute) return;
+        // zon: anslag 1..127 och tangent (60 + semis); utan passande zon används padens eget ljud
+        const SampleData* smp = d.s; float zLevel = 1, zTune = 0; int zRoot = 60;
+        if (!d.zones.empty()) {
+            const int v127 = (int)std::lround(vel * 126) + 1, key = 60 + semis; const Zone* z = nullptr;
+            for (const Zone& c : d.zones) if (c.s && c.s->frames >= 2 && v127 >= c.lo && v127 <= c.hi && key >= c.keyLo && key <= c.keyHi) { z = &c; break; }
+            if (!z && !smp) for (const Zone& c : d.zones) if (c.s && c.s->frames >= 2 && key >= c.keyLo && key <= c.keyHi) { z = &c; break; }
+            if (!z && !smp) for (const Zone& c : d.zones) if (c.s && c.s->frames >= 2) { z = &c; break; }
+            if (z) { smp = z->s; zLevel = z->level; zTune = z->tune; zRoot = z->root; }
+        }
+        if (!smp || smp->frames < 2) return;
         // modulation per steg: fältens värden ersätter padens parametrar för just det här slaget
-        float level = d.level, pan = d.pan, tune = d.tune, decay = d.decay, attack = d.attack, tone = d.tone, start = d.start, end = d.end;
+        float level = d.level, pan = d.pan, tune = d.tune, decay = d.decay, attack = d.attack, tone = d.tone, start = d.start, end = d.end, fCut = d.fCut, fRes = d.fRes;
         if (mpt && mstep >= 0) for (int l = 0; l < kModLanes; ++l) { const Mod& m = mpt->mod[p][l]; if (m.v[mstep] == 255) continue; const float u = m.v[mstep] / 254.f;
-            switch (m.key) { case PkLevel: level = u * 2; break; case PkPan: pan = u * 2 - 1; break; case PkTune: tune = u * 48 - 24; break; case PkDecay: decay = u; break; case PkAttack: attack = u; break; case PkTone: tone = u * 2 - 1; break; case PkStart: start = u; break; case PkEnd: end = u; break; default: break; } }
+            switch (m.key) { case PkLevel: level = u * 2; break; case PkPan: pan = u * 2 - 1; break; case PkTune: tune = u * 48 - 24; break; case PkDecay: decay = u; break; case PkAttack: attack = u; break; case PkTone: tone = u * 2 - 1; break; case PkFCut: fCut = u; break; case PkFRes: fRes = u; break; case PkStart: start = u; break; case PkEnd: end = u; break; default: break; } }
         // choke och cut
         for (auto& v : voices) if (v.on && v.g == g && !v.killing) {
             if ((d.cut && v.p == p) || (d.choke && v.choke == d.choke && v.p != p)) kill(v, .008);
@@ -319,14 +355,20 @@ struct Engine::Impl {
         if (!v) for (auto& c : voices) if (oldest < 0 || c.age < oldest) { oldest = c.age; v = &c; }
         const double sr = self->sampleRate();
         Voice& x = *v; x = Voice();
-        x.on = true; x.s = d.s; x.g = g; x.p = p; x.choke = d.choke; x.mode = d.mode; x.age = age++;
-        x.rate = std::pow(2.0, (tune + semis) / 12.0) * d.s->rate / sr;
+        x.on = true; x.s = smp; x.g = g; x.p = p; x.choke = d.choke; x.mode = d.mode; x.age = age++;
+        x.rate = std::pow(2.0, (tune + zTune + semis + 60 - zRoot) / 12.0) * smp->rate / sr; x.rate0 = x.rate;
         const bool hela = end <= start + 1e-4f;
-        x.regStart = hela ? 0 : (double)start * d.s->frames; x.regEnd = hela ? d.s->frames : std::min<double>(d.s->frames, (double)end * d.s->frames);
+        x.regStart = hela ? 0 : (double)start * smp->frames; x.regEnd = hela ? smp->frames : std::min<double>(smp->frames, (double)end * smp->frames);
         x.pos = x.regStart; x.delay = offset;   // slaget ligger `offset` frames in i blocket
         x.offIn = (x.mode != 0 && lenFrames > 0) ? lenFrames + offset : -1;
-        x.vel = vel * vel * .85f + .15f;   // anslagskurva: 1 = fullt, 0 hörs ändå
-        x.lv = level * x.vel;
+        x.vel = 1.f - d.velAmp * (1.f - vel * vel);   // anslagskurva: 1 = fullt; velAmp 0.85 (standard) = SEQ.4:s gamla kurva
+        x.lv = level * x.vel * zLevel;
+        // sampler
+        x.ampOn = d.ampOn; x.fType = d.fType; x.samp = d.ampOn || d.fType || d.lfoPitch > 0 || d.lfoFilt != 0 || d.lfoAmp > 0;
+        if (x.ampOn) { x.aA = coefFor(d.ampA, sr, 1.8); x.aD = coefFor(d.ampD, sr); x.aS = d.ampS; x.aR = coefFor(d.ampR, sr); x.aStage = d.ampA <= 0 ? 1 : 0; x.aEnv = d.ampA <= 0 ? 1.f : 0.f; }
+        if (x.fType) { x.fA = coefFor(d.fA, sr, 1.8); x.fD = coefFor(d.fD, sr); x.fS = d.fS; x.fR = coefFor(d.fR, sr); x.fStage = d.fA <= 0 ? 1 : 0; x.fEnvV = d.fA <= 0 ? 1.f : 0.f; x.fCut = fCut; x.fRes = fRes; x.fEnvAmt = d.fEnv; x.fVel = d.velFilt * (vel - 1.f); }
+        x.lfoShape = d.lfoShape; x.lfoInc = (d.lfoPitch > 0 || d.lfoFilt != 0 || d.lfoAmp > 0) ? d.lfoRate / sr : 0; x.lfoPitch = d.lfoPitch; x.lfoFilt = d.lfoFilt; x.lfoAmp = d.lfoAmp; x.shSeed = 0x9E3779B9u ^ (uint32_t)x.age;
+        if (x.samp) sampMod(x);
         const float a = (pan + 1) * .25f * (float)kPiD; x.gl = std::cos(a) * 1.4142f; x.gr = std::sin(a) * 1.4142f;   // mitten = 1, kanten +3 dB
         x.attFrames = attack * attack * 2.0 * sr;
         x.tone = tone; toneCoefs(x);
@@ -337,18 +379,58 @@ struct Engine::Impl {
         }
         hits[g].fetch_or(1u << p, std::memory_order_relaxed);
     }
-    void release(int g, int p) { if (synth[g]) { synthRelease(g, p); return; } for (auto& v : voices) if (v.on && v.g == g && v.p == p && v.mode != 0 && !v.releasing) { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / (self->sampleRate() * .03)); } }
+    void release(int g, int p) { if (synth[g]) { synthRelease(g, p); return; } for (auto& v : voices) if (v.on && v.g == g && v.p == p && v.mode != 0 && !v.releasing) { if (v.ampOn) { if (v.aStage != 3) { v.aStage = 3; v.fStage = 3; } } else { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / (self->sampleRate() * .03)); } } }
+    // sampler-modulation var 16:e frame: LFO (tonhöjd, filter, nivå), filterkoefficienter ur cut + kuvert + anslag + LFO
+    // attack: når 1 (mot 1.2) efter `sec`; decay/release: −35 dB efter `sec` (tidskonstant sec/4)
+    static float coefFor(float sec, double sr, double div = 4.0) { return sec <= 0 ? 1.f : (float)(1.0 - std::exp(-div / (sec * sr))); }
+    void sampMod(Voice& v) {
+        const double sr = self->sampleRate();
+        if (v.lfoInc > 0) {
+            v.lfoPh += v.lfoInc * 16; if (v.lfoPh >= 1) { v.lfoPh -= std::floor(v.lfoPh); v.shSeed = v.shSeed * 1664525u + 1013904223u; v.shV = (float)((v.shSeed >> 8) & 0xffff) / 32768.f - 1.f; }
+            const double ph = v.lfoPh; float o;
+            switch (v.lfoShape) { case 1: o = (float)(ph < .5 ? ph * 4 - 1 : 3 - ph * 4); break; case 2: o = (float)(1 - ph * 2); break; case 3: o = ph < .5 ? 1.f : -1.f; break; case 4: o = v.shV; break; default: o = (float)std::sin(ph * 2 * kPiD); }
+            v.lfoV = o;
+            v.pitchMod = v.lfoPitch > 0 ? (float)std::pow(2.0, v.lfoPitch * o / 12.0) : 1.f;
+            v.rate = v.rate0 * v.pitchMod;
+            v.ampMod = 1.f - v.lfoAmp * (1.f - o) * .5f;
+        }
+        if (v.fType) {
+            const float c = clampf(v.fCut + v.fEnvAmt * v.fEnvV + v.fVel + v.lfoFilt * v.lfoV * .5f, 0.f, 1.f);
+            const float fc = 20.f * std::pow(1000.f, c), q = .707f + v.fRes * v.fRes * 12.f;
+            v.flt[0].set(fc, q, (float)sr); v.flt[1].set(fc, q, (float)sr);
+        }
+    }
     void renderVoice(Voice& v, int n) {
         float* L = gb[v.g][0]; float* R = gb[v.g][1];
         const SampleData* s = v.s; const int fr = s->frames; const float* sl = s->L.data(); const float* srr = s->R.empty() ? sl : s->R.data();
         const double re = v.regEnd > 0 ? v.regEnd : fr;
         for (int i = 0; i < n; ++i) {
             if (v.delay > 0) { --v.delay; if (v.offIn > 0) --v.offIn; continue; }
-            if (v.offIn > 0 && --v.offIn == 0 && !v.releasing && !v.killing) { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / (self->sampleRate() * .03)); }
+            if (v.offIn > 0 && --v.offIn == 0 && !v.releasing && !v.killing) { if (v.ampOn) { v.aStage = 3; v.fStage = 3; } else { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / (self->sampleRate() * .03)); } }
+            if (v.samp && (v.modCnt++ & 15) == 0) sampMod(v);
             if (v.pos >= re) { if (v.mode == 2 && !v.releasing && !v.killing) v.pos -= (re - v.regStart); else { v.on = false; return; } }
             float l = hermiteAt(sl, fr, v.pos), r = hermiteAt(srr, fr, v.pos);
             // envelope
             float e = v.env;
+            if (v.ampOn) {
+                switch (v.aStage) {
+                case 0: v.aEnv += (1.2f - v.aEnv) * v.aA; if (v.aEnv >= 1.f) { v.aEnv = 1.f; v.aStage = 1; } break;
+                case 1: v.aEnv += (v.aS - v.aEnv) * v.aD; if (std::fabs(v.aEnv - v.aS) < 1e-3f) v.aStage = 2; break;
+                case 2: v.aEnv = v.aS; break;
+                default: v.aEnv += (0.f - v.aEnv) * v.aR; if (v.aEnv < 1e-4f) { v.on = false; return; } break;
+                }
+                e *= v.aEnv;
+            }
+            if (v.fType) {
+                switch (v.fStage) {
+                case 0: v.fEnvV += (1.2f - v.fEnvV) * v.fA; if (v.fEnvV >= 1.f) { v.fEnvV = 1.f; v.fStage = 1; } break;
+                case 1: v.fEnvV += (v.fS - v.fEnvV) * v.fD; if (std::fabs(v.fEnvV - v.fS) < 1e-3f) v.fStage = 2; break;
+                case 2: break;
+                default: v.fEnvV += (0.f - v.fEnvV) * v.fR; break;
+                }
+                l = v.flt[0].process(l, v.fType); r = v.flt[1].process(r, v.fType);
+            }
+            e *= v.ampMod;
             if (v.frame < v.attFrames) e *= (float)(v.frame / v.attFrames);
             if (v.endPos > 0 && v.pos >= v.endPos) v.env *= v.relCoef;
             if (v.releasing) v.env *= v.relCoef;
@@ -360,6 +442,7 @@ struct Engine::Impl {
             L[i] += l * g * v.gl; R[i] += r * g * v.gr;
             v.pos += v.rate; ++v.frame;
             if (v.env < 1e-4f) { v.on = false; return; }
+            if (v.ampOn && v.aStage == 3 && v.aEnv < 1e-4f) { v.on = false; return; }
             // slutet på ett ljud utan nedtoning: de sista 64 framen tonas så att det inte knäpper
             if (v.mode != 2 && v.pos > re - 64 * v.rate && v.endPos <= 0 && !v.releasing && !v.killing) { v.releasing = true; v.relCoef = (float)std::exp(-5.0 / 64.0); }
         }
@@ -432,6 +515,11 @@ struct Engine::Impl {
             case PkDecay: d.decay = clampf(c.v, 0, 1); break; case PkAttack: d.attack = clampf(c.v, 0, 1); break; case PkTone: d.tone = clampf(c.v, -1, 1); break;
             case PkMode: d.mode = (int)clampf(c.v, 0, 2); break; case PkChoke: d.choke = (int)clampf(c.v, 0, 4); break; case PkCut: d.cut = c.v > 0; break; case PkMute: d.mute = c.v > 0; break;
             case PkStart: d.start = clampf(c.v, 0, 1); break; case PkEnd: d.end = clampf(c.v, 0, 1); break;
+            case PkAmpOn: d.ampOn = c.v > 0; break; case PkAmpA: d.ampA = clampf(c.v, 0, 10); break; case PkAmpD: d.ampD = clampf(c.v, 0, 10); break; case PkAmpS: d.ampS = clampf(c.v, 0, 1); break; case PkAmpR: d.ampR = clampf(c.v, 0, 10); break;
+            case PkFType: d.fType = (int)clampf(c.v, 0, 3); break; case PkFCut: d.fCut = clampf(c.v, 0, 1); break; case PkFRes: d.fRes = clampf(c.v, 0, 1); break; case PkFEnv: d.fEnv = clampf(c.v, -1, 1); break;
+            case PkFA: d.fA = clampf(c.v, 0, 10); break; case PkFD: d.fD = clampf(c.v, 0, 10); break; case PkFS: d.fS = clampf(c.v, 0, 1); break; case PkFR: d.fR = clampf(c.v, 0, 10); break;
+            case PkLfoRate: d.lfoRate = clampf(c.v, .05f, 20); break; case PkLfoShape: d.lfoShape = (int)clampf(c.v, 0, 4); break; case PkLfoPitch: d.lfoPitch = clampf(c.v, 0, 12); break; case PkLfoFilt: d.lfoFilt = clampf(c.v, -1, 1); break; case PkLfoAmp: d.lfoAmp = clampf(c.v, 0, 1); break;
+            case PkVelAmp: d.velAmp = clampf(c.v, 0, 1); break; case PkVelFilt: d.velFilt = clampf(c.v, 0, 1); break;
             }
             // levande röster följer med (nivå, pan, ton), som i SEQ.3: en ratt ska höras på det som redan låter
             for (auto& v : voices) if (v.on && v.g == c.g && v.p == c.p) {

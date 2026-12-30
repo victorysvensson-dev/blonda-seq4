@@ -36,6 +36,14 @@ constexpr int kModLanes = 3;
 struct Mod { uint8_t key = 0; uint8_t v[kMaxSteps]; Mod() { for (auto& x : v) x = 255; } };
 // rowLen: radens egen längd i steg per pad (0 = mönstrets längd): kortare rad börjar om tidigare (polymeter, som SEQ.3)
 struct Pattern { int bars = 1; Step st[kPads][kMaxSteps]; Mod mod[kPads][kModLanes]; uint8_t rowLen[kPads] = {}; int length() const { return bars * kStepsPerBar; } int rowLength(int p) const { return rowLen[p] > 0 ? std::min<int>(rowLen[p], length()) : length(); } };
+// SAMPLER (TAL Sampler som förebild): en pad kan ha zoner – velocity-lager och multisample. Tom lista = padens eget ljud `s`.
+// Zonen väljs av anslaget (lo..hi, 1..127) och tangenten (keyLo..keyHi, KEYS-läget; 60 = padens grundton); `root` är tangenten där ljudet
+// låter som det är. Padens start/end, tune och nivå gäller ovanpå zonens tune/level.
+struct Zone {
+    std::string sid; const SampleData* s = nullptr;
+    int lo = 1, hi = 127, root = 60, keyLo = 0, keyHi = 127;
+    float level = 1, tune = 0;
+};
 struct Pad {
     const SampleData* s = nullptr;   // ägs av projektets `keep` eller motorns sampelförråd; ljudtråden läser bara pekaren
     std::string name, sid;           // sid = ljudets id i SOUNDS-biblioteket
@@ -45,6 +53,12 @@ struct Pad {
     int choke = 0;     // 0 = ingen, 1–4 = chokegrupp inom gruppen
     bool cut = true;   // nytt slag på samma pad tystar det förra
     bool mute = false;
+    std::vector<Zone> zones;
+    // sampler-modulation (standardvärdena ger exakt samma ljud som utan sampler, så gamla projekt låter likadant)
+    bool ampOn = false; float ampA = 0, ampD = .2f, ampS = 1, ampR = .1f;             // amp-kuvert ADSR: sekunder (0..10) och sustain 0..1
+    int fType = 0; float fCut = 1, fRes = 0, fEnv = 0, fA = 0, fD = .2f, fS = 0, fR = .1f;   // filter 0 off/1 LP/2 HP/3 BP; cut 0..1 = 20 Hz..20 kHz; res 0..1; env −1..1; ADSR
+    int lfoShape = 0; float lfoRate = 2, lfoPitch = 0, lfoFilt = 0, lfoAmp = 0;        // LFO 0 sin/1 tri/2 saw/3 square/4 S&H; Hz 0.05..20; halvtoner 0..12; −1..1; 0..1
+    float velAmp = .85f, velFilt = 0;                                                  // hur mycket anslaget styr nivå (0..1) och filter (0..1)
 };
 struct Group {
     std::string name;
@@ -90,7 +104,8 @@ struct Cmd {
     double at = 0;                   // Hit: motorns tid i frames då slaget ska ske (0 = nu)
     const void* ptr = nullptr;       // PadSample: SampleData* (UI-tråden håller det vid liv, se Engine::keepSample)
 };
-enum PadKey { PkLevel, PkPan, PkTune, PkDecay, PkAttack, PkTone, PkMode, PkChoke, PkCut, PkMute, PkStart, PkEnd };
+enum PadKey { PkLevel, PkPan, PkTune, PkDecay, PkAttack, PkTone, PkMode, PkChoke, PkCut, PkMute, PkStart, PkEnd,
+              PkAmpOn, PkAmpA, PkAmpD, PkAmpS, PkAmpR, PkFType, PkFCut, PkFRes, PkFEnv, PkFA, PkFD, PkFS, PkFR, PkLfoRate, PkLfoShape, PkLfoPitch, PkLfoFilt, PkLfoAmp, PkVelAmp, PkVelFilt };
 enum GroupKey { GkLevel, GkPan, GkMute, GkSolo, GkPreset, GkRoot, GkGate, GkScSrc, GkScAmt, GkScAtt, GkScRel };
 enum MasterKey { MkLevel, MkLimiter, MkCeiling, MkIn, MkChainOn, MkChainParam, MkScMaster };   // MkChainOn: i = plugg (0 tone, 1 glue, 2 width), v; MkChainParam: i = plugg, k = ratt, v
 

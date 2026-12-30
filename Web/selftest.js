@@ -172,6 +172,16 @@
       const jj = JSON.parse(window.__toJson()); T("sidechain i JSON", jj.groups[1].sc.src === 0 && jj.master.scMaster === 0);
       const ej = await nat("engine.json"); if (ej && ej.json) { const pj = JSON.parse(ej.json); T("sidechain i motorn", pj.groups[1].sc && pj.groups[1].sc.src === 0 && pj.master.scMaster === 0, JSON.stringify(pj.groups[1].sc) + " " + pj.master.scMaster); }
       S.P.g[1].sc = { src: -2, amt: 0, att: 0.01, rel: 0.25 }; E.groupParam(1, 7, -2); E.groupParam(1, 8, 0); S.P.scMaster = -1; E.master(6, -1); window.__ritaAllt(); }
+    // SAMPLER: två zoner på pad 4 ur biblioteket, SPLIT VEL, AUTO KEYS, filter LP + amp ENV – sidan, projektet och motorn stämmer överens
+    { S.pad = 3; window.__ritaAllt(); const s0 = S.lib.sounds[0], s1 = S.lib.sounds[1]; await window.__zonLagg(s0); await window.__zonLagg(s1); const p = S.P.g[S.g].pads[3];
+      T("två zoner ritade", $$("#zoner .zon").length === 2 && p.zones.length === 2 && p.sid === s0.id, $$("#zoner .zon").length);
+      p.zones[1].root = 72; $("#zonSplit").click(); await sov(200); $("#zonKeys").click(); await sov(300);
+      T("SPLIT VEL + AUTO KEYS", p.zones[0].lo === 1 && p.zones[0].hi === 63 && p.zones[1].lo === 64 && p.zones[1].hi === 127 && p.zones[0].keyHi === 65 && p.zones[1].keyLo === 66, JSON.stringify(p.zones.map((z) => [z.lo, z.hi, z.keyLo, z.keyHi])));
+      $$("#fType button")[1].click(); $("#ampOn").click(); await sov(100); T("filter- och amp-rattar", $$("#fRattar .ratt").length === 8 && $$("#ampRattar .ratt").length === 5);
+      const pj = JSON.parse(window.__toJson()).groups[S.g].pads[3]; T("zoner och samp i projektet", pj.zones.length === 2 && pj.zones[1].root === 72 && pj.samp.fType === 1 && pj.samp.ampOn === true);
+      const ej = await nat("engine.json"); if (ej && ej.json) { const m = JSON.parse(ej.json).groups[S.g].pads[3]; T("motorn speglar zoner och samp", m.zones && m.zones.length === 2 && m.zones[1].root === 72 && m.samp && m.samp.fType === 1 && m.samp.ampOn === true, JSON.stringify(m.samp)); }
+      S.hitMask.fill(0); S.peaks.fill(0); E.hit(S.g, 3, 1); await sov(300); T("padden med zoner låter (meter > 0)", S.peaks[S.g] > 0.001 && (S.hitMask[S.g] & 8) !== 0, S.peaks[S.g] + " " + S.hitMask[S.g]);
+      $("#zonClear").click(); $$("#fType button")[0].click(); $("#ampOn").click(); await sov(200); T("CLEAR tar bort zonerna", p.zones.length === 0 && $$("#zoner .zon").length === 0); S.pad = 0; window.__ritaAllt(); }
     // LIVE FX: GATE hålls → motorns mask visar gate och mastern blir periodiskt tyst; sekvensblock sparas och når motorn; filterratten
     if ($("#arr").offsetParent) { $$("#arrVal button")[3].click(); await sov(100); T("LIVE-fliken: sju pads", $$("#livePads button").length === 8 && $$("#gseq .r").length === 7);
       $("#play").click(); await sov(300); window.__gx.ner(7); await sov(500); let gm = (await meters())[18] | 0; T("GATE hålls: masken visar gate", (gm & 128) !== 0, gm); window.__gx.upp(7); await sov(300); gm = (await meters())[18] | 0; T("GATE släppt", (gm & 128) === 0, gm);

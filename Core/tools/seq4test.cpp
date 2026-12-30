@@ -384,6 +384,55 @@ int main() {
         bs4_destroy(e);
     }
     { char* pr = bs4_synth_presets("finnsinte"); json::Value pv; CHECK(pr && json::parse(pr, pv) && pv.size() == 0, "okänd synth: inga fabriksljud"); bs4_free(pr); }
+    // ---- 12c. SAMPLER: zoner väljs av anslaget (velocity-lager) och tangenten (multisample, root), amp-kuvert, filter med kuvert, LFO, velocity → nivå
+    {
+        auto zc = [&](long long a, long long b) { int z = 0, st = 0; for (long long i = a; i < b; ++i) { const int ny = L[i] > .02f ? 1 : L[i] < -.02f ? -1 : 0; if (ny && ny != st) { if (st) ++z; st = ny; } } return z; };
+        // zon 1 = 440 Hz (anslag 1..64), zon 2 = 880 Hz (65..127, root 72 = låter 880 på tangent 72, dvs 440 på 60)
+        bs4_engine* e = make(basic(padJson("t", "\"zones\":[{\"sid\":\"t\",\"lo\":1,\"hi\":64},{\"sid\":\"t2\",\"lo\":65,\"hi\":127,\"root\":72}]").c_str()));
+        tone(e, "t2", 880, 2.0); CHECK(bs4_load(e, basic(padJson("t", "\"zones\":[{\"sid\":\"t\",\"lo\":1,\"hi\":64},{\"sid\":\"t2\",\"lo\":65,\"hi\":127,\"root\":72}]").c_str()).c_str()) == 1, "load zoner");
+        auto hit = [&](float vel, int semis, long long n) { bs4_cmd(e, 15, 0, 0, 0, 0, 0, 0); play(e, L, R, 600); bs4_cmd(e, 4, 0, 2, semis, 0, vel, 0); play(e, L, R, n); };
+        hit(.3f, 0, SR); CHECK(std::abs(zc(LAT + 1000, LAT + 1000 + SR / 2) - 440) < 8, "svagt anslag → zon 1 (440 Hz): %d", zc(LAT + 1000, LAT + 1000 + SR / 2));
+        hit(1.f, 0, SR); CHECK(std::abs(zc(LAT + 1000, LAT + 1000 + SR / 2) - 440) < 8, "hårt anslag → zon 2 (880 Hz med root 72 → 440 på tangent 60): %d", zc(LAT + 1000, LAT + 1000 + SR / 2));
+        hit(1.f, 12, SR); CHECK(std::abs(zc(LAT + 1000, LAT + 1000 + SR / 2) - 880) < 12, "tangent 72 → zon 2 oförändrad (880): %d", zc(LAT + 1000, LAT + 1000 + SR / 2));
+        // JSON-rundtur med zoner och samp
+        { char* js = bs4_project_json(e); json::Value v; CHECK(js && json::parse(js, v) && v["groups"][0]["pads"][2]["zones"].size() == 2 && (int)v["groups"][0]["pads"][2]["zones"][1]["root"].numOr(0) == 72 && v["groups"][0]["pads"][2]["samp"]["velAmp"].numOr(0) > .8, "zoner och samp i JSON"); bs4_free(js); }
+        bs4_destroy(e);
+        // velAmp 0: anslaget påverkar inte nivån; amp-kuvert: attack 0.2 s gör starten tyst, release 0.3 s ger svans efter släpp i HOLD
+        e = make(basic(padJson("t", "\"samp\":{\"velAmp\":0}").c_str()));
+        hit(.1f, 0, SR / 2); const float svag = rms(L, LAT + 2000, LAT + 8000); hit(1.f, 0, SR / 2); const float stark = rms(L, LAT + 2000, LAT + 8000);
+        CHECK(std::abs(svag - stark) < .01f && stark > .2f, "velAmp 0: anslag 0.1 och 1 lika starka (%.3f, %.3f)", svag, stark);
+        bs4_destroy(e);
+        e = make(basic(padJson("t", "\"mode\":1,\"samp\":{\"ampOn\":true,\"ampA\":0.2,\"ampD\":0.1,\"ampS\":0.5,\"ampR\":0.3}").c_str()));
+        bs4_cmd(e, 15, 0, 0, 0, 0, 0, 0); play(e, L, R, 600); bs4_cmd(e, 4, 0, 2, 0, 0, 1, 0); play(e, L, R, SR);
+        const float tidigt = rms(L, LAT + 100, LAT + 1000), sen = rms(L, LAT + SR / 2, LAT + SR / 2 + 4000);
+        CHECK(tidigt < sen * .3f, "amp attack 0.2 s: starten (%.3f) tystare än sustain (%.3f)", tidigt, sen);
+        CHECK(std::abs(sen - .5f * .35355f) < .05f, "sustain 0.5 → nivå ≈ 0.177 rms (%.3f)", sen);
+        bs4_cmd(e, 5, 0, 2, 0, 0, 0, 0); play(e, L, R, SR);   // release
+        CHECK(rms(L, 4000, 8000) > .02f && rms(L, 4000, 8000) < sen && rms(L, SR / 2 + 10000, SR / 2 + 14000) < .002f, "release 0.3 s: svans (%.3f) som dör ut (%.4f)", rms(L, 4000, 8000), rms(L, SR / 2 + 10000, SR / 2 + 14000));
+        bs4_destroy(e);
+        // filter: LP med cut 0.3 (≈158 Hz) dämpar 440 Hz kraftigt; HP med samma cut släpper igenom; filterkuvertet (env +0.7, decay 0.3) öppnar först
+        e = make(basic(padJson("t", "\"samp\":{\"fType\":1,\"fCut\":0.3}").c_str()));
+        hit(1.f, 0, SR / 2); const float lp = rms(L, LAT + 4000, LAT + 12000); bs4_destroy(e);
+        e = make(basic(padJson("t", "\"samp\":{\"fType\":2,\"fCut\":0.3}").c_str()));
+        hit(1.f, 0, SR / 2); const float hp = rms(L, LAT + 4000, LAT + 12000); bs4_destroy(e);
+        e = make(basic(padJson("t").c_str())); hit(1.f, 0, SR / 2); const float torr = rms(L, LAT + 4000, LAT + 12000); bs4_destroy(e);
+        CHECK(lp < torr * .25f && hp > torr * .8f, "LP 158 Hz dämpar 440 Hz (%.3f av %.3f), HP släpper igenom (%.3f)", lp, torr, hp);
+        e = make(basic(padJson("t", "\"samp\":{\"fType\":1,\"fCut\":0.3,\"fEnv\":0.7,\"fA\":0,\"fD\":0.3,\"fS\":0}").c_str()));
+        hit(1.f, 0, SR); const float oppet = rms(L, LAT + 1000, LAT + 4000), stangt = rms(L, LAT + SR / 2 + 10000, LAT + SR / 2 + 14000);
+        CHECK(oppet > torr * .7f && stangt < torr * .3f, "filterkuvert: öppet först (%.3f) och stängt efter decay (%.3f), torrt %.3f", oppet, stangt, torr); bs4_destroy(e);
+        // LFO → tonhöjd: 12 halvtoner fyrkant 1 Hz: första halvsekunden 880 Hz, andra 220 Hz
+        e = make(basic(padJson("t", "\"samp\":{\"lfoShape\":3,\"lfoRate\":1,\"lfoPitch\":12}").c_str()));
+        hit(1.f, 0, SR + SR / 2); const int zA = zc(LAT + 1000, LAT + 1000 + SR / 4), zB = zc(LAT + SR / 2 + 1000, LAT + SR / 2 + 1000 + SR / 4);
+        CHECK(std::abs(zA - 440) < 10 && std::abs(zB - 110) < 6, "LFO fyrkant ±12 st: %d (väntat 440 på 0.25 s) och %d (väntat 110)", zA, zB); bs4_destroy(e);
+        // LFO → nivå: tremolo 1 Hz, amp 1: tyst runt 0.5 s, fullt runt 1.0 s
+        e = make(basic(padJson("t", "\"samp\":{\"lfoShape\":3,\"lfoRate\":1,\"lfoAmp\":1}").c_str()));
+        hit(1.f, 0, SR + SR / 2); const float hog = rms(L, LAT + 2000, LAT + 6000), lag = rms(L, LAT + SR / 2 + 2000, LAT + SR / 2 + 6000);
+        CHECK(hog > .3f && lag < .01f, "LFO tremolo: %.3f och %.3f", hog, lag); bs4_destroy(e);
+        // velFilt: svagt anslag stänger filtret mer än hårt
+        e = make(basic(padJson("t", "\"samp\":{\"fType\":1,\"fCut\":0.6,\"velFilt\":1}").c_str()));
+        hit(.2f, 0, SR / 2); const float vs = rms(L, LAT + 4000, LAT + 12000); hit(1.f, 0, SR / 2); const float vh = rms(L, LAT + 4000, LAT + 12000);
+        CHECK(vs < vh * .5f, "velFilt: svagt anslag (%.3f) dovare än hårt (%.3f)", vs, vh); bs4_destroy(e);
+    }
     // ---- 13. MASTER-kedjan: tone (EQ) och width ändrar ljudet, glue sänker toppar
     {
         char* dj = bs4_master_defs(); json::Value dv; CHECK(dj && json::parse(dj, dv) && dv.size() == 3 && dv[0]["id"].strOr("") == "ton" && dv[0]["p"].size() == 15, "master defs"); bs4_free(dj);

@@ -51,7 +51,7 @@ TestFlight när `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` finns som secrets oc
 Grupper × pads (shot/hold/loop, utsnitt start/end med vågform, choke, cut) · mönster 1–8 takter med anslag, nudge, tonhöjd, chans, roll och längd per steg (STEP-raden), piano roll, anslags- och modulationsfält, swing ·
 scener och song-läge · note repeat · REC (pads in i mönstret) · pad-lägen 16 SOUNDS / VELOCITY / KEYS · fx-rack per grupp och
 master (SEQ.3:s bfx) · MASTER-kedjan TONE/GLUE/WIDTH + TAK-limiter · mixer med åtta remsor · sidechain per grupp (grupp, tempo, MIDI, sidechain-master) · synthgrupper (BRIS, ONE, ORGEL, STAV, KÖR, SLÖJA ur blonda-motor) · egna ljud
-(SAMPLE från ingången, IMPORT, släpp fil på pad) · CHOP (lika delar / transienter) · nedre ytan med ARRANGE (scenmatris, låtens delar), stor MIXER (grupper eller en grupps pads), MASTER och LIVE FX (glitch-pads, filter, glitch-sekvens) · sample-editor (truncate, norm, reverse, fade, silence) · förlyssning i biblioteket · rendering till WAV med stems · Mac + iPad/iPhone Duo.
+(SAMPLE från ingången, IMPORT, släpp fil på pad) · CHOP (lika delar / transienter) · nedre ytan med ARRANGE (scenmatris, låtens delar), stor MIXER (grupper eller en grupps pads), MASTER och LIVE FX (glitch-pads, filter, glitch-sekvens) · SAMPLER per pad (zoner = velocity-lager/multisample, amp-ADSR, filter LP/HP/BP med kuvert, LFO, velocity) · sample-editor (truncate, norm, reverse, fade, silence) · förlyssning i biblioteket · rendering till WAV med stems · Mac + iPad/iPhone Duo.
 
 ## Kommande
 AUv3-hosting som egen kanaltyp · fler Duo-anpassningar (ytterskärmen).

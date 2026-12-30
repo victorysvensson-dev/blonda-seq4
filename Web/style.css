@@ -201,6 +201,20 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 .strip.stor .ms { display: flex; gap: 4px; justify-content: center; } .strip.stor .ms button { width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 10px; font-size: 8px; color: var(--mute); display: grid; place-items: center; }
 .strip.stor .ms button.m.on { background: var(--ink); color: var(--bg); border-color: var(--ink); } .strip.stor .ms button.s.on { background: var(--a); color: var(--a-ink); border-color: var(--a); }
 /* LIVE FX (SEQ.3:s glitch, mer): sju pads att hålla, skiva, filter, och glitch-sekvensen (en takt som loopar) */
+/* SAMPLER: zoner (velocity-lager / multisample) */
+#zoner:empty { display: none; }
+#zoner .zon { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: 18px 14px; align-items: center; column-gap: 6px; row-gap: 3px; padding: 4px 8px; border-bottom: 1px solid var(--line); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+#zoner .zv { grid-column: 1 / -1; }
+#zoner .zon.on { background: var(--svag); }
+#zoner .zon.mal { outline: 1px solid var(--a); outline-offset: -1px; }
+#zoner .zn { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: default; }
+#zoner .zn small { color: var(--mute); margin-left: 6px; letter-spacing: .04em; }
+#zoner .zv { position: relative; height: 14px; background: var(--yta); border: 1px solid var(--line); cursor: ew-resize; touch-action: none; }
+#zoner .zv b { position: absolute; top: 0; bottom: 0; background: var(--a); opacity: .85; }
+#zoner .zv b::before, #zoner .zv b::after { content: ""; position: absolute; top: 0; bottom: 0; width: 3px; background: var(--bg); }
+#zoner .zv b::before { left: 0; } #zoner .zv b::after { right: 0; }
+#zoner .zr { min-width: 34px; text-align: right; cursor: ns-resize; touch-action: none; color: var(--a); font-variant-numeric: tabular-nums; }
+#zoner .x { width: 18px; height: 18px; line-height: 16px; padding: 0; text-align: center; }
 #live { display: none; } #arr.live #live { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); min-height: 0; overflow: hidden; }
 #livePads { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); border-right: 1px solid var(--line); min-height: 0; }
 #livePads button { position: relative; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; padding: 10px 10px 8px 12px; font-size: 11px; letter-spacing: .14em; color: var(--ink); display: flex; flex-direction: column; justify-content: space-between; touch-action: none; min-width: 0; }

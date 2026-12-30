@@ -17,7 +17,9 @@
   const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), hitMask: new Array(8).fill(0), padLage: "pads", steg: null, songIx: -1, toppar: [], repeat: -1, rec: false, version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
   const SYNTHAR = ["bris", "one", "orgel", "stav", "kor", "sloja"];   // synthgrupper ur blonda-motor (samma id som i motorn)
   const PAD = () => S.P.g[S.g].pads[S.pad], GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur];
-  const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false, start: 0, end: 1 });
+  // SAMPLER: zoner (velocity-lager/multisample; tom = padens eget ljud) och modulation. Standardvärdena låter exakt som utan sampler.
+  const SAMP = { ampOn: false, ampA: 0, ampD: 0.2, ampS: 1, ampR: 0.1, fType: 0, fCut: 1, fRes: 0, fEnv: 0, fA: 0, fD: 0.2, fS: 0, fR: 0.1, lfoShape: 0, lfoRate: 2, lfoPitch: 0, lfoFilt: 0, lfoAmp: 0, velAmp: 0.85, velFilt: 0 };
+  const newPad = () => ({ sid: "", name: "", level: 1, pan: 0, tune: 0, decay: 1, attack: 0, tone: 0, mode: 0, choke: 0, cut: true, mute: false, start: 0, end: 1, zones: [], ...SAMP });
   // mod: per pad upp till 3 fält { k: PadKey, v: [128 värden 0..1 eller null] } – modulation per steg (Maschines step modulation)
   const newPat = () => ({ bars: 1, g: Array.from({ length: PADS }, () => new Array(128).fill(0)), mod: Array.from({ length: PADS }, () => []), rowLen: new Array(PADS).fill(0) });   // rowLen: radens egen längd per pad (0 = hela mönstret)
   const newGroup = (i) => ({ name: "", pads: Array.from({ length: PADS }, newPad), pat: Array.from({ length: PATS }, newPat), cur: 0, level: 1, pan: 0, mute: false, solo: false, rack: [], sc: { src: -2, amt: 0, att: 0.01, rel: 0.25 }, synth: "", preset: 1, root: 48, gate: 0.5 });
@@ -27,7 +29,7 @@
   function toJson(P) {
     return JSON.stringify({ v: 1, name: P.name, bpm: P.bpm, swing: P.swing,
       groups: P.g.map((g) => ({ name: g.name, level: g.level, pan: g.pan, mute: g.mute, solo: g.solo, cur: g.cur, rack: g.rack, synth: g.synth, preset: g.preset, root: g.root, gate: g.gate, sc: { src: g.sc.src, amt: g.sc.amt, att: g.sc.att, rel: g.sc.rel },
-        pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute, start: p.start, end: p.end, repeat: p.repeat == null ? -1 : p.repeat })),
+        pads: g.pads.map((p) => ({ sid: p.sid, name: p.name, level: p.level, pan: p.pan, tune: p.tune, decay: p.decay, attack: p.attack, tone: p.tone, mode: p.mode, choke: p.choke, cut: p.cut, mute: p.mute, start: p.start, end: p.end, repeat: p.repeat == null ? -1 : p.repeat, zones: (p.zones || []).map((z) => ({ sid: z.sid, name: z.name, lo: z.lo, hi: z.hi, root: z.root, keyLo: z.keyLo, keyHi: z.keyHi, level: z.level, tune: z.tune })), samp: Object.fromEntries(Object.keys(SAMP).map((k) => [k, p[k] == null ? SAMP[k] : p[k]])) })),
         patterns: g.pat.map((pt) => { const steps = {}; pt.g.forEach((row, pi) => { const r = []; for (let s = 0; s < pt.bars * 16; s++) if (row[s]) { const t = row[s], x = [s, t[0], t[1] || 0, t[2] | 0, t[3] == null ? 100 : t[3], t[4] || 1, t[5] | 0]; while (x.length > 3 && x[x.length - 1] === [0, 0, 0, 0, 100, 1, 0][x.length - 1]) x.pop(); r.push(x); } if (r.length) steps[pi] = r; }); const mod = {}; (pt.mod || []).forEach((lanes, pi) => { const ls = []; lanes.forEach((ln, l) => { const v = []; for (let s = 0; s < pt.bars * 16; s++) if (ln.v[s] != null) v.push([s, Math.round(ln.v[s] * 254)]); if (v.length) ls.push({ k: ln.k, l, v }); }); if (ls.length) mod[pi] = ls; }); const o = { bars: pt.bars, steps }; if (Object.keys(mod).length) o.mod = mod; if ((pt.rowLen || []).some(Boolean)) o.rowLen = pt.rowLen.slice(); return o; }) })),
       scenes: P.scenes, song: P.song, songOn: P.songOn, mchain: P.mchain.map((c, i) => ({ id: ["ton", "tryck", "bredd"][i], on: c.on, p: c.p })), glitch: { on: !!P.glitch.on, blocks: P.glitch.blocks.map((b) => ({ s: b.s, fx: b.fx, len: b.len, slice: b.slice })) }, master: { rack: P.master, level: P.masterLevel, limiter: P.limiter, ceiling: P.ceiling, in: P.limIn, scMaster: P.scMaster } });
   }
@@ -38,7 +40,7 @@
       const g = P.g[gi]; g.name = go.name || ""; g.level = klamp(nm(go.level, 1), 0, 2); g.pan = klamp(nm(go.pan, 0), -1, 1); g.mute = !!go.mute; g.solo = !!go.solo; g.cur = klamp(go.cur | 0, 0, PATS - 1); g.rack = Array.isArray(go.rack) ? go.rack : [];
       const sc = go.sc || {}; g.sc = { src: klamp(nm(sc.src, -2), -4, 7), amt: klamp(nm(sc.amt, 0), 0, 1), att: klamp(nm(sc.att, 0.01), 0, 1), rel: klamp(nm(sc.rel, 0.25), 0.01, 4) };
       g.synth = SYNTHAR.includes(go.synth) ? go.synth : ""; g.preset = Math.max(0, go.preset | 0); g.root = klamp(nm(go.root, 48), 0, 112); g.gate = klamp(nm(go.gate, 0.5), 0.05, 4);
-      (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; p.repeat = po.repeat == null ? -1 : po.repeat | 0; Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute, start: klamp(nm(po.start, 0), 0, 1), end: klamp(nm(po.end, 1), 0, 1) }); });
+      (go.pads || []).slice(0, PADS).forEach((po, pi) => { if (!po) return; const p = g.pads[pi]; p.repeat = po.repeat == null ? -1 : po.repeat | 0; p.zones = (Array.isArray(po.zones) ? po.zones : []).slice(0, 32).map((z) => ({ sid: z.sid || "", name: z.name || "", lo: klamp(z.lo | 0 || 1, 1, 127), hi: klamp(z.hi == null ? 127 : z.hi | 0, 1, 127), root: klamp(z.root == null ? 60 : z.root | 0, 0, 127), keyLo: klamp(z.keyLo | 0, 0, 127), keyHi: klamp(z.keyHi == null ? 127 : z.keyHi | 0, 0, 127), level: klamp(nm(z.level, 1), 0, 2), tune: klamp(nm(z.tune, 0), -24, 24) })); const sm = po.samp || {}; for (const k in SAMP) p[k] = k === "ampOn" ? !!sm[k] : (sm[k] == null ? SAMP[k] : +sm[k]); Object.assign(p, { sid: po.sid || "", name: po.name || "", level: klamp(nm(po.level, 1), 0, 2), pan: klamp(nm(po.pan, 0), -1, 1), tune: klamp(nm(po.tune, 0), -24, 24), decay: klamp(nm(po.decay, 1), 0, 1), attack: klamp(nm(po.attack, 0), 0, 1), tone: klamp(nm(po.tone, 0), -1, 1), mode: klamp(po.mode | 0, 0, 2), choke: klamp(po.choke | 0, 0, 4), cut: po.cut !== false, mute: !!po.mute, start: klamp(nm(po.start, 0), 0, 1), end: klamp(nm(po.end, 1), 0, 1) }); });
       (go.patterns || []).slice(0, PATS).forEach((pv, k) => { const pt = g.pat[k]; pt.bars = [1, 2, 4, 8].includes(pv.bars | 0) ? pv.bars | 0 : klamp(pv.bars | 0, 1, 8); for (const pi in pv.steps || {}) { const row = pt.g[pi | 0]; if (!row) continue; for (const t of pv.steps[pi]) { const s = t[0] | 0; if (s >= 0 && s < 128) row[s] = [klamp(t[1] | 0, 1, 127), klamp(t[2] | 0, -50, 50), klamp(t[3] | 0, -24, 24), t[4] == null ? 100 : klamp(t[4] | 0, 0, 100), klamp(t[5] || 1, 1, 4), klamp(t[6] | 0, 0, 128)]; } } if (Array.isArray(pv.rowLen)) pt.rowLen = Array.from({ length: PADS }, (_, i) => klamp(pv.rowLen[i] | 0, 0, 128)); for (const pi in pv.mod || {}) { const lanes = pt.mod[pi | 0]; if (!lanes) continue; for (const lv of pv.mod[pi]) { const l = lv.l == null ? lanes.length : lv.l | 0; if (l < 0 || l > 2) continue; const ln = { k: klamp(lv.k | 0, 0, 11), v: new Array(128).fill(null) }; for (const t of lv.v || []) if (t[0] >= 0 && t[0] < 128) ln.v[t[0]] = klamp((t[1] | 0) / 254, 0, 1); lanes[l] = ln; } } });
     });
     if (Array.isArray(o.scenes) && o.scenes.length) P.scenes = o.scenes.map((s, i) => ({ name: s.name || String(i + 1), pat: Array.from({ length: G }, (_, k) => klamp((s.pat || [])[k] | 0, 0, PATS - 1)) }));
@@ -64,9 +66,9 @@
     synth: (g, synth, preset) => nat("engine.synth", { g, synth, preset }),
     load: async () => { await loadSamples(S.P); const r = await nat("engine.load", { json: toJson(S.P) }); if (!r || !r.ok) toast("The engine could not load the project"); },
   };
-  const PK = { level: 0, pan: 1, tune: 2, decay: 3, attack: 4, tone: 5, mode: 6, choke: 7, cut: 8, mute: 9, start: 10, end: 11 }, GK = { level: 0, pan: 1, mute: 2, solo: 3, preset: 4, root: 5, gate: 6 }, MK = { level: 0, limiter: 1, ceiling: 2, in: 3, chainOn: 4, chainParam: 5, scMaster: 6 };
+  const PK = { level: 0, pan: 1, tune: 2, decay: 3, attack: 4, tone: 5, mode: 6, choke: 7, cut: 8, mute: 9, start: 10, end: 11, ampOn: 12, ampA: 13, ampD: 14, ampS: 15, ampR: 16, fType: 17, fCut: 18, fRes: 19, fEnv: 20, fA: 21, fD: 22, fS: 23, fR: 24, lfoRate: 25, lfoShape: 26, lfoPitch: 27, lfoFilt: 28, lfoAmp: 29, velAmp: 30, velFilt: 31 }, GK = { level: 0, pan: 1, mute: 2, solo: 3, preset: 4, root: 5, gate: 6 }, MK = { level: 0, limiter: 1, ceiling: 2, in: 3, chainOn: 4, chainParam: 5, scMaster: 6 };
   async function loadSamples(P) {
-    const ids = new Set(); P.g.forEach((g) => g.pads.forEach((p) => { if (p.sid) ids.add(p.sid); }));
+    const ids = new Set(); P.g.forEach((g) => g.pads.forEach((p) => { if (p.sid) ids.add(p.sid); (p.zones || []).forEach((z) => { if (z.sid) ids.add(z.sid); }); }));
     await Promise.all([...ids].map(loadSample));
   }
   async function loadSample(id) {
@@ -88,8 +90,8 @@
   async function redo() { const j = S.redo.pop(); if (!j) return; S.undo.push(lastSnap); await restore(j); }
 
   // ---------------------------------------------------------------------------------------- rattar (som i MASTER)
-  const tillNorm = (d, v) => (d.log ? Math.log(v / d.min) / Math.log(d.max / d.min) : (v - d.min) / (d.max - d.min));
-  const franNorm = (d, x) => (d.log ? d.min * Math.pow(d.max / d.min, x) : d.min + x * (d.max - d.min));
+  const tillNorm = (d, v) => (d.log ? Math.log(v / d.min) / Math.log(d.max / d.min) : d.kurva ? Math.pow(Math.max(0, (v - d.min) / (d.max - d.min)), 1 / d.kurva) : (v - d.min) / (d.max - d.min));
+  const franNorm = (d, x) => (d.log ? d.min * Math.pow(d.max / d.min, x) : d.kurva ? d.min + Math.pow(x, d.kurva) * (d.max - d.min) : d.min + x * (d.max - d.min));
   function vardeTxt(d, v) {
     if (typeof d.txt === "function") return d.txt(v);
     if (d.enhet === "Hz") return v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 1 : 2) + " k" : v.toFixed(0) + " Hz";
@@ -266,7 +268,7 @@
     const kopia = JSON.parse(JSON.stringify(src));
     for (let i = 0; i < 16; i++) {
       const p = GR().pads[i];
-      if (i < gr.length) { Object.assign(p, kopia, { start: gr[i], end: i + 1 < gr.length ? gr[i + 1] : 1, name: (kopia.name || "Slice") + " " + (i + 1), cut: true, choke: 1 }); await E.pad(S.g, i, p.sid); for (const k in PK) E.padParam(S.g, i, PK[k], +p[k]); }
+      if (i < gr.length) { Object.assign(p, kopia, { start: gr[i], end: i + 1 < gr.length ? gr[i + 1] : 1, name: (kopia.name || "Slice") + " " + (i + 1), cut: true, choke: 1, zones: [] }); await E.pad(S.g, i, p.sid); for (const k in PK) E.padParam(S.g, i, PK[k], +p[k]); }
     }
     S.pad = 0; changed(true); ritaPads(); ritaRader(); ritaPanel(); toast("Chopped into " + gr.length + " pads");
   }
@@ -400,7 +402,7 @@
   // fältet under rutnätet: VELOCITY (stegets anslag) eller modulation av en padparameter per steg (LEVEL, PAN, TUNE, TONE, DECAY, ATTACK, START, END).
   // Modulationen ligger i mönstret per pad (upp till tre fält); ett värde ersätter padens parameter för slaget på det steget, resten av stegen följer ratten.
   // Drag sätter värden på tända steg; ta bort ett fält med CLEAR. Steg utan värde ritas som en tunn linje vid padens nuvarande värde.
-  const LANES = [["vel", "VELOCITY"], ["level", "LEVEL"], ["pan", "PAN"], ["tune", "TUNE"], ["tone", "TONE"], ["decay", "DECAY"], ["attack", "ATTACK"], ["start", "START"], ["end", "END"]];
+  const LANES = [["vel", "VELOCITY"], ["level", "LEVEL"], ["pan", "PAN"], ["tune", "TUNE"], ["tone", "TONE"], ["decay", "DECAY"], ["attack", "ATTACK"], ["start", "START"], ["end", "END"], ["fCut", "CUTOFF"], ["fRes", "RESO"]];
   S.lane = "vel";
   const padNorm = (k, p) => k === "level" ? klamp(p.level / 2, 0, 1) : k === "pan" ? (p.pan + 1) / 2 : k === "tune" ? (p.tune + 24) / 48 : k === "tone" ? (p.tone + 1) / 2 : k === "decay" ? p.decay : k === "attack" ? p.attack : k === "start" ? p.start : k === "end" ? (p.end <= p.start + 1e-4 ? 1 : p.end) : 0;
   function laneNu(skapa) { if (S.lane === "vel") return null; const pt = PT(); if (!pt.mod) pt.mod = Array.from({ length: PADS }, () => []); const lanes = pt.mod[S.pad], key = PK[S.lane]; let ln = lanes.find((l) => l.k === key); if (!ln && skapa) { if (lanes.length >= 3) { toast("Three modulation lanes per pad \u2014 clear one first"); return null; } ln = { k: key, v: new Array(128).fill(null) }; lanes.push(ln); E.modKey(S.g, S.pad, GR().cur, lanes.length - 1, key); } return ln; }
@@ -458,6 +460,61 @@
 
   // ---------------------------------------------------------------------------------------- högerpanelen
   const panel = { pad: [], grp: [], master: [] };
+  // ---- SAMPLER-sektionen: zoner, amp-kuvert, filter, LFO, velocity. Rattarna går direkt till motorn (padParam); zoner går via projektet (E.load).
+  const NOT = (n) => TON[n % 12] + (Math.floor(n / 12) - 1);
+  const sek = { min: 0, max: 10, std: 0, txt: (v) => (v < 1 ? (v * 1000).toFixed(0) + " ms" : v.toFixed(2) + " s"), kurva: 2 };
+  async function zonerAndrade() { changed(true); await E.load(); ritaSampler(); ritaPads(); }
+  function ritaZoner() {
+    const p = PAD(), Z = $("#zoner"); Z.innerHTML = "";
+    (p.zones || []).forEach((z, zi) => {
+      const r = el("div", "zon" + (S.zon === zi ? " on" : "")); r.dataset.zi = zi;
+      const n = el("span", "zn", (z.name || z.sid || "EMPTY").toUpperCase()); n.appendChild(el("small", "", z.keyLo > 0 || z.keyHi < 127 ? NOT(z.keyLo) + "\u2013" + NOT(z.keyHi) : "")); n.title = "Zone " + (zi + 1) + " \u00b7 drop a library sound here to change it"; r.appendChild(n);
+      const v = el("div", "zv"); const b = el("b"); b.style.left = ((z.lo - 1) / 127 * 100) + "%"; b.style.width = ((z.hi - z.lo + 1) / 127 * 100) + "%"; v.appendChild(b); v.title = "Velocity " + z.lo + "\u2013" + z.hi + " \u00b7 drag the edges or the block";
+      let d = null; v.onpointerdown = (e) => { e.preventDefault(); try { v.setPointerCapture(e.pointerId); } catch (x) {} const rc = v.getBoundingClientRect(), x = (e.clientX - rc.left) / rc.width * 127 + 1, nLo = Math.abs(x - z.lo), nHi = Math.abs(x - z.hi - 1); d = { pid: e.pointerId, vad: nLo < 6 && nLo <= nHi ? "lo" : nHi < 6 ? "hi" : "flytt", x0: x, lo: z.lo, hi: z.hi }; S.zon = zi; };
+      v.onpointermove = (e) => { if (!d || d.pid !== e.pointerId) return; const rc = v.getBoundingClientRect(), x = (e.clientX - rc.left) / rc.width * 127 + 1, dx = Math.round(x - d.x0);
+        if (d.vad === "lo") z.lo = klamp(Math.round(x), 1, z.hi); else if (d.vad === "hi") z.hi = klamp(Math.round(x) - 1, z.lo, 127); else { const w = d.hi - d.lo; z.lo = klamp(d.lo + dx, 1, 127 - w); z.hi = z.lo + w; }
+        b.style.left = ((z.lo - 1) / 127 * 100) + "%"; b.style.width = ((z.hi - z.lo + 1) / 127 * 100) + "%"; v.title = "Velocity " + z.lo + "\u2013" + z.hi; };
+      v.onpointerup = v.onpointercancel = (e) => { if (!d || d.pid !== e.pointerId) return; d = null; zonerAndrade(); };
+      const rt = el("span", "zr", NOT(z.root)); rt.title = "Root note (the key where the sound plays as recorded) \u00b7 drag up/down, double-click = C4"; r.appendChild(rt);
+      let rd = null; rt.onpointerdown = (e) => { e.preventDefault(); try { rt.setPointerCapture(e.pointerId); } catch (x) {} rd = { pid: e.pointerId, y0: e.clientY, r0: z.root }; };
+      rt.onpointermove = (e) => { if (!rd || rd.pid !== e.pointerId) return; z.root = klamp(rd.r0 + Math.round((rd.y0 - e.clientY) / 6), 0, 127); rt.textContent = NOT(z.root); };
+      rt.onpointerup = rt.onpointercancel = (e) => { if (!rd || rd.pid !== e.pointerId) return; const andrad = z.root !== rd.r0; rd = null; if (andrad) zonerAndrade(); };
+      rt.ondblclick = () => { z.root = 60; zonerAndrade(); };
+      const x = el("button", "kn x", "\u00d7"); x.title = "Remove zone"; x.onclick = () => { p.zones.splice(zi, 1); if (S.zon >= p.zones.length) S.zon = Math.max(0, p.zones.length - 1); zonerAndrade(); }; r.appendChild(x); r.appendChild(v);
+      r.onclick = (e) => { if (e.target.closest(".zv,.zr,.x")) return; S.zon = zi; ritaZoner(); };
+      r.ondragover = (e) => { if (e.dataTransfer.types.includes("text/seq4-sound")) { e.preventDefault(); r.classList.add("mal"); } }; r.ondragleave = () => r.classList.remove("mal");
+      r.ondrop = async (e) => { e.preventDefault(); e.stopPropagation(); r.classList.remove("mal"); const id = e.dataTransfer.getData("text/seq4-sound"), m = S.lib.sounds.find((q) => q.id === id); if (!m) return; if (!(await loadSample(m.id))) return; z.sid = m.id; z.name = m.name || m.id; zonerAndrade(); };
+      Z.appendChild(r);
+    });
+  }
+  async function zonLagg(m) { const p = PAD(); if (!m) { toast("Pick a sound in the library first (or drop one on the zone list)."); return; } if (!(await loadSample(m.id))) return; p.zones = p.zones || []; if (p.zones.length >= 32) return;
+    p.zones.push({ sid: m.id, name: m.name || m.id, lo: 1, hi: 127, root: 60, keyLo: 0, keyHi: 127, level: 1, tune: 0 }); if (!p.sid) { p.sid = m.id; p.name = m.name || m.id; await E.pad(S.g, S.pad, m.id); } S.zon = p.zones.length - 1; await zonerAndrade(); ritaPanel(); }
+  window.__zonLagg = zonLagg;
+  function ritaSampler() {
+    const p = PAD(); ritaZoner();
+    $("#sampInfo").textContent = p.zones && p.zones.length ? p.zones.length + (p.zones.length === 1 ? " ZONE" : " ZONES") : "";
+    $("#ampOn").classList.toggle("on", !!p.ampOn);
+    const A = $("#ampRattar"); A.innerHTML = "";
+    const r2 = (k, d) => ratt(d, () => PAD()[k], (v) => { PAD()[k] = v; E.padParam(S.g, S.pad, PK[k], v); });
+    if (p.ampOn) { A.appendChild(r2("ampA", { namn: "ATTACK", ...sek })); A.appendChild(r2("ampD", { namn: "DECAY", ...sek, std: 0.2 })); A.appendChild(r2("ampS", { namn: "SUSTAIN", min: 0, max: 1, std: 1, enhet: "%" })); A.appendChild(r2("ampR", { namn: "RELEASE", ...sek, std: 0.1 })); }
+    A.appendChild(r2("velAmp", { namn: "VEL\u2192AMP", min: 0, max: 1, std: 0.85, enhet: "%" }));
+    $$("#fType button").forEach((b) => b.classList.toggle("on", +b.dataset.v === (p.fType | 0)));
+    const F = $("#fRattar"); F.innerHTML = "";
+    if (p.fType) { F.appendChild(r2("fCut", { namn: "CUTOFF", min: 0, max: 1, std: 1, txt: (v) => { const hz = 20 * Math.pow(1000, v); return hz >= 1000 ? (hz / 1000).toFixed(hz >= 10000 ? 1 : 2) + " k" : hz.toFixed(0) + " Hz"; } })); F.appendChild(r2("fRes", { namn: "RESO", min: 0, max: 1, std: 0, enhet: "%" })); F.appendChild(r2("fEnv", { namn: "ENV AMT", min: -1, max: 1, std: 0, enhet: "%" })); F.appendChild(r2("velFilt", { namn: "VEL\u2192FILT", min: 0, max: 1, std: 0, enhet: "%" }));
+      F.appendChild(r2("fA", { namn: "F ATTACK", ...sek })); F.appendChild(r2("fD", { namn: "F DECAY", ...sek, std: 0.2 })); F.appendChild(r2("fS", { namn: "F SUSTAIN", min: 0, max: 1, std: 0, enhet: "%" })); F.appendChild(r2("fR", { namn: "F RELEASE", ...sek, std: 0.1 })); }
+    $$("#lfoShape button").forEach((b) => b.classList.toggle("on", +b.dataset.v === (p.lfoShape | 0)));
+    const L = $("#lfoRattar"); L.innerHTML = "";
+    L.appendChild(r2("lfoRate", { namn: "RATE", min: 0.05, max: 20, std: 2, log: true, txt: (v) => v.toFixed(2) + " Hz" })); L.appendChild(r2("lfoPitch", { namn: "\u2192PITCH", min: 0, max: 12, std: 0, txt: (v) => v.toFixed(1) + " st" })); L.appendChild(r2("lfoFilt", { namn: "\u2192FILTER", min: -1, max: 1, std: 0, enhet: "%" })); L.appendChild(r2("lfoAmp", { namn: "\u2192AMP", min: 0, max: 1, std: 0, enhet: "%" }));
+  }
+  $("#ampOn").onclick = () => { const p = PAD(); p.ampOn = !p.ampOn; E.padParam(S.g, S.pad, PK.ampOn, p.ampOn ? 1 : 0); changed(true); ritaSampler(); };
+  $$("#fType button").forEach((b) => (b.onclick = () => { const p = PAD(); p.fType = +b.dataset.v; E.padParam(S.g, S.pad, PK.fType, p.fType); changed(true); ritaSampler(); }));
+  $$("#lfoShape button").forEach((b) => (b.onclick = () => { const p = PAD(); p.lfoShape = +b.dataset.v; E.padParam(S.g, S.pad, PK.lfoShape, p.lfoShape); changed(true); ritaSampler(); }));
+  $("#zonAdd").onclick = () => zonLagg(S.lib && S.lib.sounds.find((x) => x.id === S.sel));
+  $("#zonSplit").onclick = () => { const z = PAD().zones || []; if (!z.length) return; z.forEach((q, i) => { q.lo = Math.round(1 + 126 * i / z.length); q.hi = i + 1 === z.length ? 127 : Math.round(126 * (i + 1) / z.length); }); zonerAndrade(); };
+  $("#zonKeys").onclick = () => { const z = (PAD().zones || []).slice().sort((a, b) => a.root - b.root); if (!z.length) return; z.forEach((q, i) => { q.keyLo = i === 0 ? 0 : Math.ceil((z[i - 1].root + q.root) / 2); q.keyHi = i + 1 === z.length ? 127 : Math.ceil((q.root + z[i + 1].root) / 2) - 1; }); zonerAndrade(); };
+  $("#zonClear").onclick = () => { PAD().zones = []; S.zon = 0; zonerAndrade(); };
+  $("#zoner").ondragover = (e) => { if (e.dataTransfer.types.includes("text/seq4-sound") && !e.target.closest(".zon")) e.preventDefault(); };
+  $("#zoner").ondrop = (e) => { if (e.target.closest(".zon")) return; e.preventDefault(); const m = S.lib.sounds.find((q) => q.id === e.dataTransfer.getData("text/seq4-sound")); if (m) zonLagg(m); };
   function ritaPanel() {
     const p = PAD(), g = GR();
     $("#padTitel").textContent = "PAD " + (S.pad + 1) + (p.name ? " \u00b7 " + p.name.toUpperCase() : ""); $("#padLjud").textContent = p.sid ? "" : "EMPTY";
@@ -465,6 +522,7 @@
     const defs = [["level", { namn: "LEVEL", ...lvl }], ["pan", { namn: "PAN", ...pan }], ["tune", { namn: "TUNE", min: -24, max: 24, std: 0, enhet: "st" }], ["decay", { namn: "DECAY", min: 0, max: 1, std: 1, enhet: "%" }], ["attack", { namn: "ATTACK", min: 0, max: 1, std: 0, enhet: "%" }], ["tone", { namn: "TONE", min: -1, max: 1, std: 0, txt: (v) => (Math.abs(v) < 0.005 ? "FLAT" : (v < 0 ? "LP " : "HP ") + Math.abs(v * 100).toFixed(0)) }],
       ["start", { namn: "START", min: 0, max: 1, std: 0, enhet: "%" }], ["end", { namn: "END", min: 0, max: 1, std: 1, enhet: "%" }]];
     defs.forEach(([k, d]) => { const r = ratt(d, () => PAD()[k], (v) => { PAD()[k] = v; E.padParam(S.g, S.pad, PK[k], v); ritaVag(); }); panel.pad.push(r); W.appendChild(r); });
+    ritaSampler();
     ritaVag(true);
     ritaVal();
     $("#grpTitel").textContent = "GROUP " + NAMES[S.g] + (g.name ? " \u00b7 " + g.name.toUpperCase() : "");

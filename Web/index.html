@@ -72,6 +72,15 @@
         <button class="kn vx" id="cut">CUT</button><button class="kn vx" id="padMute">MUTE</button><button class="kn" id="padClear">EMPTY</button>
       </div>
       <div class="val-rad"><span class="lt">REPEAT</span><span class="seg" id="padRepeat"><button data-v="-1" class="on">OFF</button><button data-v="16">1/4</button><button data-v="8">1/8</button><button data-v="1">1/8T</button><button data-v="4">1/16</button><button data-v="0">1/16T</button><button data-v="2">1/32</button></span></div>
+      <div class="rub"><span>SAMPLER</span><span class="lt" id="sampInfo">zones · amp · filter · lfo</span></div>
+      <div id="zoner"></div>
+      <div class="val-rad"><span class="lt">ZONES</span><button class="kn" id="zonAdd" title="Add the selected library sound as a zone (or drop a sound on the list)">+ ZONE</button><button class="kn" id="zonSplit" title="Split the velocity range evenly between the zones">SPLIT VEL</button><button class="kn" id="zonKeys" title="Set key ranges between the zones' root notes (multisample)">AUTO KEYS</button><button class="kn" id="zonClear">CLEAR</button></div>
+      <div class="val-rad"><span class="lt">AMP</span><button class="kn vx" id="ampOn" title="ADSR envelope on the pad's level">ENV</button><span class="lt" id="ampInfo"></span></div>
+      <div id="ampRattar" class="rattar"></div>
+      <div class="val-rad"><span class="lt">FILTER</span><span class="seg" id="fType"><button data-v="0">OFF</button><button data-v="1">LP</button><button data-v="2">HP</button><button data-v="3">BP</button></span></div>
+      <div id="fRattar" class="rattar"></div>
+      <div class="val-rad"><span class="lt">LFO</span><span class="seg" id="lfoShape"><button data-v="0">SIN</button><button data-v="1">TRI</button><button data-v="2">SAW</button><button data-v="3">SQR</button><button data-v="4">S+H</button></span></div>
+      <div id="lfoRattar" class="rattar"></div>
       <div class="rub"><span>STEP</span><span class="lt" id="stegInfo">tap a step in the grid</span></div>
       <div id="stegRattar" class="rattar"></div>
       <div class="rub"><span id="grpTitel">GROUP A</span><span><button class="kn vx" id="gMute">MUTE</button> <button class="kn vx" id="gSolo">SOLO</button></span></div>
