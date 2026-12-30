@@ -334,7 +334,7 @@
   const farg = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   // rutnätet ritas som DOM (inte canvas): celler i ett CSS-grid, en prick per steg vars storlek följer anslaget och som
   // förskjuts med nudge; spelhuvudet är en kolumn som flyttas. Byggs om bara när mönstret byter form; annars uppdateras cellerna.
-  const gridDom = { n: 0, celler: [], huvud: null, kol: -1, off: 0, rad: [] };
+  const gridDom = { n: 0, celler: [], huvud: null, kol: -1, off: 0, rad: [], rest: [] };
   const rowLenNu = (pt, r) => (pt.rowLen && pt.rowLen[r]) ? Math.min(pt.rowLen[r], pt.bars * 16) : pt.bars * 16;
   // ---- piano roll: rader = halvtoner +12..−12 kring padens ton (synthgrupp: notnamn från ROOT + padens tangent), kolumner = steg (samma takt-sida som rutnätet).
   // Ett steg kan bara ha en ton per pad (det är stegets note-fält), så en ny ton i en kolumn flyttar den befintliga. Block = längd i steg (0 = ett steg).
@@ -377,7 +377,7 @@
     if (smal() && S.playing && grid.folj !== false) grid.takt = Math.floor((Math.floor(S.phase) % nAlla) / 16);
     ritaTaktVal(); const n = smal() ? 16 : nAlla, off = smal() ? grid.takt * 16 : 0; gridDom.off = off;
     if (gridDom.n !== n || !gridDom.huvud || !R.contains(gridDom.huvud)) {
-      R.innerHTML = ""; gridDom.celler = []; gridDom.n = n; gridDom.kol = -1; gridDom.rad = [];
+      R.innerHTML = ""; gridDom.celler = []; gridDom.n = n; gridDom.kol = -1; gridDom.rad = []; gridDom.rest = [];
       const yta = el("div", "gy"); yta.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
       for (let r = 0; r < PADS; r++) for (let st = 0; st < n; st++) { const c = el("div", "gc" + ((st >> 2) & 1 ? " q" : "") + (st % 16 === 0 && st ? " takt" : st % 4 === 0 && st ? " fj" : "")); c.appendChild(el("i")); c.appendChild(el("u")); c.appendChild(el("b")); c.style.setProperty("--pc", PALETT[r % 16]); yta.appendChild(c); gridDom.celler.push(c); }
       const lin = el("div", "gl"); lin.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`; for (let st = 0; st < n; st++) { const g = off + st; lin.appendChild(el("span", g % 16 === 0 ? "takt" : g % 4 === 0 ? "fj" : "", g % 4 === 0 ? (Math.floor(g / 16) + 1) + "." + (Math.floor(g / 4) % 4 + 1) : "")); } R.appendChild(lin);
@@ -393,7 +393,7 @@
       c.classList.toggle("sel", !!S.steg && S.steg.r === r && S.steg.s === off + st);
     }
     // radslut: cellerna bortom radens egen längd tonas, och ett handtag visar var raden börjar om
-    for (let r = 0; r < PADS; r++) { const rl = rowLenNu(pt, r); let h = gridDom.rad[r]; if (!h) { h = gridDom.rad[r] = el("div", "rl"); h.style.top = (r * 100 / PADS) + "%"; h.style.height = (100 / PADS) + "%"; R.querySelector(".gy").appendChild(h); } const x = rl - off; h.style.display = x < 0 || x > n ? "none" : "block"; h.style.left = (x * 100 / n) + "%"; h.classList.toggle("kort", rl < nAlla); for (let st = 0; st < n; st++) gridDom.celler[r * n + st].classList.toggle("ute", off + st >= rl); }
+    for (let r = 0; r < PADS; r++) { const rl = rowLenNu(pt, r); let h = gridDom.rad[r]; if (!h) { h = gridDom.rad[r] = el("div", "rl"); h.style.top = (r * 100 / PADS) + "%"; h.style.height = (100 / PADS) + "%"; R.querySelector(".gy").appendChild(h); } const x = rl - off; h.style.display = x < 0 || x > n ? "none" : "block"; h.style.left = (x * 100 / n) + "%"; let rt = gridDom.rest[r]; if (!rt) { rt = gridDom.rest[r] = el("div", "rt"); rt.style.top = (r * 100 / PADS) + "%"; rt.style.height = (100 / PADS) + "%"; R.querySelector(".gy").appendChild(rt); } const kort = rl < nAlla && x < n; rt.style.display = kort ? "block" : "none"; if (kort) { rt.style.left = (Math.max(0, x) * 100 / n) + "%"; rt.style.width = ((n - Math.max(0, x)) * 100 / n) + "%"; } h.classList.toggle("kort", rl < nAlla); for (let st = 0; st < n; st++) gridDom.celler[r * n + st].classList.toggle("ute", off + st >= rl); }
     const kol = S.playing ? Math.floor(S.phase) % nAlla - off : -1;
     if (kol !== gridDom.kol) { gridDom.kol = kol; gridDom.huvud.style.display = kol < 0 || kol >= n ? "none" : "block"; gridDom.huvud.style.left = (kol * 100 / n) + "%"; }
     ritaLane(); if (S.vy === "roll") ritaRoll();
@@ -677,11 +677,11 @@
     $("#gseqOn").classList.toggle("on", !!S.P.glitch.on);
     const G = $("#gseq"); G.innerHTML = "";
     GX.forEach(([n, c], fi) => { const fx = fi + 1; G.appendChild(el("div", "n", n)).style.setProperty("--gc", c); const r = el("div", "r"); r.style.setProperty("--gc", c); for (let i = 0; i < 16; i++) r.appendChild(el("i", i % 16 === 0 ? "takt" : i % 4 === 0 ? "fj" : ""));
-      S.P.glitch.blocks.forEach((b, bi) => { if (b.fx !== fx) return; const x = el("b"); x.style.left = (b.s * 100 / 16) + "%"; x.style.width = (Math.min(b.len, 16 - b.s) * 100 / 16) + "%"; x.dataset.bi = bi; r.appendChild(x); });
       const ph = el("div", "ph"); ph.style.display = "none"; r.appendChild(ph);
-      let d = null; r.onpointerdown = (e) => { e.preventDefault(); try { r.setPointerCapture(e.pointerId); } catch (x) {} const blk = e.target.closest("b"); if (blk) { S.P.glitch.blocks.splice(+blk.dataset.bi, 1); changed(true); E.load(); ritaLive(); return; } const rc = r.getBoundingClientRect(), s = klamp(Math.floor((e.clientX - rc.left) / rc.width * 16), 0, 15); d = { pid: e.pointerId, s, e: s }; S.P.glitch.blocks = S.P.glitch.blocks.filter((b) => !(s >= b.s && s < b.s + b.len)); S.P.glitch.blocks.push({ s, fx, len: 1, slice: S.gx.slice }); ritaLive(); };
-      r.onpointermove = (e) => { if (!d || d.pid !== e.pointerId) return; const rc = r.getBoundingClientRect(), s = klamp(Math.floor((e.clientX - rc.left) / rc.width * 16), d.s, 15); if (s !== d.e) { d.e = s; const b = S.P.glitch.blocks[S.P.glitch.blocks.length - 1]; b.len = s - d.s + 1; S.P.glitch.blocks = S.P.glitch.blocks.filter((x) => x === b || !(x.fx !== b.fx ? (x.s < b.s + b.len && b.s < x.s + x.len) : (x.s < b.s + b.len && b.s < x.s + x.len))); ritaLive(); } };
-      r.onpointerup = r.onpointercancel = (e) => { if (!d || d.pid !== e.pointerId) return; d = null; changed(true); E.load(); };
+      const block = () => { $$("b", r).forEach((x) => x.remove()); S.P.glitch.blocks.forEach((b, bi) => { if (b.fx !== fx) return; const x = el("b"); x.style.left = (b.s * 100 / 16) + "%"; x.style.width = (Math.min(b.len, 16 - b.s) * 100 / 16) + "%"; x.dataset.bi = bi; r.appendChild(x); }); }; block();
+      let d = null; r.onpointerdown = (e) => { e.preventDefault(); try { r.setPointerCapture(e.pointerId); } catch (x) {} const blk = e.target.closest("b"); if (blk) { S.P.glitch.blocks.splice(+blk.dataset.bi, 1); changed(true); E.load(); ritaLive(); return; } const rc = r.getBoundingClientRect(), s = klamp(Math.floor((e.clientX - rc.left) / rc.width * 16), 0, 15); d = { pid: e.pointerId, s, e: s }; S.P.glitch.blocks = S.P.glitch.blocks.filter((b) => !(b.fx === fx && s >= b.s && s < b.s + b.len)); S.P.glitch.blocks.push({ s, fx, len: 1, slice: S.gx.slice }); block(); };
+      r.onpointermove = (e) => { if (!d || d.pid !== e.pointerId) return; const rc = r.getBoundingClientRect(), s = klamp(Math.floor((e.clientX - rc.left) / rc.width * 16), d.s, 15); if (s !== d.e) { d.e = s; const b = S.P.glitch.blocks[S.P.glitch.blocks.length - 1]; b.len = s - d.s + 1; S.P.glitch.blocks = S.P.glitch.blocks.filter((x) => x === b || x.fx !== b.fx || !(x.s < b.s + b.len && b.s < x.s + x.len)); block(); } };
+      r.onpointerup = r.onpointercancel = (e) => { if (!d || d.pid !== e.pointerId) return; d = null; changed(true); E.load(); ritaLive(); };
       G.appendChild(r); });
   }
   $$("#gxSlice button").forEach((b) => (b.onclick = () => { S.gx.slice = +b.dataset.v; ritaLive(); if (S.gx.held.length) gxSkicka(); }));

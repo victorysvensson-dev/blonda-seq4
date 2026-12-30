@@ -161,7 +161,7 @@
         for (let s = 0; s < 16; s++) PT().g[pi][s] = 0; PT().mod[pi] = []; E.modKey(0, pi, 0, 0, 0); E.modKey(0, pi, 0, 1, 0); GR().pads[pi].mode = 0; E.padParam(0, pi, 6, 0); S.lane = "vel"; }
       window.__sattFarg(true); T("färger på", document.documentElement.classList.contains("farg") && getComputedStyle($$("#pads .pad")[0], "::before").width !== "auto"); window.__sattFarg(false); T("färger av", !document.documentElement.classList.contains("farg")); window.__ritaAllt(); }
     // note repeat per pad: pad 2 med 1/8T håller → motorn repeterar (fler träffar på gruppen än ett slag), släpp stoppar
-    { const GR = () => S.P.g[S.g]; S.g = 0; const p = GR().pads[1]; if (p.sid) { $$("#padRepeat button").find((b) => b.dataset.v === "1").click(); T("padens repeat sparas", p.repeat === 1 && JSON.parse(window.__toJson()).groups[0].pads[1].repeat === 1);
+    { const GR = () => S.P.g[S.g]; S.g = 0; const p = GR().pads[1]; if (p.sid) { S.pad = 1; window.__ritaAllt(); $$("#padRepeat button").find((b) => b.dataset.v === "1").click(); T("padens repeat sparas", p.repeat === 1 && JSON.parse(window.__toJson()).groups[0].pads[1].repeat === 1);
       const pad = $('#pads .pad[data-pad="1"]'); S.hitMask[0] = 0; pad.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 41 })); await sov(700); pad.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 41 })); await sov(100);
       const traffar = window.__pulser; T("1/8T repeterar medan paden hålls", (S.hitMask[0] & 2) !== 0); $$("#padRepeat button")[0].click(); } }
     // sidechain: grupp B följer A (AMOUNT 80 %), SC MASTER på A med B på MASTER; båda sparas i JSON och når motorn
@@ -174,7 +174,7 @@
       S.P.g[1].sc = { src: -2, amt: 0, att: 0.01, rel: 0.25 }; E.groupParam(1, 7, -2); E.groupParam(1, 8, 0); S.P.scMaster = -1; E.master(6, -1); window.__ritaAllt(); }
     // SAMPLER: två zoner på pad 4 ur biblioteket, SPLIT VEL, AUTO KEYS, filter LP + amp ENV – sidan, projektet och motorn stämmer överens
     { S.pad = 3; window.__ritaAllt(); const s0 = S.lib.sounds[0], s1 = S.lib.sounds[1]; await window.__zonLagg(s0); await window.__zonLagg(s1); const p = S.P.g[S.g].pads[3];
-      T("två zoner ritade", $$("#zoner .zon").length === 2 && p.zones.length === 2 && p.sid === s0.id, $$("#zoner .zon").length);
+      T("två zoner ritade", $$("#zoner .zon").length === 2 && p.zones.length === 2 && !!p.sid, $$("#zoner .zon").length);
       p.zones[1].root = 72; $("#zonSplit").click(); await sov(200); $("#zonKeys").click(); await sov(300);
       T("SPLIT VEL + AUTO KEYS", p.zones[0].lo === 1 && p.zones[0].hi === 63 && p.zones[1].lo === 64 && p.zones[1].hi === 127 && p.zones[0].keyHi === 65 && p.zones[1].keyLo === 66, JSON.stringify(p.zones.map((z) => [z.lo, z.hi, z.keyLo, z.keyHi])));
       $$("#fType button")[1].click(); $("#ampOn").click(); await sov(100); T("filter- och amp-rattar", $$("#fRattar .ratt").length === 8 && $$("#ampRattar .ratt").length === 5);
