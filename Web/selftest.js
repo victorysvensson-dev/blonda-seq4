@@ -115,16 +115,16 @@
       T("håll och dra upp ger högre anslag", pt.g[6][3] && pt.g[6][3][0] === 124, JSON.stringify(pt.g[6][3]));
       ruta.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerId: 12, bubbles: true })); ruta.dispatchEvent(new PointerEvent("pointerup", { clientX: x, clientY: y, pointerId: 12, bubbles: true })); await sov(50);
       T("tryck utan drag släcker steget", !pt.g[6][3]);
-      pt.g[6][3] = [100, 0]; window.__ritaAllt(); const L = $("#lane"), lr = L.getBoundingClientRect(), lx = lr.left + (3 + 0.5) / gi.n * lr.width;
+      pt.g[6][3] = [100, 0]; window.__ritaAllt(); const L = $("#lane"), lr = L.getBoundingClientRect(), lx = lr.left + (3 + 0.5) / gi.n * lr.width; if (L.offsetParent) {   // fältet finns inte i kompakt läge
       L.dispatchEvent(new PointerEvent("pointerdown", { clientX: lx, clientY: lr.top + 4 + (lr.height - 8) * 0.75, pointerId: 13, bubbles: true })); L.dispatchEvent(new PointerEvent("pointerup", { clientX: lx, clientY: lr.top + 4, pointerId: 13, bubbles: true })); await sov(50);
       T("anslagsfältet sätter anslaget", pt.g[6][3][0] >= 28 && pt.g[6][3][0] <= 36, pt.g[6][3][0]);
-      T("anslagsfältet ritar staplar", $$("#lane .lc:not(.tom)").length === pt.g[6].slice(gi.off, gi.off + gi.n).filter(Boolean).length);
+      T("anslagsfältet ritar staplar", $$("#lane .lc:not(.tom)").length === pt.g[6].slice(gi.off, gi.off + gi.n).filter(Boolean).length); }
       const c0 = $$("#arrMat .c.p")[0]; const f0 = S.P.scenes[0].pat[0]; c0.click(); await sov(50); T("scenmatrisen stegar mönstret", S.P.scenes[0].pat[0] === (f0 + 1) % 16); $$("#arrMat .c.p")[0].dispatchEvent(new MouseEvent("click", { shiftKey: true, bubbles: true })); await sov(50); T("shift-klick stegar tillbaka", S.P.scenes[0].pat[0] === f0);
       T("låtens tidslinje ritas", $$("#arrTid .del").length === S.P.song.length && $("#arrTid .ny"));
       const rader = $$("#lista .lj"); if (rader.length > 1) { rader[0].click(); await sov(50); S.libFokus = true; document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })); await sov(100); T("pil ner bläddrar i biblioteket", S.sel === rader[1].dataset.id && rader[1].classList.contains("on") && rader[1].classList.contains("spelar"), S.sel); nat("sample.preview.stop"); S.libFokus = false; }
       window.__vvZoom(0.5, 0.5); T("vågformen zoomar", $("#vag").classList.contains("zoomad") || !GR().pads[S.pad].sid); $("#vagFit").click(); }
     // modulationsfält: TUNE-fältet, drag sätter värde på ett tänt steg, JSON har mod, CLEAR tar bort
-    { const GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur]; S.g = 0; GR().cur = 0; const pt = PT(); pt.g[4][0] = [100, 0]; S.pad = 4; window.__ritaAllt(); window.__visaTakt(0);
+    if ($("#lane").offsetParent) { const GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur]; S.g = 0; GR().cur = 0; const pt = PT(); pt.g[4][0] = [100, 0]; S.pad = 4; window.__ritaAllt(); window.__visaTakt(0);
       const V = $("#laneVal"); V.value = "tune"; V.dispatchEvent(new Event("change")); const L = $("#lane"), lr = L.getBoundingClientRect(), gi = window.__gridInfo(), lx = lr.left + 0.5 / gi.n * lr.width;
       L.dispatchEvent(new PointerEvent("pointerdown", { clientX: lx, clientY: lr.top + 4 + (lr.height - 8) * 0.25, pointerId: 14, bubbles: true })); L.dispatchEvent(new PointerEvent("pointerup", { clientX: lx, clientY: lr.top + 4, pointerId: 14, bubbles: true })); await sov(50);
       const ln = (pt.mod[4] || [])[0]; T("modulationsfält skapat med värde", ln && ln.k === 2 && ln.v[0] > 0.7 && ln.v[0] < 0.8, JSON.stringify(ln && { k: ln.k, v0: ln.v[0] }));
