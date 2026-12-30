@@ -141,7 +141,7 @@
         await nat("own.remove", { id: p.sid }); await nat("own.remove", { id: sid1 }); p.sid = sid0; p.start = 0; p.end = 1; await E.pad(S.g, pi, sid0); await window.__laddaLib(); } }
     // FULL, nedre ytans flikar (ARRANGE/MIXER) och piano rollens spelhuvud
     if ($("#arr").offsetParent) { $("#fullKn").click(); T("FULL döljer padsen", $("#mitt").classList.contains("full") && !$("#pads").offsetParent); $("#fullKn").click(); T("FULL av igen", !!$("#pads").offsetParent);
-      $$("#arrVal button")[1].click(); T("MIXER i nedre ytan", $("#arr").classList.contains("mix") && $("#arr #mix")); $$("#arrVal button")[0].click(); T("mixern tillbaka i panelen", !!$("#mixerHem #mix")); }
+      $$("#arrVal button")[1].click(); T("MIXER i nedre ytan", $("#arr").classList.contains("mix") && $$("#mixStor .strip.stor").length === 8); $$("#arrVal button")[0].click(); T("ARRANGE tillbaka", !$("#arr").classList.contains("mix") && !!$("#sida #mix")); }
     { $$("#vy button")[1].click(); window.__ritaAllt(); T("pianot vid sidan", $$("#rollRader span").length === 25); T("rollens spelhuvud har bredd", parseFloat($("#rollRuta .gh").style.width) > 0); $$("#vy button")[0].click(); }
     // stora mixern: GROUPS med åtta remsor och faders, en grupps 16 pads, MASTER-fliken flyttar MASTER-delen ner och tillbaka
     if ($("#arr").offsetParent) { $$("#arrVal button")[1].click(); T("stora mixern: åtta grupper", $$("#mixStor .strip.stor").length === 8 && $$("#mixStor .fad").length === 8);
