@@ -44,8 +44,8 @@ python3 tester/sida_test.py bild.png          # sidan mot låtsasbryggan
 brew install xcodegen && cd App && xcodegen && open SEQ4.xcodeproj   # Mac
 "…/BLONDA SEQ.4.app/Contents/MacOS/BLONDA SEQ.4" -selftest           # självtestet (Web/selftest.js) med ett syntetiskt bibliotek
 ```
-CI (`.github/workflows/bygg.yml`): Linux-tester, Mac-bygge + självtest + skärmbild (grenen `ci-mac`), och uppladdning till
-TestFlight när `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` finns som secrets och appen `se.blonda.seq4` finns i App Store Connect.
+CI (`.github/workflows/bygg.yml`): Linux-tester, Mac-bygge + självtest + skärmbild (grenen `ci-mac`), iPad/iPhone-självtest i simulatorn (`ci-ios`),
+och uppladdning till TestFlight (Mac och iOS i samma jobb `testflight`, eftersom xcode-27-runners är få; `bara_ios`/`bara_testflight` vid dispatch) när `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` finns som secrets och appen `se.blonda.seq4` finns i App Store Connect.
 
 ## Finns (0.7)
 Grupper × pads (shot/hold/loop, utsnitt start/end med vågform, choke, cut) · mönster 1–8 takter med anslag, nudge, tonhöjd, chans, roll och längd per steg (STEP-raden), piano roll, anslags- och modulationsfält, swing ·
