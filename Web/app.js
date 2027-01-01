@@ -171,7 +171,7 @@
   }
   function ritaLista() {
     const L = $("#lista"); L.innerHTML = "";
-    if (!S.lib.exists) { const t = el("div", "", ""); t.id = "tomLib"; t.innerHTML = "NO BLONDA SOUNDS LIBRARY FOUND<br>Choose the folder you use in the SOUNDS app (FOLDER below). Default: Music/BLONDA SOUNDS."; L.appendChild(t); return; }
+    if (!S.lib.exists || S.lib.empty) { const t = el("div", "", ""); t.id = "tomLib"; t.innerHTML = (S.lib.exists ? "THIS BLONDA SOUNDS FOLDER IS EMPTY" : "NO BLONDA SOUNDS LIBRARY FOUND") + "<br>Press FOLDER below and choose the folder you use in the SOUNDS app" + (S.lib.icloud ? " \u2013 it looks like it is <b>iCloud Drive \u203a BLONDA SOUNDS</b>." : " (usually iCloud Drive \u203a BLONDA SOUNDS, or Music \u203a BLONDA SOUNDS)."); const k = el("button", "kn", "FOLDER\u2026"); k.onclick = valjMapp; t.appendChild(el("br")); t.appendChild(k); L.appendChild(t); if (!S.lib.exists) return; }
     const q = S.q.trim().toLowerCase();
     if (S.tab === "kits") {
       const kits = S.lib.kits.filter((k) => !q || (k.name || "").toLowerCase().includes(q));

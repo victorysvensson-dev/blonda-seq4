@@ -27,6 +27,11 @@ final class Library {
         // iPad/iPhone: ingen standardmapp går att nå (SOUNDS egen mapp är låst för andra appar); man väljer sin mapp i iCloud Drive en gång
         root = fm.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("BLONDA SOUNDS", isDirectory: true)
         #endif
+        // Victorys riktiga bibliotek ligger i iCloud Drive/BLONDA SOUNDS (SOUNDS föreslår det för synk med iPad); Music/BLONDA SOUNDS kan vara ett tomt
+        // bibliotek som SOUNDS skapade första gången. Går iCloud-mappen att läsa (utanför sandlådan gör den det) används den när Music-mappen är tom.
+        #if os(macOS)
+        if !selfTest, UserDefaults.standard.data(forKey: Library.key) == nil, Library.count(root) == 0, Library.count(Library.iCloudFolder) > 0 { root = Library.iCloudFolder }
+        #endif
         if selfTest { root = fm.temporaryDirectory.appendingPathComponent("seq4 selftest library", isDirectory: true); try? fm.removeItem(at: root); SelfTestLibrary.make(in: root) }
         else if let d = UserDefaults.standard.data(forKey: Library.key) {
             var stale = false
@@ -35,6 +40,10 @@ final class Library {
     }
     private func remember(_ u: URL) { if let d = try? u.bookmarkData(options: Library.bookmarkOptions, includingResourceValuesForKeys: nil, relativeTo: nil) { UserDefaults.standard.set(d, forKey: Library.key) } }
     var exists: Bool { fm.fileExists(atPath: root.appendingPathComponent("_Library/sounds").path) }
+    /// iCloud Drive/BLONDA SOUNDS – där SOUNDS lägger biblioteket när man väljer iCloud för synk mellan Mac och iPad
+    static var iCloudFolder: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/BLONDA SOUNDS", isDirectory: true) }
+    static func count(_ u: URL) -> Int { ((try? FileManager.default.contentsOfDirectory(atPath: u.appendingPathComponent("_Library/sounds").path)) ?? []).filter { $0.hasSuffix(".json") }.count }
+    var isEmpty: Bool { Library.count(root) == 0 }
 
     /// byter mapp (den valda, eller "BLONDA SOUNDS" i den om biblioteket ligger där)
     func use(folder picked: URL) -> Bool {
@@ -70,7 +79,7 @@ final class Library {
             .sorted { (($0["name"] as? String) ?? "").localizedCaseInsensitiveCompare(($1["name"] as? String) ?? "") == .orderedAscending }
         let egna = Sampler.shared.list().sorted { (($0["name"] as? String) ?? "").localizedCaseInsensitiveCompare(($1["name"] as? String) ?? "") == .orderedAscending }
         var types = Set<String>(); for s in sounds { if let t = s["type"] as? String, !t.isEmpty { types.insert(t) } }; if !egna.isEmpty { types.insert("SEQ.4") }
-        return ["root": root.path, "exists": exists || !egna.isEmpty, "sounds": egna + sounds, "kits": kits, "types": types.sorted(), "own": Sampler.shared.folder.path]
+        return ["root": root.path, "exists": exists || !egna.isEmpty, "empty": sounds.isEmpty, "icloud": Library.count(Library.iCloudFolder) > 0 && root.standardizedFileURL != Library.iCloudFolder.standardizedFileURL, "sounds": egna + sounds, "kits": kits, "types": types.sorted(), "own": Sampler.shared.folder.path]
     }
 
     /// avkodar ett ljud (wav, aiff, flac, mp3, m4a – allt AVAudioFile läser) till flyttal, i filens egen samplingsfrekvens

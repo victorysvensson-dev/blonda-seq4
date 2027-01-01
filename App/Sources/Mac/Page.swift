@@ -14,8 +14,8 @@ final class Page: NSViewController, WKUIDelegate, Platform {
     }
     private func sheet(_ p: NSSavePanel, _ done: @escaping (NSApplication.ModalResponse) -> Void) { if let w = view.window { p.beginSheetModal(for: w, completionHandler: done) } else { p.begin(completionHandler: done) } }
 
-    func pickFolder(message: String, done: @escaping (URL?) -> Void) {
-        let o = NSOpenPanel(); o.canChooseDirectories = true; o.canChooseFiles = false; o.canCreateDirectories = false; o.message = message; o.prompt = "Use this folder"
+    func pickFolder(message: String, start: URL?, done: @escaping (URL?) -> Void) {
+        let o = NSOpenPanel(); o.canChooseDirectories = true; o.canChooseFiles = false; o.canCreateDirectories = false; o.message = message; o.prompt = "Use this folder"; if let start { o.directoryURL = start }   // panelen kör utanför sandlådan och kan visa iCloud Drive
         sheet(o) { done($0 == .OK ? o.url : nil) }
     }
     func openFile(types: [String], done: @escaping (URL?) -> Void) {

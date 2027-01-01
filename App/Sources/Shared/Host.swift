@@ -13,7 +13,7 @@ import UIKit
 /// Det som skiljer Mac och iPad/iPhone åt, bakom samma sida.
 protocol Platform: AnyObject {
     var name: String { get }
-    func pickFolder(message: String, done: @escaping (URL?) -> Void)
+    func pickFolder(message: String, start: URL?, done: @escaping (URL?) -> Void)
     func openFile(types: [String], done: @escaping (URL?) -> Void)
     func saveFile(name: String, types: [String], done: @escaping (URL?) -> Void)   // Mac: var; iPad: en kopia delas ut efteråt
     func reveal(_ u: URL)
@@ -84,7 +84,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         case "fx.defaults": if let c = bs4_fx_defaults() { reply(["json": String(cString: c)], nil); bs4_free(c) } else { reply(nil, "no defaults") }
         case "lib.list": reply(lib.list(), nil)
         case "lib.pick":
-            page?.pickFolder(message: "Choose your BLONDA SOUNDS folder (the same one as in the SOUNDS app).") { [weak self] u in
+            page?.pickFolder(message: "Choose your BLONDA SOUNDS folder (the same one as in the SOUNDS app \u2013 usually iCloud Drive \u203a BLONDA SOUNDS).", start: Library.iCloudFolder) { [weak self] u in
                 guard let self else { return reply(nil, "gone") }
                 if let u { reply(["ok": self.lib.use(folder: u), "root": self.lib.root.path], nil) } else { reply(["ok": false], nil) }
             }

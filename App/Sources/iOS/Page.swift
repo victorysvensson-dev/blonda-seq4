@@ -25,7 +25,7 @@ final class PageController: UIViewController, WKUIDelegate, UIDocumentPickerDele
     override var prefersHomeIndicatorAutoHidden: Bool { true }
     override var prefersStatusBarHidden: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
-    func pickFolder(message: String, done: @escaping (URL?) -> Void) {
+    func pickFolder(message: String, start: URL?, done: @escaping (URL?) -> Void) {
         picked?(nil); picked = done
         let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder]); p.delegate = self; present(p, animated: true)
     }
