@@ -41,7 +41,13 @@ final class Library {
     private func remember(_ u: URL) { if let d = try? u.bookmarkData(options: Library.bookmarkOptions, includingResourceValuesForKeys: nil, relativeTo: nil) { UserDefaults.standard.set(d, forKey: Library.key) } }
     var exists: Bool { fm.fileExists(atPath: root.appendingPathComponent("_Library/sounds").path) }
     /// iCloud Drive/BLONDA SOUNDS – där SOUNDS lägger biblioteket när man väljer iCloud för synk mellan Mac och iPad
-    static var iCloudFolder: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/BLONDA SOUNDS", isDirectory: true) }
+    static var iCloudFolder: URL {
+        #if os(macOS)
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/BLONDA SOUNDS", isDirectory: true)
+        #else
+        return URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("BLONDA SOUNDS", isDirectory: true)   // iOS: ingen nåbar iCloud-sökväg; man väljer mappen själv
+        #endif
+    }
     static func count(_ u: URL) -> Int { ((try? FileManager.default.contentsOfDirectory(atPath: u.appendingPathComponent("_Library/sounds").path)) ?? []).filter { $0.hasSuffix(".json") }.count }
     var isEmpty: Bool { Library.count(root) == 0 }
 
