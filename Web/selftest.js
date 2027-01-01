@@ -48,8 +48,8 @@
     T("positionen visas", /^\d+\.\d$/.test($("#pos").textContent), $("#pos").textContent);
     T("grupp B tyst", pk[1] < 1e-4, pk[1]);
     // ---- gruppens mute, pad-mute, nivå
-    $("#gMute").click(); await sov(600); S.peaks.fill(0); await sov(500);
-    T("grupp mute tystar", S.peaks[0] < 1e-3, S.peaks[0]); $("#gMute").click(); await sov(300);
+    $("#gMute").click(); await sov(900); let tyst = 0; for (let i = 0; i < 10; i++) { await sov(60); tyst = Math.max(tyst, S.meters[0]); }
+    T("grupp mute tystar", tyst < 1e-3, tyst); $("#gMute").click(); await sov(300);
     S.pad = 0; window.__ritaAllt(); $("#padMute").click(); await sov(300); T("pad mute i modellen", g.pads[0].mute === true); $("#padMute").click();
     $$("#mode button")[1].click(); T("mode hold", g.pads[0].mode === 1); $$("#mode button")[0].click();
     $$("#choke button")[2].click(); T("choke 2", g.pads[0].choke === 2);

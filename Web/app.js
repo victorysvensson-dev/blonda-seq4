@@ -904,7 +904,7 @@
         { const H = S.hist; H.tak.v[H.tak.i] = r.m[19] || 0; H.tak.i = (H.tak.i + 1) % H.tak.v.length; H.glue.v[H.glue.i] = r.m[20] || 0; H.glue.i = (H.glue.i + 1) % H.glue.v.length;
           S.grVisad.tak = Math.abs(r.m[19]) > Math.abs(S.grVisad.tak) ? r.m[19] : S.grVisad.tak + (r.m[19] - S.grVisad.tak) * 0.25; S.grVisad.glue = Math.abs(r.m[20]) > Math.abs(S.grVisad.glue) ? r.m[20] : S.grVisad.glue + (r.m[20] - S.grVisad.glue) * 0.25;
           if (r.m[10] > S.tpMax) S.tpMax = r.m[10]; if (r.m[13] > 0.5 && r.m[11] > -60) { S.lufsN = (S.lufsN || 0) + 1; S.lufsSum = (S.lufsSum || 0) + Math.pow(10, r.m[11] / 10); S.lufsInt = 10 * Math.log10(S.lufsSum / S.lufsN); } }
-        if (S.nedre === "mas" || $("#masterPlats #mpanel .bild")) { const sc = await nat("engine.scope"); if (sc && sc.spec) S.scope = sc; }
+        if (S.nedre === "mas" && $("#arr #mspek") && ((S.pulsN = (S.pulsN || 0) + 1) & 1)) { const sc = await nat("engine.scope"); if (sc && sc.spec) S.scope = sc; }   // spektrum/goniometer bara när MASTER-fliken syns, varannan puls
         const spelade = S.playing; S.playing = r.m[13] > 0.5; S.phase = r.m[14]; S.bpmNu = r.m[15];
         if (spelade !== S.playing) document.body.classList.toggle("spelar", S.playing);
         // låtens del och scen från motorn: när song-läget går vidare följer sidan med (scen, mönster per grupp, ARRANGE)
