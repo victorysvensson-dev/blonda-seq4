@@ -78,6 +78,7 @@
   function ritaKurvaHist(g, w, h, ut, LO, HI, nivaDb, hist, R) {
     const s = Math.max(50, Math.min(h - 30, w * 0.36)), y0 = (h - s) / 2 - 4;
     if (!hist) { ritaInUt(g, (w - s) / 2, y0, s, LO, HI, ut, nivaDb); return; }   // utan mätdata från motorn: bara kurvan
+    if (s < 84) { ritaHist(g, 14, 10, w - 28, h - 26, hist, R); return; }           // lågt fönster (iPad): bara historien, som går att läsa
     ritaInUt(g, 14, y0, s, LO, HI, ut, nivaDb);
     ritaHist(g, 14 + s + 18, y0, w - s - 46, s, hist, R);
   }
@@ -238,7 +239,7 @@
     rad(50, "L", pkL == null ? TYST : pkL, 6); rad(59, "R", pkR == null ? TYST : pkR, 6);
     if (tp != null && tp > LO) { g.fillStyle = a; g.fillRect(X(Math.min(0, tp)) - 1, 48, 2, 19); }
     g.fillStyle = mute; g.textBaseline = "top";
-    [-36, -24, -18, -12, -6, 0].forEach((db) => { const x = X(db); g.fillRect(Math.round(x), 70, 1, 4); g.textAlign = db === 0 ? "right" : "center"; g.fillText(String(db), db === 0 ? x1 : x, 77); });
+    [-36, -24, -18, -12, -6, 0].forEach((db) => { const x = X(db); g.fillRect(Math.round(x), h - 13, 1, 4); g.textAlign = db === 0 ? "right" : "center"; g.fillText(String(db), db === 0 ? x1 : x, h - 8); });
     g.textAlign = "left";
   }
   function ritaGon(c, gn) {

@@ -295,7 +295,8 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 .ph .ikn:disabled { opacity: .3; }
 .ph .ikn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .ov { display: flex; flex: none; height: 118px; border-bottom: 1px solid var(--line); }
-#arr.mas .ov { flex: 1; min-height: 120px; height: auto; }
+#arr.mas .ov { flex: 1 1 auto; min-height: 84px; height: auto; }
+#arr.mas #mpanel { overflow: auto; }
 .ov .bild { flex: 1; min-width: 0; position: relative; }
 .ov .bild canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .grm { width: 52px; border-left: 1px solid var(--line); position: relative; flex: none; }
@@ -513,5 +514,16 @@ html.farg #lane .lc i, html.farg #lane .lc i::after { background: var(--pc); }
 html.farg .strip.stor.padremsa .hd b, html.farg .strip.stor.padremsa.on .hd b { color: var(--pc); } html.farg .strip.stor.padremsa .mt b { background: var(--pc); }
 html.farg .strip.stor.padremsa .fad.rord .h { background: var(--pc); }   /* sex synthar får inte plats på en rad i panelen */
 #arr.mas .rattar { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 14px 6px; padding: 14px 10px; } #arr.mas .ratt svg { width: 40px; height: 40px; } #arr.mas .ratt .rv { font-size: 9.5px; }
-#arr.mas .modul .rattar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 4px; padding: 12px 10px; overflow: auto; max-height: 42%; }
+#arr.mas .modul .rattar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 4px; padding: 8px 10px 6px; flex: none; }
 #arr.mas .modul .rattar .ratt { flex: 0 0 76px; }
+/* iPad 11 (och låga fönster): MASTER-ytan är bara ~340 pt hög – tätare rader, mindre goniometer, allt får plats utan att rattarnas text klipps */
+@media (max-height: 900px) {
+  #arr.mas #masterHem { grid-template-columns: minmax(0, 1fr) 220px; grid-template-rows: 34px 52px minmax(0, 1fr) 60px; }
+  #arr.mas .modul .rattar .ratt svg { width: 26px; height: 26px; } #arr.mas .modul .rattar .ratt { gap: 2px; }
+  #arr.mas .pl8 { height: 51px; padding-top: 4px; } #arr.mas .pl8 .vd { display: none; } #arr.mas .pl8 canvas { bottom: 5px; }
+  #arr.mas .ov { min-height: 70px; }
+  #arr.mas .modul .rattar { padding: 4px 6px 2px; gap: 4px 2px; } #arr.mas .modul .rattar .ratt { flex: 0 0 64px; }
+  #arr.mas .ph { height: 30px; }
+  #mmat .stor { padding: 6px 12px 2px; } #mmat .prick { height: 26px; } #mmat .et { margin-top: 3px; }
+  #mStaplar { height: 84px; } #mGon { height: 104px; } #mKorrC { height: 22px; } #mmat .rad { padding: 4px 12px; }
+}
