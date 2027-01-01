@@ -84,7 +84,7 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         case "fx.defaults": if let c = bs4_fx_defaults() { reply(["json": String(cString: c)], nil); bs4_free(c) } else { reply(nil, "no defaults") }
         case "lib.list": reply(lib.list(), nil)
         case "lib.pick":
-            page?.pickFolder(message: "Choose your BLONDA SOUNDS folder (the same one as in the SOUNDS app \u2013 usually iCloud Drive \u203a BLONDA SOUNDS).", start: Library.iCloudFolder) { [weak self] u in
+            page?.pickFolder(message: "Choose your BLONDA SOUNDS folder (the same one as in the SOUNDS app \u{2013} usually iCloud Drive \u{203a} BLONDA SOUNDS).", start: Library.iCloudFolder) { [weak self] u in
                 guard let self else { return reply(nil, "gone") }
                 if let u { reply(["ok": self.lib.use(folder: u), "root": self.lib.root.path], nil) } else { reply(["ok": false], nil) }
             }
