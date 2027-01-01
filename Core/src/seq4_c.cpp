@@ -77,6 +77,10 @@ char* bs4_fx_defaults(void) {
     for (int t = 0; t < FxTypes; ++t) { json::Value d = json::Value::object(); for (int k = 0; k < FkKeys; ++k) if (fxHasKey(t, k)) { FxEntry e; e.type = t; d.at(kFxKeyName(k)) = json::Value::number(fxDefault(t, k)); } o.at(fxTypeName(t)) = d; }
     const std::string s = json::dump(o); char* out = (char*)std::malloc(s.size() + 1); std::memcpy(out, s.c_str(), s.size() + 1); return out;
 }
+void bs4_tone_curve(const float* p15, float* out96, double sr) {
+    double p[16]; for (int i = 0; i < 15; ++i) p[i] = p15 ? p15[i] : 0; p[15] = 0;
+    for (int i = 0; i < 96; ++i) { const double f = 20.0 * std::pow(1000.0, i / 95.0); out96[i] = (float)blonda::master::Ton::kurva(sr > 0 ? sr : 48000.0, p, f); }
+}
 char* bs4_master_defs(void) {
     json::Value a = json::Value::array();
     for (int i = 1; i <= 3; ++i) { const auto& d = blonda::master::pluggDef(i); json::Value o = json::Value::object(); o.at("id") = json::Value::string_(d.id); o.at("name") = json::Value::string_(d.namn); o.at("what") = json::Value::string_(d.vad);
@@ -103,6 +107,7 @@ int bs4_cmd(bs4_engine* e, int type, int g, int p, int i, int k, float v, double
     Cmd c; c.t = (Cmd::Type)type; c.g = (int16_t)g; c.p = (int16_t)p; c.i = (int16_t)i; c.k = (int16_t)k; c.v = v; c.at = at;
     return e->eng.send(c) ? 1 : 0;
 }
+void bs4_scope(bs4_engine* e, float* spec96, float* gon512) { float s[Engine::kSpec], g[2 * Engine::kGon]; e->eng.scope(s, g); if (spec96) std::memcpy(spec96, s, sizeof s); if (gon512) std::memcpy(gon512, g, sizeof g); }
 void bs4_meters(bs4_engine* e, float* out19, uint32_t* hits8) { float m[kMeters]; uint32_t h[kGroups]; e->eng.meters(m, h); if (out19) std::memcpy(out19, m, sizeof m); if (hits8) std::memcpy(hits8, h, sizeof h); }
 double bs4_time(bs4_engine* e) { return e->eng.time(); }
 int bs4_events(bs4_engine* e, float* out, int max) { if (!out || max < 1) return 0; std::vector<Event> ev((size_t)max); const int n = e->eng.events(ev.data(), max); for (int i = 0; i < n; ++i) { out[i * 6] = ev[i].g; out[i * 6 + 1] = ev[i].p; out[i * 6 + 2] = ev[i].pat; out[i * 6 + 3] = ev[i].step; out[i * 6 + 4] = ev[i].v; out[i * 6 + 5] = ev[i].note; } return n; }

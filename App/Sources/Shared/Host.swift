@@ -184,8 +184,14 @@ final class Host: NSObject, WKURLSchemeHandler, WKScriptMessageHandlerWithReply,
         case "engine.events":
             var ev = [Float](repeating: 0, count: 6 * 64); let n = bs4_events(e, &ev, 64); reply(["n": n, "ev": Array(ev.prefix(Int(n) * 6))], nil)
         case "engine.meters":
-            var m = [Float](repeating: 0, count: 19), h = [UInt32](repeating: 0, count: 8)
+            var m = [Float](repeating: 0, count: 22), h = [UInt32](repeating: 0, count: 8)
             bs4_meters(e, &m, &h); reply(["m": m, "h": h, "t": bs4_time(e)], nil)
+        case "master.curve":   // TONE-kurvan för bilden
+            let pv = ((o["p"] as? [Any]) ?? []).map { Float(($0 as? NSNumber)?.doubleValue ?? 0) }; var pp = pv + [Float](repeating: 0, count: max(0, 15 - pv.count)); var cv = [Float](repeating: 0, count: 96)
+            bs4_tone_curve(&pp, &cv, audio.sampleRate > 0 ? audio.sampleRate : 48000); reply(["k": cv], nil)
+        case "engine.scope":   // spektrum och goniometer för MASTER-bilden (bara när den syns)
+            var sp = [Float](repeating: 0, count: 96), gn = [Float](repeating: 0, count: 512)
+            bs4_scope(e, &sp, &gn); reply(["spec": sp, "gon": gn], nil)
         case "project.open":
             page?.openFile(types: ["seq4", "json"]) { [weak self] u in
                 guard let u, let d = try? Data(contentsOf: u), let s = String(data: d, encoding: .utf8) else { return reply(["ok": false], nil) }

@@ -25,7 +25,7 @@ constexpr int kGroups = 8, kPads = 16, kPatterns = 16, kMaxBars = 8, kStepsPerBa
 constexpr int kVoices = 64, kBlock = 128, kRack = 8;
 // mätarna: [0..7] gruppernas topp, [8] master topp L, [9] master topp R, [10] master sann topp (max sedan läsning),
 // [11] LUFS kort, [12] LUFS momentan, [13] spelar (0/1), [14] fasen i steg (16-delar sedan start), [15] tempot som spelas
-constexpr int kMeters = 19;   // 0..10 toppar, 11–12 LUFS, 13 spelar, 14 fas, 15 bpm, 16 låtens del (−1 = ingen), 17 scen som spelar (−1 = ingen)
+constexpr int kMeters = 22;   // 19 TAK-sänkning dB, 20 GLUE-sänkning dB, 21 korrelation −1..1   // 0..10 toppar, 11–12 LUFS, 13 spelar, 14 fas, 15 bpm, 16 låtens del (−1 = ingen), 17 scen som spelar (−1 = ingen)
 
 struct SampleData { std::vector<float> L, R; int frames = 0; double rate = 48000; std::string id; };
 
@@ -143,6 +143,10 @@ public:
     void collect();
     /// mätarna (toppar sedan förra läsningen) + läge; padHits: per grupp en bitmask över pads som slagit sedan förra läsningen
     void meters(float out[kMeters], uint32_t padHits[kGroups] = nullptr);
+    /// spektrum (96 staplar dB, 20 Hz–20 kHz log) och goniometer (256 L/R-par) ur masterns mätare. Räknas här (FFT) på anroparens tråd;
+    /// ringen skrivs av ljudtråden utan lås – en enstaka sampel kan vara halvgammal, vilket bilden tål. Aldrig i tester under TSan.
+    static constexpr int kSpec = 96, kGon = 256;
+    void scope(float spec[kSpec], float gon[2 * kGon]);
     /// hämtar händelser (inspelade steg); ger antalet
     int events(Event* out, int max);
     double time() const { return (double)frames_.load(std::memory_order_relaxed); }   // motorns klocka i frames

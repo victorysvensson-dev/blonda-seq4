@@ -29,6 +29,7 @@ char* bs4_project_json(bs4_engine*);
 void bs4_free(char*);
 /// MASTER-kedjans pluggar (tone, glue, width) med rattar: JSON [{id, name, p:[{id,name,min,max,std,unit,log}]}]; anroparen frigör med bs4_free
 char* bs4_master_defs(void);
+void bs4_tone_curve(const float* p15, float* out96, double sr);   /* TONE-kurvan (dB vid 96 log-frekvenser 20 Hz–20 kHz) för bilden, samma filter som hörs */
 /// gruppens synth: "" = sampel, "bris" = BLONDA BRIS (padsen blir toner)
 void bs4_group_synth(bs4_engine*, int group, const char* synth, int preset);
 /// synthens fabriksljud som JSON-lista med namn; anroparen frigör med bs4_free
@@ -46,7 +47,8 @@ char* bs4_fx_defaults(void);
 int bs4_cmd(bs4_engine*, int type, int g, int p, int i, int k, float v, double at);
 
 /// mätarna (16 värden, se seq4.hpp) och pad-slag per grupp (8 bitmaskar); nollar topparna
-void bs4_meters(bs4_engine*, float* out19, uint32_t* hits8);   /* 19 värden: toppar, LUFS, spelar, fas, bpm, låtens del, scen, glitch-mask */
+void bs4_meters(bs4_engine*, float* out19, uint32_t* hits8);   /* 22 värden: toppar, LUFS, spelar, fas, bpm, låtens del, scen, glitch-mask, TAK-/GLUE-sänkning dB, korrelation */
+void bs4_scope(bs4_engine*, float* spec96, float* gon512);        /* spektrum 96 staplar (dB) och goniometer 256 L/R-par, för MASTER-bilden */
 double bs4_time(bs4_engine*);
 /// inspelade steg sedan förra anropet: ger antalet; varje händelse = 5 tal [grupp, pad, mönster, steg, anslag] i out (plats för max × 5)
 int bs4_events(bs4_engine*, float* out, int max);

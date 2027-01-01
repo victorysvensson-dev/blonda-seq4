@@ -5,6 +5,7 @@
   const S = window.__S, E = window.__E, nat = window.__nat, laddaLibRef = window.__laddaLib, tilldelaRef = window.__tilldela, $ = (s) => document.querySelector(s), $$ = (s) => Array.from(document.querySelectorAll(s));
   const ok = [], fel = [], sov = (ms) => new Promise((r) => setTimeout(r, ms));
   const T = (namn, v, info) => { if (v) ok.push(namn); else fel.push(namn + (info != null ? ": " + info : "")); };
+  const ritaMasterKlar = () => sov(250);
   const meters = async () => (await nat("engine.meters")).m;   // obs: pulsen läser också, så toppar hämtas från S.peaks (utjämnade) och slag från S.hitMask
   const klick = (el) => { el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1 })); el.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 })); el.click(); };
   try {
@@ -57,11 +58,12 @@
     $("#fxAdd").value = "m:eq"; $("#fxAdd").dispatchEvent(new Event("change")); T("eq på mastern", S.P.master.length === 1 && S.P.master[0].type === "eq");
     S.peaks.fill(0); await sov(900); T("ljud genom fx", S.peaks[8] > 0.05 && isFinite(S.peaks[8]), S.peaks[8]);
     // MASTER-kedjan: TONE med OUTPUT −12 dB sänker mastern (mäts medan samma mönster spelar)
-    { T("master-kedjan ritad", $$("#mchain .fx").length === 3 && $$("#mchain .ratt").length >= 20, $$("#mchain .ratt").length);
+    { await ritaMasterKlar(); T("master-kedjan ritad (rack + TONE/GLUE/WIDTH/TAK)", $$("#mkedja .pl8").length === 12 && $$("#mkedja .pl8.fast").length === 4, $$("#mkedja .pl8").length); $$("#mkedja .pl8.fast")[0].click(); await sov(150); T("TONE öppnad med bild och rattar", $$("#mpanel .ratt").length >= 15 && !!$("#mpanel .bild canvas"), $$("#mpanel .ratt").length);
       const fore = S.peaks[8]; S.P.mchain[0].on = true; S.P.mchain[0].p[14] = -12; E.chainOn(0, true); E.chainParam(0, 14, -12); await sov(400); S.peaks.fill(0); await sov(900);
       T("tone −12 dB sänker mastern", S.peaks[8] < fore * 0.5 && S.peaks[8] > 0, S.peaks[8] + " mot " + fore); S.P.mchain[0].on = false; E.chainOn(0, false); await sov(300); }
-    T("fx-rader ritade", $$("#fxRack .fx").length === 2 && $$("#fxRack .ratt").length >= 10);
-    $$("#fxRack .fxh .ikn")[0].click(); T("fx av", g.rack[0].on === false); $$("#fxRack .fxh .ikn")[0].click();
+    T("fx-kedjan ritad: två rutor, sex tomma, modulen med bild", $$("#fxKedja .pl8:not(.ny)").length === 1 && $$("#fxKedja .pl8.ny").length === 7 && $$("#fxPanel .ratt").length >= 5 && !!$("#fxPanel .bild canvas"), $$("#fxKedja .pl8").length);
+    $$("#fxKedja .pl8 .pa")[0].click(); T("fx av", g.rack[0].on === false); $$("#fxKedja .pl8 .pa")[0].click(); T("fx på igen", g.rack[0].on === true);
+    T("masterns fx i MASTER-kedjan", $$("#mkedja .pl8:not(.ny):not(.fast)").length === 1);
     // ---- mönster, takter, scen
     $$("#bars button")[1].click(); T("2 takter", pt.bars === 2);
     $("#scener .kn:last-child").click(); T("ny scen", S.P.scenes.length === 2);
@@ -148,7 +150,7 @@
       const f = $$("#mixStor .fad")[1], fr = f.getBoundingClientRect(), fx = fr.left + fr.width / 2, fy = fr.top + fr.height / 2; f.dispatchEvent(new PointerEvent("pointerdown", { clientX: fx, clientY: fy, pointerId: 22, bubbles: true })); f.dispatchEvent(new PointerEvent("pointermove", { clientX: fx, clientY: fy + 40, pointerId: 22, bubbles: true })); f.dispatchEvent(new PointerEvent("pointerup", { clientX: fx, clientY: fy + 40, pointerId: 22, bubbles: true })); await sov(50);
       T("fadern sänker gruppen", S.P.g[1].level < 1 && S.P.g[1].level > 0, S.P.g[1].level); S.P.g[1].level = 1; E.groupParam(1, 0, 1);
       $$("#mixLage button")[3].click(); await sov(50); T("en grupps 16 pads", $$("#mixStor .strip.padremsa").length === 16 && S.g === 2); $$("#mixLage button")[0].click(); await sov(50);
-      $$("#arrVal button")[2].click(); T("MASTER-fliken flyttar ner MASTER-delen", !!$("#arr #masterHem") && !!$("#arr #mchain")); $$("#arrVal button")[0].click(); T("MASTER tillbaka i panelen", !!$("#masterPlats #masterHem")); S.g = 0; window.__ritaAllt(); }
+      $$("#arrVal button")[2].click(); T("MASTER-fliken flyttar ner MASTER-delen", !!$("#arr #masterHem") && !!$("#arr #mkedja") && !!$("#mspek canvas")); $$("#arrVal button")[0].click(); T("MASTER tillbaka i panelen", !!$("#masterPlats #masterHem")); S.g = 0; window.__ritaAllt(); }
     // radlängd per pad, blocklängd med handtaget, CHOP till steg på en pad, färginställningen
     { const GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur]; S.g = 0; GR().cur = 0; const pt = PT(); pt.rowLen[3] = 12; E.rowLen(0, 3, 0, 12); window.__ritaAllt(); window.__visaTakt(0);
       const gi = window.__gridInfo(); T("radslut ritas", $$("#gridRuta .rl.kort").length === 1 && (gi.n <= 12 || $$("#gridRuta .gc.ute").length === gi.n - 12), $$("#gridRuta .gc.ute").length);

@@ -38,14 +38,15 @@ def main():
             assert pg.evaluate("window.__S.P.g[0].pat[3].g[0].filter(Boolean).length") == 7, "klick igen tar bort steget"
             assert pg.locator("#gridRuta .gc.on").count() == 7, "sju prickar ritade"
             pg.select_option("#fxAdd", "drumbus"); pg.select_option("#fxAdd", "m:eq")
-            assert pg.locator("#fxRack .fx").count() == 2, "två effekter"
+            assert pg.locator("#fxKedja .pl8:not(.ny)").count() == 1 and pg.locator("#fxPanel .ratt").count() >= 5, "effekten i kedjan med modul"
             pg.locator("#scener .kn").last.click(); assert pg.locator("#scener .kn").count() == 3, "scen tillagd"
             pg.locator("#mode button").nth(1).click(); pg.locator("#choke button").nth(2).click(); pg.locator("#cut").click(); pg.locator("#gMute").click(); pg.locator("#gSolo").click(); pg.locator("#limOn").click()
             pg.locator("#padLage button").nth(2).click(); assert pg.locator("#pads .pad .ton").count() == 16, "keys-läget visar toner"; pg.locator("#padLage button").nth(0).click()
             pg.locator("#repeat button").nth(4).click(); assert pg.evaluate("window.__S.repeat") == 4, "repeat 1/16"; pg.locator("#repeat button").nth(0).click()
             pg.locator("#songOn").click(); assert pg.evaluate("window.__S.P.song.length") == 1 and pg.evaluate("window.__S.P.songOn"), "song på med en del"; pg.locator("#song .kn").last.click(); assert pg.evaluate("window.__S.P.song.length") == 2, "del tillagd"
             pg.locator("#gSynth button").nth(1).click(); assert pg.evaluate("window.__S.P.g[0].synth") == "bris" and pg.locator("#gPreset option").count() >= 4 and "C3" in pg.inner_text("#pads"), "BRIS-grupp med toner på padsen"; pg.locator("#gSynth button").nth(0).click()
-            assert pg.locator("#mchain .fx").count() == 3, "master-kedjan"; pg.locator("#mchain .fxh .ikn").nth(1).click(); assert pg.evaluate("window.__S.P.mchain[1].on"), "glue på"
+            assert pg.locator("#mkedja .pl8.fast").count() == 4 and pg.locator("#mkedja .pl8:not(.ny):not(.fast)").count() == 1, "master-kedjan"; pg.locator("#mkedja .pl8.fast .pa").nth(1).click(); assert pg.evaluate("window.__S.P.mchain[1].on"), "glue på"
+            pg.locator("#mkedja .pl8.fast").nth(1).click(); assert pg.locator("#mpanel .ratt").count() >= 1 and pg.locator("#mpanel .grm canvas").count() == 1, "GLUE-modulen med GR-mätare"
             # tonhöjd per steg: cmd-drag på ett tänt steg
             pg.evaluate("""() => { const S = window.__S; S.g = 0; const g = S.P.g[0]; g.pat[g.cur].g[0][0] = [100, 0]; window.__ritaAllt(); }""")
             cel = pg.locator("#gridRuta .gc.on").first; bb = cel.bounding_box(); cx, cy = bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2

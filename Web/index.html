@@ -94,13 +94,23 @@
       <div class="rub"><span>MIXER</span><span class="lt">A–H</span></div>
       <div id="mix"></div>
       <div class="rub"><span>FX</span><span><select id="fxAdd" aria-label="Add effect"><option value="">+ ADD</option></select></span></div>
-      <div id="fxRack"></div>
+      <div id="fxKedja" class="kedja"></div>
+      <div id="fxPanel" class="modul"></div>
       <div id="masterPlats"><div id="masterHem">
-      <div class="rub"><span>MASTER</span><span><button class="kn vx" id="limOn">LIMITER</button></span></div>
-      <div id="masterRattar" class="rattar"></div>
-      <div id="mchain"></div>
-      <div class="rub"><span>METERS</span><span class="lt" id="lufs">–</span></div>
-      <canvas id="matare"></canvas>
+      <div class="rub"><span>MASTER</span><span class="mrub"><span class="lt" id="lufs">–</span><button class="kn vx" id="limOn" title="TAK true-peak limiter on the master">LIMITER</button></span></div>
+      <div id="mkedja" class="kedja"></div>
+      <div id="mpanel" class="modul"></div>
+      <div id="mmat">
+        <div class="rub"><span>LOUDNESS</span><span class="lt">SHORT TERM</span></div>
+        <div class="stor"><svg id="mLufs" class="prick"></svg><div class="et">LUFS · SHORT TERM</div></div>
+        <canvas id="mStaplar"></canvas>
+        <div class="rad"><span>TRUE PEAK MAX</span><b id="mTp">–</b></div>
+        <div class="rad"><span>INTEGRATED (PLAYED)</span><b id="mInt">–</b></div>
+        <div class="rub"><span>STEREO</span><b id="mKorr" class="lt">–</b></div>
+        <canvas id="mGon"></canvas>
+        <canvas id="mKorrC"></canvas>
+      </div>
+      <div id="mspek"><canvas></canvas></div>
       </div></div>
     </section>
   </main>
@@ -112,6 +122,7 @@
 </div>
 <div id="popup" hidden></div>
 <div id="toast"></div>
+<script src="bilder.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

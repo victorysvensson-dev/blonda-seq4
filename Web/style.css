@@ -233,11 +233,75 @@ main > section { min-height: 0; min-width: 0; display: flex; flex-direction: col
 #arr.live #arrScen, #arr.live #arrSong { display: none; }
 /* MASTER i nedre ytan: som BLONDA MASTER, pluggarna i kolumner */
 #arr.mas #arrScen, #arr.mas #arrSong { display: none; }
-#arr.mas #masterHem { grid-column: 1 / -1; min-height: 0; overflow: auto; display: grid; grid-template-columns: 220px minmax(0, 1fr) 260px; grid-template-rows: 34px minmax(0, 1fr); }
-#arr.mas #masterHem > .rub:first-child { grid-column: 1; } #arr.mas #masterHem #masterRattar { grid-column: 1; grid-row: 2; align-content: start; border-right: 1px solid var(--line); }
-#arr.mas #masterHem #mchain { grid-column: 2; grid-row: 1 / 3; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-right: 1px solid var(--line); overflow: auto; }
-#arr.mas #masterHem #mchain .fx { border-right: 1px solid var(--line); } #arr.mas #masterHem #mchain .fx:last-child { border-right: 0; }
-#arr.mas #masterHem > .rub:nth-of-type(2) { grid-column: 3; grid-row: 1; } #arr.mas #masterHem #matare { grid-column: 3; grid-row: 2; width: 100%; height: 100%; min-height: 0; }
+/* MASTER i nedre ytan: BLONDA MASTER:s upplägg – kedjan i rad, vald modul med bild och rattar, mätare till höger, spektrum under */
+#arr.mas #masterHem { grid-column: 1 / -1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 250px; grid-template-rows: 34px 64px minmax(0, 1fr) 96px; }
+#arr.mas #masterHem > .rub:first-child { grid-column: 1 / -1; grid-row: 1; }
+#arr.mas #mkedja { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+#arr.mas #mpanel { grid-column: 1; grid-row: 3; border-right: 1px solid var(--line); min-height: 0; }
+#arr.mas #mmat { grid-column: 2; grid-row: 3 / 5; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+#arr.mas #mspek { grid-column: 1; grid-row: 4; position: relative; border-top: 1px solid var(--line); border-right: 1px solid var(--line); }
+#mspek canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* MASTER i sidopanelen (smal): kedjan som rutor i 4 kolumner, modulen under, mätarna minst */
+#masterPlats #mkedja { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#fxKedja { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#fxKedja .pl8:nth-child(4n) { border-right: 1px solid var(--line); } #fxKedja .pl8:nth-child(2n) { border-right: 0; }
+#masterPlats #mmat { border-bottom: 1px solid var(--line); }
+#masterPlats #mmat .stor, #masterPlats #mmat .rad, #masterPlats #mmat .rub:last-of-type, #masterPlats #mGon, #masterPlats #mKorrC, #masterPlats #mspek { display: none; }
+#masterPlats #mmat > .rub:first-child { display: flex; }
+.mrub { display: flex; align-items: center; gap: 10px; }
+#mmat .stor { padding: 10px 14px 4px; border-bottom: 1px solid var(--line); }
+#mmat .prick { display: block; width: 100%; height: 34px; color: var(--ink); }
+#mmat .et { color: var(--mute); font-size: 7.5px; letter-spacing: .18em; margin-top: 6px; }
+#mmat .rad { display: flex; justify-content: space-between; padding: 6px 14px; color: var(--mute); font-size: 8.5px; letter-spacing: .14em; border-bottom: 1px solid var(--line); }
+#mmat .rad b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+#mStaplar { width: 100%; height: 92px; flex: none; }
+#mGon { width: 100%; height: 150px; flex: none; }
+#mKorrC { width: 100%; height: 28px; flex: none; }
+/* kedjan: rutor som i MASTER (nr, namn, värden, strömbrytare, liten bild) */
+.kedja { display: grid; border-bottom: 1px solid var(--line); }
+.pl8 { position: relative; border-right: 1px solid var(--line); padding: 6px 8px 0 9px; text-align: left; display: flex; flex-direction: column; min-width: 0; height: 63px; box-sizing: border-box; background: var(--bg); transition: background .12s; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pl8:nth-child(4n) { border-right: 0; } #arr.mas .pl8:nth-child(4n) { border-right: 1px solid var(--line); } #arr.mas .pl8:last-child { border-right: 0; }
+#masterPlats .pl8, #fxKedja .pl8 { border-bottom: 1px solid var(--line); }
+.pl8:hover { background: var(--yta); }
+.pl8.vald { background: var(--yta); }
+.pl8.vald::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--a); }
+.pl8 .nr { color: var(--mute); font-size: 7.5px; letter-spacing: .12em; }
+.pl8 .nm { font-size: 9.5px; letter-spacing: .13em; font-weight: 500; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl8 .vd { color: var(--mute); font-size: 7px; letter-spacing: .1em; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl8.av .nm, .pl8.av .vd, .pl8.av canvas { opacity: .35; }
+.pl8 canvas { position: absolute; right: 8px; bottom: 7px; width: 34px; height: 16px; }
+.pl8 .gr { position: absolute; left: 9px; right: 48px; bottom: 7px; height: 3px; background: var(--svag); }
+.pl8 .gr i { position: absolute; right: 0; top: 0; bottom: 0; width: 0; background: var(--ink); }
+.pl8 .pa { position: absolute; right: 4px; top: 4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; color: var(--ink); }
+.pl8 .pa:hover { background: var(--svag); }
+.pl8.av .pa { color: var(--mute); }
+.pl8.drar { cursor: grabbing; z-index: 5; box-shadow: 0 0 0 1px var(--ink), 0 10px 24px rgba(0, 0, 0, .18); transition: none; }
+.pl8.mal { background: var(--a); color: var(--a-ink); } .pl8.mal .nr, .pl8.mal .vd { color: var(--a-ink); }
+.pl8.ny { color: var(--mute); }
+.pl8.ny svg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: .28; }
+.pl8.ny:hover svg { opacity: 1; }
+.pl8.fast { cursor: pointer; }
+.pl8.fast .nr::after { content: "  \b7  FIXED"; }
+/* den valda modulen: rubrik, bild (+ sänkningsmätare), rattar */
+.modul { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-bottom: 1px solid var(--line); }
+.modul:empty { display: none; }
+.ph { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 14px; flex: none; border-bottom: 1px solid var(--line); }
+.ph .nr { color: var(--mute); font-size: 7.5px; border: 1px solid var(--line); border-radius: 9px; padding: 3px 7px 2px; white-space: nowrap; }
+.ph .t { font-weight: 500; font-size: 10.5px; letter-spacing: .2em; white-space: nowrap; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.ph .v { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 8px; }
+.ph.av .t { opacity: .4; }
+.ph .ikn { width: 26px; height: 22px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 11px; color: var(--mute); flex: none; }
+.ph .ikn:hover { border-color: var(--ink); color: var(--ink); }
+.ph .ikn:disabled { opacity: .3; }
+.ph .ikn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.ov { display: flex; flex: none; height: 118px; border-bottom: 1px solid var(--line); }
+#arr.mas .ov { flex: 1; min-height: 120px; height: auto; }
+.ov .bild { flex: 1; min-width: 0; position: relative; }
+.ov .bild canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.grm { width: 52px; border-left: 1px solid var(--line); position: relative; flex: none; }
+.grm canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.modul .rattar { border-bottom: 0; flex: none; }
+.modul .rattar .ratt { flex: 0 0 20%; }
 /* FULL: sequencern över hela mittytan (pads och nedre ytan göms, raderna växer) */
 #mitt.full { grid-template-rows: 34px auto auto minmax(0, 1fr) 0; }
 #mitt.full #arbete { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; overflow: hidden; }
@@ -339,7 +403,6 @@ body { touch-action: manipulation; }
 .fx .rattar { border-bottom: 0; padding-top: 2px; }
 .fx .rattar .ratt { flex: 0 0 20%; }
 #grpRattar .ratt, #masterRattar .ratt { flex: 0 0 25%; }
-#matare { width: 100%; height: 86px; border-bottom: 1px solid var(--line); }
 /* vågformen med utsnittet (start/end) */
 #vag { position: relative; height: 72px; border-bottom: 1px solid var(--line); touch-action: none; cursor: col-resize; }
 #vag svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -450,3 +513,5 @@ html.farg #lane .lc i, html.farg #lane .lc i::after { background: var(--pc); }
 html.farg .strip.stor.padremsa .hd b, html.farg .strip.stor.padremsa.on .hd b { color: var(--pc); } html.farg .strip.stor.padremsa .mt b { background: var(--pc); }
 html.farg .strip.stor.padremsa .fad.rord .h { background: var(--pc); }   /* sex synthar får inte plats på en rad i panelen */
 #arr.mas .rattar { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 14px 6px; padding: 14px 10px; } #arr.mas .ratt svg { width: 40px; height: 40px; } #arr.mas .ratt .rv { font-size: 9.5px; }
+#arr.mas .modul .rattar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 4px; padding: 12px 10px; overflow: auto; max-height: 42%; }
+#arr.mas .modul .rattar .ratt { flex: 0 0 76px; }

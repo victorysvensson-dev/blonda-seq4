@@ -63,7 +63,7 @@ int main() {
         const float v100 = .5f * ((100.f / 127) * (100.f / 127) * .85f + .15f);
         CHECK(std::fabs(peak(L, LAT + (long long)(STEP * 4), LAT + (long long)(STEP * 4) + 10) - (1.f + v100)) < .02f, "nivå på steg 4: %.3f", peak(L, LAT + (long long)(STEP * 4), LAT + (long long)(STEP * 4) + 10));
         CHECK(finite(L) && finite(R), "finite");
-        float m[19]; uint32_t h[8]; bs4_meters(e, m, h);
+        float m[22]; uint32_t h[8]; bs4_meters(e, m, h);
         CHECK(m[13] == 1.f, "spelar"); CHECK(std::fabs(m[14] - (32.f - LAT / (float)STEP)) < 1e-3f, "fasen 32 steg minus fördröjningen (det som hörs): %f", m[14]); CHECK(h[0] == 3u, "pad-slag mask %u", h[0]); CHECK(m[8] > .9f, "master topp %f", m[8]);
         bs4_destroy(e);
     }
@@ -146,7 +146,7 @@ int main() {
         bs4_cmd(e, 10, 1, 0, 0, GkSolo, 0, 0); bs4_cmd(e, 14, 0, 0, 0, MkLevel, .25f, 0); hit(4800); CHECK(std::fabs(rms(L, 2000, 4800) / ref - .25f) < .03f, "master .25: %f", rms(L, 2000, 4800) / ref);
         bs4_cmd(e, 14, 0, 0, 0, MkLevel, 2, 0); bs4_cmd(e, 14, 0, 0, 0, MkLimiter, 1, 0); bs4_cmd(e, 14, 0, 0, 0, MkCeiling, -1, 0); bs4_cmd(e, 9, 0, 2, 0, PkLevel, 2, 0); hit(SR);
         CHECK(peak(L, 4800, 48000) <= std::pow(10.f, -1.f / 20) + .01f && peak(L, 4800, 48000) > .5f, "limitern håller −1 dBTP: %f", peak(L, 4800, 48000));
-        float m[19]; bs4_meters(e, m, nullptr); CHECK(m[11] > -30 && m[11] < 0, "LUFS kort %f", m[11]);
+        float m[22]; bs4_meters(e, m, nullptr); CHECK(m[11] > -30 && m[11] < 0, "LUFS kort %f", m[11]);
         bs4_destroy(e);
     }
     // ---- 7. fx-rack: en effekt ändrar ljudet, uppdaterade rattar utan nya objekt, master-rack
@@ -265,7 +265,7 @@ int main() {
         CHECK(rms(L, (long long)(STEP * 4), (long long)(STEP * 7)) < rms(L, 500, (long long)STEP) * .5f, "gate 1 steg: tystare efter release: %f mot %f", rms(L, (long long)(STEP * 4), (long long)(STEP * 7)), rms(L, 500, (long long)STEP));
         CHECK(rms(L, (long long)(STEP * 8) + 500, (long long)(STEP * 9)) > .01f, "tonen på steg 8 (pad 8 = root + 7) låter");
         CHECK(finite(L) && finite(R), "finite");
-        float m[19]; uint32_t h[8]; bs4_meters(e, m, h); CHECK((h[0] & 0x81) == 0x81, "pad-slag från synthen: %u", h[0]);
+        float m[22]; uint32_t h[8]; bs4_meters(e, m, h); CHECK((h[0] & 0x81) == 0x81, "pad-slag från synthen: %u", h[0]);
         bs4_cmd(e, 1, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)SR);
         // live-ton: hålls tills release
         bs4_cmd(e, 4, 0, 3, 0, 0, 1, 0); play(e, L, R, (long long)(SR * .8)); const float held = rms(L, 30000, 38000);
@@ -361,9 +361,9 @@ int main() {
         bs4_cmd(e, 6, 0, 2, 0, 0, 1, 0); bs4_cmd(e, 27, 0, 2, 0, 0, 16, 0);   // ton hela takten
         bs4_cmd(e, 0, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 4));
         bs4_cmd(e, 32, 0, 128, 0, 0, 1, 0); play(e, L, R, (long long)(STEP * 4));   // GATE som lager, skiva 1 steg → halva steget tyst
-        { float m[19]; bs4_meters(e, m, nullptr); CHECK(((int)m[18] & 128) != 0, "glitch-masken visar GATE: %d", (int)m[18]); }
+        { float m[22]; bs4_meters(e, m, nullptr); CHECK(((int)m[18] & 128) != 0, "glitch-masken visar GATE: %d", (int)m[18]); }
         { const long long h = (long long)(STEP / 2); const float a = rms(L, LAT + h / 4, LAT + h * 3 / 4), b = rms(L, LAT + h + h / 4, LAT + h + h * 3 / 4); CHECK((a < b * .1f || b < a * .1f) && std::max(a, b) > .01f, "gate: ena halvan tyst (%f / %f)", a, b); }
-        bs4_cmd(e, 32, 0, 0, 0, 0, 1, 0); play(e, L, R, (long long)(STEP * 4)); { float m[19]; bs4_meters(e, m, nullptr); CHECK((int)m[18] == 0, "släppt: masken tom"); }
+        bs4_cmd(e, 32, 0, 0, 0, 0, 1, 0); play(e, L, R, (long long)(STEP * 4)); { float m[22]; bs4_meters(e, m, nullptr); CHECK((int)m[18] == 0, "släppt: masken tom"); }
         bs4_cmd(e, 33, 0, 0, 0, 0, -1, 0); play(e, L, R, (long long)(STEP * 8)); const float lp = rms(L, (long long)(STEP * 6), (long long)(STEP * 8)); bs4_cmd(e, 33, 0, 0, 0, 0, 0, 0); play(e, L, R, (long long)(STEP * 8)); const float ren = rms(L, (long long)(STEP * 6), (long long)(STEP * 8));
         CHECK(lp < ren * .5f && ren > .01f, "lågpass −1 dämpar 440 Hz: %f mot %f", lp, ren);
         bs4_destroy(e);
@@ -432,6 +432,17 @@ int main() {
         e = make(basic(padJson("t", "\"samp\":{\"fType\":1,\"fCut\":0.6,\"velFilt\":1}").c_str()));
         hit(.2f, 0, SR / 2); const float vs = rms(L, LAT + 4000, LAT + 12000); hit(1.f, 0, SR / 2); const float vh = rms(L, LAT + 4000, LAT + 12000);
         CHECK(vs < vh * .5f, "velFilt: svagt anslag (%.3f) dovare än hårt (%.3f)", vs, vh); bs4_destroy(e);
+    }
+    // ---- 12d. Mätare för MASTER-bilden: TAK-sänkning när mastern drivs hårt, spektrumets topp vid tonen, goniometern
+    {
+        bs4_engine* e = make(basic(padJson("t", "\"level\":1.0").c_str())); bs4_cmd(e, 14, 0, 0, 0, 1, 1, 0); bs4_cmd(e, 14, 0, 0, 0, 3, 18, 0);   /* limiter på, in +18 dB */
+        bs4_cmd(e, 15, 0, 0, 0, 0, 0, 0); play(e, L, R, 600); bs4_cmd(e, 4, 0, 2, 0, 0, 1, 0); play(e, L, R, SR / 2);
+        float m[22]; bs4_meters(e, m, nullptr); CHECK(m[19] < -6, "TAK sänker när in = +18 dB: %.1f dB", m[19]);
+        CHECK(m[21] > .9f, "korrelation för mono-ton ≈ +1: %.2f", m[21]);
+        float sp[96], gn[512]; bs4_scope(e, sp, gn); int topp = 0; for (int i = 1; i < 96; ++i) if (sp[i] > sp[topp]) topp = i;
+        const double fTopp = 20 * std::pow(1000.0, (topp + .5) / 96); CHECK(fTopp > 380 && fTopp < 510, "spektrumets topp vid 440 Hz: stapel %d ≈ %.0f Hz (%.1f dB)", topp, fTopp, sp[topp]);
+        float mx = 0; for (int i = 0; i < 512; ++i) mx = std::max(mx, std::fabs(gn[i])); CHECK(mx > .05f, "goniometern har signal: %.3f", mx);
+        bs4_destroy(e);
     }
     // ---- 13. MASTER-kedjan: tone (EQ) och width ändrar ljudet, glue sänker toppar
     {

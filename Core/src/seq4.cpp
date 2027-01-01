@@ -296,7 +296,7 @@ struct Engine::Impl {
     // mätare
     std::atomic<float> peak[kGroups + 3];   // grupper, master L, R, sann topp
     std::atomic<uint32_t> hits[kGroups];
-    std::atomic<float> lufsS{-70}, lufsM{-70};
+    std::atomic<float> lufsS{-70}, lufsM{-70}, takGr{0}, glueGr{0}, korrOut{0};
     std::atomic<float> phaseOut{0}, bpmOut{120}; std::atomic<int> songOut{-1}, sceneOut{-1};
     std::atomic<bool> playOut{false};
 
@@ -693,6 +693,9 @@ struct Engine::Impl {
         }
         const float tp = (float)mat.tpMax; mat.nollaMax(); if (tp > peak[kGroups + 2].load(std::memory_order_relaxed)) peak[kGroups + 2].store(tp, std::memory_order_relaxed);
         lufsS.store((float)mat.ls.kortvarig(), std::memory_order_relaxed); lufsM.store((float)mat.ls.momentan(), std::memory_order_relaxed);
+        { const float tg = (float)tak.tagGr(), gg = proj && proj->mchain[1].on ? (float)tryck.tagGr() : 0.f;   // djupaste sänkningen sedan sidan läste
+          if (tg < takGr.load(std::memory_order_relaxed)) takGr.store(tg, std::memory_order_relaxed); if (gg < glueGr.load(std::memory_order_relaxed)) glueGr.store(gg, std::memory_order_relaxed);
+          korrOut.store((float)mat.korrelation(), std::memory_order_relaxed); }
         phaseOut.store((float)std::max(0.0, phaseBase + (stepFramesNow > 0 ? songFrame / stepFramesNow : 0.0)), std::memory_order_relaxed); playOut.store(playing, std::memory_order_relaxed); songOut.store(playing ? songIx : -1, std::memory_order_relaxed); sceneOut.store(curScene, std::memory_order_relaxed); bpmOut.store(proj ? (float)proj->bpm : 120.f, std::memory_order_relaxed);
         self->frames_.store(now + n, std::memory_order_relaxed);
     }
@@ -755,9 +758,15 @@ void Engine::meters(float out[kMeters], uint32_t padHits[kGroups]) {
     out[11] = m_->lufsS.load(std::memory_order_relaxed); out[12] = m_->lufsM.load(std::memory_order_relaxed);
     out[16] = (float)m_->songOut.load(std::memory_order_relaxed); out[17] = (float)m_->sceneOut.load(std::memory_order_relaxed); out[18] = (float)m_->gxMask.load(std::memory_order_relaxed);
     out[13] = m_->playOut.load(std::memory_order_relaxed) ? 1.f : 0.f; out[14] = m_->phaseOut.load(std::memory_order_relaxed); out[15] = m_->bpmOut.load(std::memory_order_relaxed);
+    out[19] = m_->takGr.exchange(0.f, std::memory_order_relaxed); out[20] = m_->glueGr.exchange(0.f, std::memory_order_relaxed); out[21] = m_->korrOut.load(std::memory_order_relaxed);
     if (padHits) for (int i = 0; i < kGroups; ++i) padHits[i] = m_->hits[i].exchange(0u, std::memory_order_relaxed);
 }
 void Engine::process(float* L, float* R, int n) { m_->process(L, R, n); }
+void Engine::scope(float spec[kSpec], float gon[2 * kGon]) {
+    static_assert(kSpec == master::Matare::kBand && kGon == master::Matare::kGon, "mätarens storlekar");
+    m_->mat.spektrum(); for (int i = 0; i < kSpec; ++i) spec[i] = m_->mat.band[i];
+    for (int i = 0; i < 2 * kGon; ++i) gon[i] = m_->mat.gon[i];
+}
 int Engine::events(Event* out, int max) { int n = 0; Event e; while (n < max && m_->events.pop(e)) out[n++] = e; return n; }
 int Engine::latency() const { return m_->tak.latens(); }
 

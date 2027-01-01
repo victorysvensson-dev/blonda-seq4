@@ -7,14 +7,14 @@
   const klamp = (v, a, b) => Math.min(b, Math.max(a, v)), nm = (v, d) => (v == null || isNaN(+v) ? d : +v);
   const H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.seq4;
   // bryggan: i en vanlig webbläsare (sidtestet i CI) svarar en låtsasbrygga så att sidan går att rita och klicka i
-  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.meters": () => ({ m: new Array(16).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }), "own.record": () => ({ ok: false, error: "no input in the browser" }), "synth.presets": () => ({ json: JSON.stringify(["init", "Poly Magic", "Brass", "Pad"]) }), "master.defs": () => ({ json: JSON.stringify([{ id: "ton", name: "EQ", what: "tone", p: [{ id: "hp", name: "LOW CUT", min: 10, max: 300, std: 10, unit: "Hz", log: 1 }] }, { id: "tryck", name: "COMPRESSOR", what: "glue", p: [{ id: "thr", name: "THRESHOLD", min: -40, max: 0, std: -12, unit: "dB", log: 0 }] }, { id: "bredd", name: "WIDTH", what: "stereo", p: [{ id: "br", name: "WIDTH", min: 0, max: 200, std: 100, unit: "%", log: 0 }] }]) }), "sample.onsets": () => ({ ok: true, onsets: [0, .25, .5, .75] }), "sample.preview": () => ({ ok: true, dur: 1 }), "sample.process": (a) => ({ ok: true, sound: { id: "local:edit-" + a.op, name: a.name, type: "SEQ.4" } }), "sample.preview.stop": () => ({ ok: true }), "sample.wave": () => ({ ok: true, peaks: Array.from({ length: 300 }, (_, i) => Math.abs(Math.sin(i / 9)) * Math.exp(-i / 120)), dur: 1 }) };
+  const fake = { info: () => ({ version: "0.0.0", selftest: false, latency: 252, rate: 48000, platform: "web" }), "audio.start": () => ({ ok: true, rate: 48000 }), "lib.list": () => ({ root: "", exists: false, sounds: [], kits: [], types: [] }), "engine.scope": () => ({ spec: Array.from({ length: 96 }, (_, i) => -30 - i * 0.4 - Math.random() * 6), gon: Array.from({ length: 512 }, () => (Math.random() - 0.5) * 0.4) }), "master.curve": () => ({ k: new Array(96).fill(0) }), "engine.meters": () => ({ m: new Array(22).fill(0), h: new Array(8).fill(0), t: 0 }), "engine.cmd": () => ({ ok: true }), "engine.load": () => ({ ok: true }), "sample.load": () => ({ ok: true }), "prefs.get": () => ({ value: "" }), "project.recent": () => ({ path: "" }), "fx.defaults": () => ({ json: "{}" }), "engine.events": () => ({ n: 0, ev: [] }), "own.record": () => ({ ok: false, error: "no input in the browser" }), "synth.presets": () => ({ json: JSON.stringify(["init", "Poly Magic", "Brass", "Pad"]) }), "master.defs": () => ({ json: JSON.stringify([{ id: "ton", name: "EQ", what: "tone", p: [{ id: "hp", name: "LOW CUT", min: 10, max: 300, std: 10, unit: "Hz", log: 1 }] }, { id: "tryck", name: "COMPRESSOR", what: "glue", p: [{ id: "thr", name: "THRESHOLD", min: -40, max: 0, std: -12, unit: "dB", log: 0 }] }, { id: "bredd", name: "WIDTH", what: "stereo", p: [{ id: "br", name: "WIDTH", min: 0, max: 200, std: 100, unit: "%", log: 0 }] }]) }), "sample.onsets": () => ({ ok: true, onsets: [0, .25, .5, .75] }), "sample.preview": () => ({ ok: true, dur: 1 }), "sample.process": (a) => ({ ok: true, sound: { id: "local:edit-" + a.op, name: a.name, type: "SEQ.4" } }), "sample.preview.stop": () => ({ ok: true }), "sample.wave": () => ({ ok: true, peaks: Array.from({ length: 300 }, (_, i) => Math.abs(Math.sin(i / 9)) * Math.exp(-i / 120)), dur: 1 }) };
   const nat = (cmd, o) => H ? H.postMessage(Object.assign({ cmd }, o || {})) : Promise.resolve(fake[cmd] ? fake[cmd](o || {}) : null);
   window.__nat = nat;
 
   // ---------------------------------------------------------------------------------------- tillstånd
   const G = 8, PADS = 16, PATS = 16, NAMES = "ABCDEFGH";
   const ORD = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3], KEYS = "1234QWERASDFZXCV";   // KEYS i samma ordning som ORD (DOM-ordning, pad 13 först): Z = pad 1
-  const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(16).fill(0), peaks: new Array(11).fill(0), hitMask: new Array(8).fill(0), padLage: "pads", steg: null, songIx: -1, toppar: [], repeat: -1, rec: false, version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
+  const S = { P: null, g: 0, pad: 0, lib: { sounds: [], kits: [], types: [], root: "", exists: false }, tab: "sounds", q: "", typ: "", playing: false, phase: 0, bpmNu: 120, meters: new Array(22).fill(0), peaks: new Array(11).fill(0), tpMax: 0, lufsInt: null, hitMask: new Array(8).fill(0), padLage: "pads", steg: null, songIx: -1, toppar: [], repeat: -1, rec: false, version: "", name: "Untitled", path: "", dirty: false, undo: [], redo: [], klipp: null, loaded: new Map(), sel: null, info: {} };
   const SYNTHAR = ["bris", "one", "orgel", "stav", "kor", "sloja"];   // synthgrupper ur blonda-motor (samma id som i motorn)
   const PAD = () => S.P.g[S.g].pads[S.pad], GR = () => S.P.g[S.g], PT = () => GR().pat[GR().cur];
   // SAMPLER: zoner (velocity-lager/multisample; tom = padens eget ljud) och modulation. Standardvärdena låter exakt som utan sampler.
@@ -542,12 +542,7 @@
     SW.appendChild(ratt({ namn: "RELEASE", min: 10, max: 2000, std: 250, log: true, txt: (v) => v.toFixed(0) + " ms" }, () => GR().sc.rel * 1000, (v) => { GR().sc.rel = v / 1000; E.groupParam(S.g, 10, v / 1000); }));
     $("#gMute").classList.toggle("on", g.mute); $("#gSolo").classList.toggle("on", g.solo);
     ritaMix(); ritaFx();
-    const MW = $("#masterRattar"); MW.innerHTML = "";
-    MW.appendChild(ratt({ namn: "LEVEL", ...lvl }, () => S.P.masterLevel, (v) => { S.P.masterLevel = v; E.master(MK.level, v); }));
-    MW.appendChild(ratt({ namn: "LIM IN", min: 0, max: 18, std: 0, enhet: "dB" }, () => S.P.limIn, (v) => { S.P.limIn = v; E.master(MK.in, v); }));
-    MW.appendChild(ratt({ namn: "CEILING", min: -3, max: 0, std: -1, enhet: "dB" }, () => S.P.ceiling, (v) => { S.P.ceiling = v; E.master(MK.ceiling, v); }));
-    $("#limOn").classList.toggle("on", S.P.limiter);
-    ritaMChain();
+    ritaMaster();
   }
   // vågformen: toppar hämtas en gång per ljud (2000 punkter); vyn S.vv (0..1 av ljudet) zoomas med hjul/trackpad eller nyp med två fingrar,
   // panoreras med drag (när inzoomad) eller sidledes rullning; start/end dras i närmaste kant; dubbelklick nollställer utsnittet; FIT-knappen vyn.
@@ -697,20 +692,6 @@
   $$("#gSynth button").forEach((b) => (b.onclick = () => { const g = GR(); g.synth = b.dataset.v; E.synth(S.g, g.synth, g.preset); changed(true); ritaPads(); ritaRader(); ritaPanel(); }));
   // MASTER-kedjan: TONE, GLUE, WIDTH med MASTER:s egna rattar (definitionerna hämtas från motorn en gång)
   let MDEFS = null;
-  async function ritaMChain() {
-    const W = $("#mchain");
-    if (!MDEFS) { const r = await nat("master.defs"); try { MDEFS = JSON.parse(r && r.json || "[]"); } catch (e) { MDEFS = []; } }
-    W.innerHTML = "";
-    MDEFS.forEach((d, i) => {
-      const c = S.P.mchain[i]; if (!c.p.length) c.p = d.p.map((q) => q.std);
-      const box = el("div", "fx"), h = el("div", "fxh"); box.appendChild(h);
-      const pa = el("button", "ikn" + (c.on ? " on" : "")); pa.innerHTML = '<svg class="ic" viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M12 4v8M6.5 7.5a7.5 7.5 0 1 0 11 0"/></svg>'; pa.onclick = () => { c.on = !c.on; E.chainOn(i, c.on); changed(true); ritaMChain(); }; h.appendChild(pa);
-      h.appendChild(el("span", "t" + (c.on ? "" : " av"), ["TONE", "GLUE", "WIDTH"][i] + " \u00b7 " + d.what.toUpperCase()));
-      const R = el("div", "rattar");
-      d.p.forEach((q, k) => R.appendChild(ratt({ namn: q.name, min: q.min, max: q.max, std: q.std, log: !!q.log, enhet: q.unit === "%" ? "" : q.unit, txt: q.unit === "%" ? (v) => v.toFixed(0) + " %" : q.unit === ":1" ? (v) => v.toFixed(1) + ":1" : q.unit === "dBTP" ? (v) => v.toFixed(1) + " dB" : null }, () => S.P.mchain[i].p[k], (v) => { S.P.mchain[i].p[k] = v; E.chainParam(i, k, v); })));
-      box.appendChild(R); W.appendChild(box);
-    });
-  }
   // STEP-raden: det senast tända steget (tryck i rutnätet) får rattar för anslag, nudge, ton, chans och roll – samma sak som
   // shift/alt/cmd i rutnätet, men nåbart med fingret på iPad och iPhone Duo. Stegets fält: [vel, nudge, note, prob, roll].
   const STEGDEF = [["VEL", 1, 127, 100, 0, (v) => v.toFixed(0)], ["NUDGE", -50, 50, 0, 1, (v) => v.toFixed(0) + " %"], ["NOTE", -24, 24, 0, 2, (v) => (v > 0 ? "+" : "") + v.toFixed(0) + " st"], ["CHANCE", 0, 100, 100, 3, (v) => v.toFixed(0) + " %"], ["ROLL", 1, 4, 1, 4, (v) => "\u00d7" + v.toFixed(0)], ["LENGTH", 0, 32, 0, 5, (v) => v < 1 ? "AUTO" : v.toFixed(0) + (v > 1 ? " STEPS" : " STEP")]];
@@ -739,23 +720,105 @@
   $("#limOn").onclick = () => { S.P.limiter = !S.P.limiter; E.master(MK.limiter, S.P.limiter); changed(true); $("#limOn").classList.toggle("on", S.P.limiter); };
 
   // fx-racket: gruppens, och mastern (G = −1) som en rad i samma lista
-  function ritaFx() {
-    const W = $("#fxRack"); W.innerHTML = "";
-    const sel = $("#fxAdd"); if (sel.options.length < 2) { FX.forEach((f) => { const o = el("option", "", f.n); o.value = f.t; sel.appendChild(o); }); const o = el("option", "", "\u2014 ON MASTER \u2014"); o.disabled = true; sel.appendChild(o); FX.forEach((f) => { const o = el("option", "", f.n + " (MASTER)"); o.value = "m:" + f.t; sel.appendChild(o); }); }
-    const rad = (rack, i, gi) => {
-      const e = rack[i], d = fxDef(e.type); if (!d) return;
-      const box = el("div", "fx"), h = el("div", "fxh"); box.appendChild(h);
-      const pa = el("button", "ikn" + (e.on ? " on" : "")); pa.innerHTML = '<svg class="ic" viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M12 4v8M6.5 7.5a7.5 7.5 0 1 0 11 0"/></svg>'; pa.title = "On / off"; pa.onclick = () => { e.on = !e.on; skickaRack(gi); changed(true); ritaFx(); }; h.appendChild(pa);
-      h.appendChild(el("span", "t" + (e.on ? "" : " av"), (gi < 0 ? "M \u00b7 " : "") + d.n));
-      const upp = el("button", "ikn", "\u2191"); upp.title = "Move up"; upp.disabled = i === 0; upp.onclick = () => { [rack[i - 1], rack[i]] = [rack[i], rack[i - 1]]; skickaRack(gi); changed(true); ritaFx(); }; h.appendChild(upp);
-      const bort = el("button", "ikn", "\u00d7"); bort.title = "Remove"; bort.onclick = () => { rack.splice(i, 1); skickaRack(gi); changed(true); ritaFx(); }; h.appendChild(bort);
-      const R = el("div", "rattar");
-      d.p.forEach(([k, mn, mx, enhet, log, int]) => { const std = klamp(nm((FXSTD[e.type] || {})[k], (mn + mx) / 2), mn, mx); if (e.p[k] == null) e.p[k] = std; R.appendChild(ratt({ namn: k.toUpperCase(), min: mn, max: mx, std, enhet: enhet || (mx === 1 && mn === 0 ? "%" : ""), log: !!log, int: !!int }, () => klamp(nm(e.p[k], std), mn, mx), (v) => { e.p[k] = v; skickaRack(gi); })); });
-      box.appendChild(R); W.appendChild(box);
-    };
-    GR().rack.forEach((_, i) => rad(GR().rack, i, S.g));
-    S.P.master.forEach((_, i) => rad(S.P.master, i, -1));
+  // ---- FX-kedjan i MASTER:s stil: åtta rutor (nr, namn, värden, strömbrytare, liten bild), dra för att byta plats, tryck = öppna modulen
+  // med bild och rattar. Sidopanelen visar gruppens rack; MASTER-fliken visar masterns rack + TONE/GLUE/WIDTH/TAK.
+  S.fxSel = 0; S.mSel = "tak"; S.hist = { tak: { v: new Float32Array(240), i: 0 }, glue: { v: new Float32Array(240), i: 0 } }; S.scope = null; S.toneK = null; S.lastHit = new Array(8).fill(-1e9); S.niva = new Array(9).fill(0);
+  const modulPaneler = {};   // id → { canvas, grm, typ, p (funktion), ctx (funktion) } för animationsslingan
+  const vdText = (d, e) => d.p.slice(0, 3).map(([k, mn, mx, enhet]) => k.toUpperCase() + " " + vardeTxt({ min: mn, max: mx, enhet: enhet || (mx === 1 && mn === 0 ? "%" : "") }, e.p[k])).join(" \u00b7 ");
+  function ruta(nr, namn, vd, o) {
+    const b = el("div", "pl8" + (o.vald ? " vald" : "") + (o.av ? " av" : "") + (o.fast ? " fast" : "")); b.appendChild(el("span", "nr", nr)); b.appendChild(el("span", "nm", namn)); b.appendChild(el("span", "vd", vd || ""));
+    if (o.power) { const pa = el("button", "pa"); pa.innerHTML = '<svg class="ic" viewBox="0 0 24 24" style="width:11px;height:11px"><path d="M12 4v8M6.5 7.5a7.5 7.5 0 1 0 11 0"/></svg>'; pa.title = "On / off"; pa.onclick = (e) => { e.stopPropagation(); o.power(); }; b.appendChild(pa); }
+    if (o.mini) { const c = el("canvas"); b.appendChild(c); o.mini(c); }
+    b.onclick = o.klick; return b;
   }
+  function tomRuta(nr, klick) { const b = el("div", "pl8 ny"); b.appendChild(el("span", "nr", nr)); b.innerHTML += '<svg class="ic" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M12 5v14M5 12h14"/></svg>'; b.title = "Add an effect here"; b.onclick = klick; return b; }
+  function fxMeny(e, rack, gi, plats) { meny(e, FX.map((f) => [f.n, () => { if (rack.length >= 8) return toast("The rack is full (8)"); const ny = { type: f.t, on: true, p: {} }; f.p.forEach(([k, mn, mx]) => { ny.p[k] = klamp(nm((FXSTD[f.t] || {})[k], (mn + mx) / 2), mn, mx); }); rack.splice(Math.min(plats, rack.length), 0, ny); skickaRack(gi); changed(true); if (gi < 0) { S.mSel = "r" + rack.indexOf(ny); ritaMaster(); } else { S.fxSel = rack.indexOf(ny); ritaFx(); } }])); }
+  // dra en ruta till en annan plats i samma kedja
+  function dragbar(b, rack, i, gi, efter) {
+    let d = null;
+    b.onpointerdown = (e) => { if (e.target.closest(".pa")) return; d = { pid: e.pointerId, x: e.clientX, y: e.clientY, igang: false }; };
+    b.onpointermove = (e) => { if (!d || d.pid !== e.pointerId) return; if (!d.igang) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.igang = true; try { b.setPointerCapture(e.pointerId); } catch (x) {} b.classList.add("drar"); }
+      const m = document.elementFromPoint(e.clientX, e.clientY), mal = m && m.closest(".pl8"); $$(".pl8.mal").forEach((x) => x.classList.remove("mal")); if (mal && mal !== b && mal.parentNode === b.parentNode && mal.dataset.plats != null) mal.classList.add("mal"); };
+    b.onpointerup = b.onpointercancel = (e) => { if (!d || d.pid !== e.pointerId) return; const var_ = d; d = null; b.classList.remove("drar"); const mal = $(".pl8.mal"); $$(".pl8.mal").forEach((x) => x.classList.remove("mal")); if (!var_.igang) return; e.preventDefault(); b.dataset.dragit = "1"; setTimeout(() => delete b.dataset.dragit, 50);
+      if (!mal) return; const till = Math.min(+mal.dataset.plats, rack.length - 1); if (till === i || till < 0) return; const [x] = rack.splice(i, 1); rack.splice(till, 0, x); skickaRack(gi); changed(true); efter(till); };
+  }
+  function fxRutor(K, rack, gi, sel, valj) {
+    for (let i = 0; i < 8; i++) {
+      if (i < rack.length) { const e = rack[i], d = fxDef(e.type); if (!d) continue;
+        const b = ruta("FX " + (i + 1), d.n, vdText(d, e), { vald: sel === i, av: !e.on, power: () => { e.on = !e.on; skickaRack(gi); changed(true); (gi < 0 ? ritaMaster : ritaFx)(); }, klick: () => { if (b.dataset.dragit) return; valj(i); }, mini: (c) => { modulPaneler["mini:" + (gi < 0 ? "m" : "g") + i] = { mini: c, typ: e.type, p: () => e.p, ctx: () => fxCtx(gi) }; } });
+        b.dataset.plats = i; dragbar(b, rack, i, gi, (till) => { valj(till); }); K.appendChild(b); }
+      else { const t = tomRuta("FX " + (i + 1), (e) => fxMeny(e, rack, gi, i)); t.dataset.plats = i; K.appendChild(t); }
+    }
+  }
+  function fxCtx(gi) { const now = performance.now(); return { spec: S.scope && S.scope.spec, gon: S.scope && S.scope.gon, level: S.niva[gi < 0 ? 8 : gi], phase: S.phase, bpm: S.bpmNu || (S.P && S.P.bpm) || 120, playing: S.playing, t: now / 1000, hitAge: gi >= 0 ? (now - S.lastHit[gi]) / 1000 : null, hist: null }; }
+  // modulen: rubrik + bild (+ GR-mätare) + rattar. def = { nr, namn, vad, on, power, bort, bild(c), grm (bool), rattar(R) }
+  function modul(P, id, def) {
+    P.innerHTML = ""; delete modulPaneler[id];
+    const h = el("div", "ph" + (def.on === false ? " av" : "")); h.appendChild(el("span", "nr", def.nr)); h.appendChild(el("span", "t", def.namn)); if (def.vad) h.appendChild(el("span", "v", def.vad));
+    if (def.power) { const pa = el("button", "ikn" + (def.on ? " on" : "")); pa.innerHTML = '<svg class="ic" viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M12 4v8M6.5 7.5a7.5 7.5 0 1 0 11 0"/></svg>'; pa.title = "On / off"; pa.onclick = def.power; h.appendChild(pa); }
+    if (def.bort) { const x = el("button", "ikn", "\u00d7"); x.title = "Remove"; x.onclick = def.bort; h.appendChild(x); }
+    P.appendChild(h);
+    const ov = el("div", "ov"), bild = el("div", "bild"), c = el("canvas"); bild.appendChild(c); ov.appendChild(bild); let grm = null;
+    if (def.grm) { const g = el("div", "grm"); grm = el("canvas"); g.appendChild(grm); ov.appendChild(g); }
+    P.appendChild(ov);
+    const R = el("div", "rattar"); def.rattar(R); P.appendChild(R);
+    modulPaneler[id] = { canvas: c, grm, rita: def.bild, gr: def.gr };
+  }
+  function fxModul(P, id, rack, i, gi, efter) {
+    const e = rack[i], d = e && fxDef(e.type); if (!e || !d) { P.innerHTML = ""; delete modulPaneler[id]; return; }
+    modul(P, id, { nr: (gi < 0 ? "MASTER \u00b7 " : "") + "FX " + (i + 1), namn: d.n, on: e.on, power: () => { e.on = !e.on; skickaRack(gi); changed(true); efter(); }, bort: () => { rack.splice(i, 1); skickaRack(gi); changed(true); if (gi < 0) S.mSel = rack.length ? "r" + Math.min(i, rack.length - 1) : "tak"; else S.fxSel = Math.max(0, Math.min(i, rack.length - 1)); efter(); },
+      bild: (c) => BILDER.fx(c, e.type, e.p, fxCtx(gi)),
+      rattar: (R) => d.p.forEach(([k, mn, mx, enhet, log, int]) => { const std = klamp(nm((FXSTD[e.type] || {})[k], (mn + mx) / 2), mn, mx); if (e.p[k] == null) e.p[k] = std; R.appendChild(ratt({ namn: k.toUpperCase(), min: mn, max: mx, std, enhet: enhet || (mx === 1 && mn === 0 ? "%" : ""), log: !!log, int: !!int }, () => e.p[k], (v) => { e.p[k] = v; skickaRack(gi); })); }) });
+  }
+  function ritaFx() {
+    const sel = $("#fxAdd"); if (sel.options.length < 2) { FX.forEach((f) => { const o = el("option", "", f.n); o.value = f.t; sel.appendChild(o); }); const o = el("option", "", "\u2014 ON MASTER \u2014"); o.disabled = true; sel.appendChild(o); FX.forEach((f) => { const q = el("option", "", "M \u00b7 " + f.n); q.value = "m:" + f.t; sel.appendChild(q); }); }
+    const K = $("#fxKedja"); K.innerHTML = ""; Object.keys(modulPaneler).forEach((k) => { if (k.startsWith("mini:g")) delete modulPaneler[k]; });
+    const rack = GR().rack; if (S.fxSel >= rack.length) S.fxSel = Math.max(0, rack.length - 1);
+    fxRutor(K, rack, S.g, rack.length ? S.fxSel : -1, (i) => { S.fxSel = i; ritaFx(); });
+    fxModul($("#fxPanel"), "fx", rack, S.fxSel, S.g, ritaFx);
+  }
+  // MASTER: masterns rack (8) + TONE, GLUE, WIDTH, TAK
+  const MNAMN = ["TONE", "GLUE", "WIDTH"], MVAD = ["EQ", "COMPRESSOR", "STEREO IMAGE"], MBILD = ["tone", "glue", "width"];
+  async function ritaMaster() {
+    if (!MDEFS) { const r = await nat("master.defs"); try { MDEFS = JSON.parse(r && r.json || "[]"); } catch (e) { MDEFS = []; } }
+    const K = $("#mkedja"); K.innerHTML = ""; Object.keys(modulPaneler).forEach((k) => { if (k.startsWith("mini:m")) delete modulPaneler[k]; });
+    const rack = S.P.master;
+    fxRutor(K, rack, -1, S.mSel.startsWith("r") ? +S.mSel.slice(1) : -1, (i) => { S.mSel = "r" + i; ritaMaster(); });
+    MDEFS.forEach((d, i) => { const c = S.P.mchain[i]; if (!c.p.length) c.p = d.p.map((q) => q.std); const id = MBILD[i];
+      const b = ruta(MNAMN[i], d.what.toUpperCase(), d.p.slice(0, 2).map((q, k) => q.name + " " + vardeTxt({ min: q.min, max: q.max, enhet: q.unit === "%" ? "" : q.unit }, c.p[k]) + (q.unit === "%" ? " %" : "")).join(" \u00b7 "), { vald: S.mSel === id, av: !c.on, fast: true, power: () => { c.on = !c.on; E.chainOn(i, c.on); changed(true); ritaMaster(); }, klick: () => { S.mSel = id; ritaMaster(); }, mini: (cv) => { modulPaneler["mini:m" + id] = { mini: cv, typ: id, p: () => c.p, ctx: () => mCtx(id) }; } });
+      K.appendChild(b); });
+    K.appendChild(ruta("TAK", "LIMITER", "CEILING " + S.P.ceiling.toFixed(1) + " dBTP \u00b7 IN +" + S.P.limIn.toFixed(0) + " dB", { vald: S.mSel === "tak", av: !S.P.limiter, fast: true, power: () => { S.P.limiter = !S.P.limiter; E.master(MK.limiter, S.P.limiter ? 1 : 0); changed(true); ritaMaster(); }, klick: () => { S.mSel = "tak"; ritaMaster(); }, mini: (cv) => { modulPaneler["mini:mtak"] = { mini: cv, typ: "tak", p: () => [], ctx: () => mCtx("tak") }; } }));
+    $("#limOn").classList.toggle("on", S.P.limiter);
+    const P = $("#mpanel");
+    if (S.mSel.startsWith("r")) { const i = +S.mSel.slice(1); if (i >= rack.length) { S.mSel = "tak"; return ritaMaster(); } fxModul(P, "m", rack, i, -1, ritaMaster); return; }
+    if (S.mSel === "tak") {
+      modul(P, "m", { nr: "MASTER", namn: "TAK \u00b7 LIMITER", vad: "TRUE PEAK", on: S.P.limiter, power: () => { S.P.limiter = !S.P.limiter; E.master(MK.limiter, S.P.limiter ? 1 : 0); changed(true); ritaMaster(); }, grm: true, gr: () => S.grVisad.tak,
+        bild: (c) => BILDER.master(c, "tak", [], mCtx("tak")),
+        rattar: (R) => { R.appendChild(ratt({ namn: "LEVEL", ...lvl }, () => S.P.masterLevel, (v) => { S.P.masterLevel = v; E.master(MK.level, v); })); R.appendChild(ratt({ namn: "GAIN", min: 0, max: 18, std: 0, enhet: "dB" }, () => S.P.limIn, (v) => { S.P.limIn = v; E.master(MK.in, v); })); R.appendChild(ratt({ namn: "CEILING", min: -3, max: 0, std: -1, enhet: "dB" }, () => S.P.ceiling, (v) => { S.P.ceiling = v; E.master(MK.ceiling, v); })); } });
+      return;
+    }
+    const i = MBILD.indexOf(S.mSel), d = MDEFS[i], c = S.P.mchain[i]; if (!d) return;
+    modul(P, "m", { nr: "MASTER", namn: MNAMN[i] + " \u00b7 " + d.name.toUpperCase(), vad: d.what.toUpperCase(), on: c.on, power: () => { c.on = !c.on; E.chainOn(i, c.on); changed(true); ritaMaster(); }, grm: i === 1, gr: () => S.grVisad.glue,
+      bild: (cv) => BILDER.master(cv, MBILD[i], c.p, mCtx(MBILD[i])),
+      rattar: (R) => d.p.forEach((q, k) => R.appendChild(ratt({ namn: q.name, min: q.min, max: q.max, std: q.std, log: !!q.log, enhet: q.unit === "%" ? "" : q.unit, txt: q.unit === "%" ? (v) => v.toFixed(0) + " %" : q.unit === ":1" ? (v) => v.toFixed(1) + ":1" : q.unit === "dBTP" ? (v) => v.toFixed(1) + " dB" : null }, () => S.P.mchain[i].p[k], (v) => { S.P.mchain[i].p[k] = v; E.chainParam(i, k, v); if (i === 0) begarKurva(); }))) });
+    if (i === 0) begarKurva();
+  }
+  function mCtx(id) { const c = fxCtx(-1); c.hist = id === "tak" ? S.hist.tak : id === "glue" ? S.hist.glue : null; c.kurva = S.toneK; c.ceiling = S.P.ceiling; return c; }
+  let kurvaT = 0;
+  function begarKurva() { clearTimeout(kurvaT); kurvaT = setTimeout(async () => { const r = await nat("master.curve", { p: S.P.mchain[0].p.slice(0, 15) }); if (r && r.k) S.toneK = r.k; }, 30); }
+  const ritaMChain = ritaMaster;
+  S.grVisad = { tak: 0, glue: 0 };
+  // animationsslingan: bilderna i de öppna modulerna, små bilder i kedjan, MASTER-mätarna (bara det som syns)
+  function synlig(e) { return !!(e && e.offsetParent); }
+  function bild() {
+    const now = performance.now() / 1000;
+    for (const id in modulPaneler) { const m = modulPaneler[id]; if (m.mini) { if (synlig(m.mini)) BILDER.mini(m.mini, m.typ, m.p(), m.ctx()); continue; } if (!synlig(m.canvas)) continue; m.rita(m.canvas); if (m.grm && m.gr) BILDER.gr(m.grm, m.gr()); }
+    if (synlig($("#mStaplar"))) { const m = S.meters, dbv = (v) => v > 1e-5 ? 20 * Math.log10(v) : -100; BILDER.staplar($("#mStaplar"), m[12], m[11], dbv(S.niva[8]), dbv(S.niva[8]), m[10] > 0 ? 20 * Math.log10(m[10]) : null); }
+    if (synlig($("#mGon"))) { BILDER.gon($("#mGon"), S.scope && S.scope.gon); BILDER.korr($("#mKorrC"), S.meters[21] || 0); }
+    if (synlig($("#mspek"))) BILDER.spektrum($("#mspek canvas"), S.scope && S.scope.spec);
+    requestAnimationFrame(bild);
+  }
+  requestAnimationFrame(bild);
   function skickaRack(gi) { E.rack(gi, gi < 0 ? S.P.master : S.P.g[gi].rack); }
   $("#fxAdd").onchange = () => { const v = $("#fxAdd").value; $("#fxAdd").value = ""; if (!v) return; const m = v.startsWith("m:"), t = m ? v.slice(2) : v, rack = m ? S.P.master : GR().rack; if (rack.length >= 8) return toast("The rack is full (8)"); rack.push(nyFx(t)); skickaRack(m ? -1 : S.g); changed(true); ritaFx(); };
 
@@ -827,19 +890,9 @@
   $$("#flikar button[data-flik]").forEach((b) => (b.onclick = () => sattFlik(b.dataset.flik)));
   window.__sattFlik = sattFlik;
   function ritaMatare() {
-    const c = $("#matare"), [g, w, h] = duk(c); g.clearRect(0, 0, w, h);
-    const ink = farg("--ink"), a = farg("--a"), svag = farg("--svag"), mute = farg("--mute"), m = S.meters;
-    const db = (v) => klamp(1 + (20 * Math.log10(Math.max(1e-5, v))) / 60, 0, 1);
-    // åtta grupper + master L/R som tunna staplar
-    const n = 10, gap = 6, bw = (w - 32 - gap * (n - 1)) / n;
-    for (let i = 0; i < n; i++) {
-      const x = 16 + i * (bw + gap), v = i < 8 ? m[i] : m[8 + (i - 8)], top = db(v), pk = db(S.peaks[i]);
-      g.fillStyle = svag; g.fillRect(x, 10, bw, h - 28);
-      g.fillStyle = i < 8 ? (i === S.g ? a : ink) : ink; g.fillRect(x, 10 + (h - 28) * (1 - top), bw, (h - 28) * top);
-      if (pk > 0) { g.fillStyle = S.peaks[i] >= 0.999 ? a : mute; g.fillRect(x, 10 + (h - 28) * (1 - pk) - 1, bw, 2); }
-      g.fillStyle = mute; g.font = "7px BLONDA Mono, monospace"; g.textAlign = "center"; g.fillText(i < 8 ? NAMES[i] : i === 8 ? "L" : "R", x + bw / 2, h - 7);
-    }
+    const m = S.meters;
     $("#lufs").textContent = (m[11] > -60 ? m[11].toFixed(1) + " LUFS" : "\u2013") + "  \u00b7  " + (m[10] > 0 ? (20 * Math.log10(m[10])).toFixed(1) + " dBTP" : "\u2013");
+    if ($("#mmat .stor").offsetParent) { prickar($("#mLufs"), m[11] > -60 ? m[11].toFixed(1) : "--.-"); $("#mTp").textContent = S.tpMax > 0 ? (20 * Math.log10(S.tpMax)).toFixed(1) + " dBTP" : "\u2013"; $("#mInt").textContent = S.lufsInt != null ? S.lufsInt.toFixed(1) + " LUFS" : "\u2013"; $("#mKorr").textContent = ((m[21] || 0) >= 0 ? "+" : "") + (m[21] || 0).toFixed(2); }
   }
   let pulsFel = 0; window.__pulser = 0;
   async function puls() {
@@ -847,12 +900,17 @@
       const r = await nat("engine.meters");
       if (r && r.m) {
         S.meters = r.m; for (let i = 0; i < 11; i++) S.peaks[i] = Math.max(r.m[i], S.peaks[i] * 0.985);
+        for (let i = 0; i < 9; i++) { const v = i < 8 ? r.m[i] : Math.max(r.m[8], r.m[9]); S.niva[i] = v > S.niva[i] ? v : S.niva[i] * 0.8; }
+        { const H = S.hist; H.tak.v[H.tak.i] = r.m[19] || 0; H.tak.i = (H.tak.i + 1) % H.tak.v.length; H.glue.v[H.glue.i] = r.m[20] || 0; H.glue.i = (H.glue.i + 1) % H.glue.v.length;
+          S.grVisad.tak = Math.abs(r.m[19]) > Math.abs(S.grVisad.tak) ? r.m[19] : S.grVisad.tak + (r.m[19] - S.grVisad.tak) * 0.25; S.grVisad.glue = Math.abs(r.m[20]) > Math.abs(S.grVisad.glue) ? r.m[20] : S.grVisad.glue + (r.m[20] - S.grVisad.glue) * 0.25;
+          if (r.m[10] > S.tpMax) S.tpMax = r.m[10]; if (r.m[13] > 0.5 && r.m[11] > -60) { S.lufsN = (S.lufsN || 0) + 1; S.lufsSum = (S.lufsSum || 0) + Math.pow(10, r.m[11] / 10); S.lufsInt = 10 * Math.log10(S.lufsSum / S.lufsN); } }
+        if (S.nedre === "mas" || $("#masterPlats #mpanel .bild")) { const sc = await nat("engine.scope"); if (sc && sc.spec) S.scope = sc; }
         const spelade = S.playing; S.playing = r.m[13] > 0.5; S.phase = r.m[14]; S.bpmNu = r.m[15];
         if (spelade !== S.playing) document.body.classList.toggle("spelar", S.playing);
         // låtens del och scen från motorn: när song-läget går vidare följer sidan med (scen, mönster per grupp, ARRANGE)
         const gm = r.m[18] | 0; $$("#livePads button").forEach((b, i) => { if (i < 7) b.classList.toggle("nu", !!(gm & (1 << (i + 1)))); }); if (S.nedre === "live") { const x = S.playing ? ((Math.floor(S.phase) % 16) * 100 / 16) + "%" : null; $$("#gseq .ph").forEach((p) => { p.style.display = x == null ? "none" : "block"; if (x != null) p.style.left = x; }); }
         const six = r.m[16] | 0, scn = r.m[17] | 0; if (six !== S.songIx || (S.P.songOn && scn !== S.scen && scn >= 0)) { S.songIx = six; if (scn >= 0 && S.P.scenes[scn] && S.P.songOn) { S.scen = scn; S.P.scenes[scn].pat.forEach((p, gi) => { S.P.g[gi].cur = p; }); ritaPatRad(); ritaRader(); ritaGrid(); } ritaSong(); ritaArr(); }
-        (r.h || []).forEach((mask, gi) => { if (mask) { S.hitMask[gi] |= mask; for (let p = 0; p < 16; p++) if (mask & (1 << p)) lys(gi, p); } });
+        (r.h || []).forEach((mask, gi) => { if (mask) { S.lastHit[gi] = performance.now(); S.hitMask[gi] |= mask; for (let p = 0; p < 16; p++) if (mask & (1 << p)) lys(gi, p); } });
         const n = PT().bars * 16, st = Math.floor(S.phase) % n; $("#pos").textContent = $("#fpos").textContent = S.playing ? Math.floor(S.phase / 16) + 1 + "." + (Math.floor(st / 4) % 4 + 1) : "1.1";
         ritaGrid(); ritaMatare();
         const hs = S.peaks.map((v) => (klamp(1 + (20 * Math.log10(Math.max(1e-5, v))) / 60, 0, 1) * 100).toFixed(0) + "%");
